@@ -45,6 +45,16 @@ const passiveHandlers = [
   Akinator.handleAnswer,
 ];
 
+// Borra un sticker baneado (de cualquiera) y, si está configurado, avisa al otro bot con #warn. La dueña queda exenta del aviso.
+async function eliminarStickerBaneado(sock, msg, groupJid, senderJid) {
+  try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
+  if (!U.STICKER_WARN_TEMPLATE || U.isBotOwner(senderJid, msg.key.participantAlt)) return;
+  await sock.sendMessage(groupJid, {
+    text: U.STICKER_WARN_TEMPLATE.replaceAll('{user}', U.userNum(senderJid)),
+    mentions: [senderJid],
+  }).catch(e => console.error('[STICKER-WARN]', e.message));
+}
+
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth_session');
   const { version } = await fetchLatestBaileysVersion();
@@ -106,7 +116,7 @@ async function startBot() {
       const fileSha = U.hashToHex(msg.message.stickerMessage.fileSha256);
       const ctx = msg.message.stickerMessage?.contextInfo;
       if (U.bannedStickers[fileSha]) {
-        try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
+        await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
         return;
       }
       let entry = U.stickerCommands[fileSha] || null;
@@ -116,7 +126,7 @@ async function startBot() {
           const ch = U.sha256Hex(buffer);
           if (U.stickerCommands[ch]) entry = U.stickerCommands[ch];
           if (U.bannedStickers[ch]) {
-            try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
+            await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
             return;
           }
         } catch (e) {}
