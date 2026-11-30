@@ -2,8 +2,8 @@ const U = require('../lib/utils');
 const path = require('path');
 const fs = require('fs');
 module.exports = {
-  name: 'stickersbans',
-  aliases: ['stickerbans'],
+  name: 'bannedstickers',
+  aliases: ['stickersbans', 'stickerbans'],
   run: async ({ senderJid, groupJid, sock, reply }) => {
     const hashes = Object.keys(U.bannedStickers);
     if (!hashes.length) return reply({ text: 'No hay stickers baneados.' });

@@ -19,7 +19,7 @@ const CATEGORIES = [
   { key: 'stickers', title: '🎭 Stickers', items: [
     ['!bansticker', 'Prohíbe un sticker (responde al sticker)'],
     ['!unbansticker', 'Quita la prohibición (responde al sticker)'],
-    ['!stickersbans', 'Te envía en privado los stickers baneados'],
+    ['!bannedstickers', 'Te envía en privado los stickers baneados (solo admins)'],
     ['!addcmd', 'Registra un sticker como comando: !addcmd !comando'],
     ['!delcmd', 'Elimina un sticker-comando (responde al sticker)'],
     ['!listcmd', 'Lista los sticker-comandos'],
