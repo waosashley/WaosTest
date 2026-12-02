@@ -42,6 +42,16 @@ const CATEGORIES = [
     ['!battleship', 'unirme / iniciar / stop (barcos por privado, disparos con D5)'],
     ['!akinator', 'el genio adivina tu personaje (responde sí/no)'],
   ] },
+  { key: 'maker', title: '🎨 Maker', items: [
+    ['!blur', 'Difumina la foto de perfil (@usuario o tú)'],
+    ['!hornycard', 'Tarjeta "horny" con la foto de perfil'],
+    ['!itssostupid', 'Meme "it\'s so stupid" con texto (!itssostupid texto)'],
+    ['!simpcard', 'Tarjeta "simp" con la foto de perfil'],
+    ['!pixel', 'Pixela tu foto de perfil (!pixel comentario)'],
+    ['!ytcomment', 'Comentario falso de YouTube (!ytcomment texto)'],
+    ['!txt', 'Escribe texto en un cristal empañado (!txt texto o responde a un mensaje)'],
+    ['!logos', 'Logo con efecto de textpro (!logos efecto texto · sin args = lista)'],
+  ] },
   { key: 'utilidades', title: '⚙️ Utilidades', items: [
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
@@ -73,13 +83,17 @@ A1 e — excava la casilla A1 (durante una partida)
 A1 b — pone o quita bandera (durante una partida)
 A1e B2e C3b — varias jugadas en un mensaje
 !buscaminas multi facil — multijugador por turnos (2 a 4)
-!cooldown @usuario off — quita cooldown de buscaminas (solo creadora)`;
+!cooldown @usuario off — quita cooldown de buscaminas (solo creadora)
+!ytcomment texto — comentario falso de YouTube
+!txt texto — escribe texto en la imagen (o responde a un mensaje)
+!logos efecto texto — logo (usa !logos sin args para ver efectos; separa líneas con |)`;
 
 const mainBody = () =>
   '📋 *Lista de comandos*\n\n' +
   '🛡️ Moderación · 🚫 Filtros\n' +
   '🎭 Stickers · 🎵 Audio\n' +
-  '🎮 Juegos · ⚙️ Utilidades\n\n' +
+  '🎮 Juegos · ⚙️ Utilidades\n' +
+  '🎨 Maker\n\n' +
   'Toca el botón para verlos por categoría 👇\n' +
   'Prefijo: !';
 
