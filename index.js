@@ -47,9 +47,17 @@ const passiveHandlers = [
   Akinator.handleAnswer,
 ];
 
+// Stickers baneados antes de guardar su audio: al volver a llegar, se guarda el audio que traen
+async function respaldarAudioBaneado(stickerMsg, mensaje) {
+  const audio = AudioSticker.obtenerAudioSticker(mensaje);
+  if (!audio) return;
+  const hash = U.sha256Hex(await U.downloadStickerBuffer(stickerMsg));
+  if (U.bannedStickers[hash] && !AudioSticker.leerAudioSticker(hash)) await AudioSticker.guardarAudioSticker(hash, audio);
+}
+
 // Borra un sticker baneado (de cualquiera) y, si está configurado, avisa al otro bot con #warn. La dueña queda exenta del aviso.
 async function eliminarStickerBaneado(sock, msg, groupJid, senderJid) {
-  try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
+  try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[STICKER-DELETE]', e.message); }
   if (!U.STICKER_WARN_TEMPLATE || U.isBotOwner(senderJid, msg.key.participantAlt)) return;
   await sock.sendMessage(groupJid, {
     text: U.STICKER_WARN_TEMPLATE.replaceAll('{user}', U.userNum(senderJid)),
@@ -119,6 +127,7 @@ async function startBot() {
       const fileSha = U.hashToHex(stickerMsg.fileSha256);
       const ctx = stickerMsg.contextInfo;
       if (U.bannedStickers[fileSha]) {
+        await respaldarAudioBaneado(stickerMsg, msg.message).catch(e => console.error('[STICKER-AUDIO]', e.message));
         await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
         return;
       }

@@ -14,10 +14,10 @@ module.exports = {
       const buf = await U.downloadStickerBuffer(sticker);
       contentHash = U.sha256Hex(buf);
       fs.writeFileSync(path.join(U.STICKERS_DIR, `${contentHash}.webp`), buf);
-    } catch (e) {}
-    const audio = obtenerAudioSticker(q);
+    } catch (e) { console.error('[BANSTICKER-DOWNLOAD]', e.message); }
+    let audioGuardado = false;
     if (audio && contentHash) {
-      try { await guardarAudioSticker(contentHash, audio); } catch (e) {}
+      try { await guardarAudioSticker(contentHash, audio); audioGuardado = true; } catch (e) { console.error('[BANSTICKER-AUDIO]', e.message); }
     }
     const entry = U.stickerCommands[fileSha];
     if (entry) {
@@ -28,5 +28,7 @@ module.exports = {
     U.bannedStickers[fileSha] = true;
     if (contentHash) U.bannedStickers[contentHash] = true;
     U.saveJSON('bannedStickers.json', U.bannedStickers);
+    const estado = !contentHash ? 'sin webp (no se pudo descargar)' : audioGuardado ? 'con audio guardado' : audio ? 'audio no guardado (error, mira los logs)' : 'sin audio detectado';
+    return reply({ text: `🚫 Sticker baneado (${estado}).` });
   },
 };
