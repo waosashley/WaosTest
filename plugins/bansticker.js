@@ -14,6 +14,7 @@ module.exports = {
       const buf = await U.downloadStickerBuffer(sticker);
       contentHash = U.sha256Hex(buf);
       fs.writeFileSync(path.join(U.STICKERS_DIR, `${contentHash}.webp`), buf);
+      await StickerHash.registrar(contentHash, buf);
     } catch (e) { console.error('[BANSTICKER-DOWNLOAD]', e.message); }
     let audioGuardado = false;
     if (audio && contentHash) {
