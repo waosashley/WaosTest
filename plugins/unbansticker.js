@@ -1,5 +1,6 @@
 const U = require('../lib/utils');
 const { obtenerStickerMessage } = require('../lib/audiosticker');
+const StickerHash = require('../lib/stickerhash');
 module.exports = {
   name: 'unbansticker',
   run: async ({ msg, reply }) => {
@@ -10,7 +11,9 @@ module.exports = {
     delete U.bannedStickers[fileSha];
     try {
       const buf = await U.downloadStickerBuffer(sticker);
-      delete U.bannedStickers[U.sha256Hex(buf)];
+      const hash = U.sha256Hex(buf);
+      delete U.bannedStickers[hash];
+      StickerHash.quitar(hash);
     } catch (e) {}
     U.saveJSON('bannedStickers.json', U.bannedStickers);
   },
