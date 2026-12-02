@@ -3,8 +3,9 @@ const path = require('path');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const { prepareWAMessageMedia, generateWAMessageFromContent, proto, downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
+const { esWebpAnimado, enviarStickerConAudio } = require('../lib/audiosticker');
 
 const execFileAsync = promisify(execFile);
 const DURACION_MAXIMA = 10;
@@ -14,29 +15,6 @@ const USO = 'Uso: responde a un audio y luego a una foto, vídeo o sticker con *
 
 // Sesión pendiente por grupo y usuario: "grupo:usuario" -> { audio, visual, ts }
 const sesiones = new Map();
-
-// Baileys rc14 no incluye audioStickerMessage en su proto: se añade el campo al codificar.
-// StickerMessage.audioMessage = campo 26 (tag 210); Message.audioStickerMessage = campo 134 (tag 1074).
-function parchearProto() {
-  const M = proto.Message;
-  if (M.__audioStickerPatched) return;
-
-  const codificarSticker = M.StickerMessage.encode;
-  M.StickerMessage.encode = function (mensaje, writer) {
-    const w = codificarSticker.call(this, mensaje, writer);
-    if (mensaje?.audioMessage) M.AudioMessage.encode(mensaje.audioMessage, w.uint32(210).fork()).ldelim();
-    return w;
-  };
-
-  const codificarMensaje = M.encode;
-  M.encode = function (mensaje, writer) {
-    const w = codificarMensaje.call(this, mensaje, writer);
-    if (mensaje?.audioStickerMessage) M.FutureProofMessage.encode(mensaje.audioStickerMessage, w.uint32(1074).fork()).ldelim();
-    return w;
-  };
-
-  M.__audioStickerPatched = true;
-}
 
 function tmpPath(extension) {
   return path.join(U.TMP_DIR, `sa_${crypto.randomBytes(6).toString('hex')}${extension}`);
@@ -105,10 +83,6 @@ async function visualAWebp(buffer, esVideo) {
   }
 }
 
-function esWebpAnimado(buf) {
-  return buf.length > 20 && buf.toString('ascii', 12, 16) === 'VP8X' && (buf[20] & 0x02) !== 0;
-}
-
 function crearExif(packname, author) {
   const json = {
     'sticker-pack-id': 'com.ashp.audiosticker',
@@ -168,34 +142,6 @@ function reemplazarExifEnWebp(webpBuffer, packname, author) {
   cabecera.writeUInt32LE(cuerpo.length + 4, 4);
   cabecera.write('WEBP', 8, 4, 'ascii');
   return Buffer.concat([cabecera, cuerpo]);
-}
-
-async function enviarStickerConAudio(sock, groupJid, quoted, webp, ogg, seconds, animado) {
-  parchearProto();
-  const opts = { upload: sock.waUploadToServer };
-  const st = await prepareWAMessageMedia({ sticker: webp }, opts);
-  const au = await prepareWAMessageMedia({ audio: ogg, mimetype: 'audio/ogg; codecs=opus', ptt: false }, opts);
-
-  const stickerMessage = {
-    ...st.stickerMessage,
-    mimetype: 'image/webp',
-    width: 512,
-    height: 512,
-    isAnimated: animado,
-    audioMessage: {
-      ...au.audioMessage,
-      mimetype: 'audio/ogg; codecs=opus',
-      ptt: false,
-      seconds,
-    },
-  };
-
-  const waMsg = generateWAMessageFromContent(
-    groupJid,
-    { audioStickerMessage: { message: { stickerMessage } } },
-    { userJid: sock.user.id, quoted }
-  );
-  await sock.relayMessage(groupJid, waMsg.message, { messageId: waMsg.key.id });
 }
 
 function limpiarNombre(texto, maximo) {

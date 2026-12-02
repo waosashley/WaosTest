@@ -4,6 +4,7 @@ const pino = require('pino');
 const fs = require('fs');
 const path = require('path');
 const U = require('./lib/utils');
+const AudioSticker = require('./lib/audiosticker');
 const Trivia = require('./lib/trivia');
 const Roulette = require('./lib/ruleta');
 const Conecta4 = require('./lib/conecta4');
@@ -16,6 +17,7 @@ const Scheduler = require('./lib/scheduler');
 const Mutes = require('./lib/mutes');
 
 // ---------- Plugins ----------
+AudioSticker.parchearProto();
 const plugins = new Map();
 const pluginsDir = path.join(__dirname, 'plugins');
 for (const file of fs.readdirSync(pluginsDir)) {
@@ -112,9 +114,10 @@ async function startBot() {
     let commandText = null;
     let mentionOverride = null;
 
-    if (msg.message.stickerMessage?.fileSha256) {
-      const fileSha = U.hashToHex(msg.message.stickerMessage.fileSha256);
-      const ctx = msg.message.stickerMessage?.contextInfo;
+    const stickerMsg = AudioSticker.obtenerStickerMessage(msg.message);
+    if (stickerMsg?.fileSha256) {
+      const fileSha = U.hashToHex(stickerMsg.fileSha256);
+      const ctx = stickerMsg.contextInfo;
       if (U.bannedStickers[fileSha]) {
         await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
         return;
@@ -122,7 +125,7 @@ async function startBot() {
       let entry = U.stickerCommands[fileSha] || null;
       if (!entry && ctx?.quotedMessage) {
         try {
-          const buffer = await U.downloadStickerBuffer(msg.message.stickerMessage);
+          const buffer = await U.downloadStickerBuffer(stickerMsg);
           const ch = U.sha256Hex(buffer);
           if (U.stickerCommands[ch]) entry = U.stickerCommands[ch];
           if (U.bannedStickers[ch]) {
