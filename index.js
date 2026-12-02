@@ -9,6 +9,7 @@ const StickerHash = require('./lib/stickerhash');
 const Trivia = require('./lib/trivia');
 const Roulette = require('./lib/ruleta');
 const Conecta4 = require('./lib/conecta4');
+const Buckshot = require('./lib/buckshot');
 const Buscaminas = require('./lib/buscaminas');
 const Polls = require('./lib/polls');
 const Ajedrez = require('./lib/ajedrez');
@@ -42,6 +43,7 @@ const passiveHandlers = [
   Roulette.handleBang,
   Roulette.handleApproval,
   Conecta4.handleMove,
+  Buckshot.handleTurn,
   Buscaminas.handleMove,
   Ajedrez.handleMove,
   Battleship.handleShot,
