@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const U = require('./lib/utils');
 const AudioSticker = require('./lib/audiosticker');
+const StickerHash = require('./lib/stickerhash');
 const Trivia = require('./lib/trivia');
 const Roulette = require('./lib/ruleta');
 const Conecta4 = require('./lib/conecta4');
@@ -131,6 +132,12 @@ async function startBot() {
         await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
         return;
       }
+      try {
+        if (await StickerHash.esBaneadoVisual(await U.downloadStickerBuffer(stickerMsg))) {
+          await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
+          return;
+        }
+      } catch (e) { console.error('[STICKER-VISUAL]', e.message); }
       let entry = U.stickerCommands[fileSha] || null;
       if (!entry && ctx?.quotedMessage) {
         try {
@@ -231,3 +238,4 @@ async function startBot() {
 }
 
 startBot().catch(e => console.error('Error fatal:', e));
+StickerHash.sincronizar().catch(e => console.error('[STICKER-VISUAL]', e.message));
