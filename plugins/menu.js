@@ -51,8 +51,7 @@ const CATEGORIES = [
     ['!pixel', 'Pixela tu foto de perfil (!pixel comentario)'],
     ['!ytcomment', 'Comentario falso de YouTube (!ytcomment texto)'],
     ['!txt', 'Escribe texto en un cristal empañado (!txt texto o responde a un mensaje)'],
-    ['!logos', 'Logo con efecto de textpro (!logos efecto texto · sin args = lista)'],
-  ] },
+  ], note: 'Efectos de texto (!gold, !pikachu, !birthdaycake, !neonsantin…): usa !menu params' },
   { key: 'utilidades', title: '⚙️ Utilidades', items: [
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
@@ -86,8 +85,9 @@ A1e B2e C3b — varias jugadas en un mensaje
 !buscaminas multi facil — multijugador por turnos (2 a 4)
 !cooldown @usuario off — quita cooldown de buscaminas (solo creadora)
 !ytcomment texto — comentario falso de YouTube
-!txt texto — escribe texto en la imagen (o responde a un mensaje)
-!logos efecto texto — logo (usa !logos sin args para ver efectos; separa líneas con |)`;
+!logohacker texto — efecto hacker (y !boom, !gold, !pikachu, !birthdaycake, !neonsantin, !wetglass… mismo formato)
+!link1 url — efecto sobre una imagen (URL)
+!txt texto — escribe texto en la imagen (o responde a un mensaje)`;
 
 const mainBody = () =>
   '📋 *Lista de comandos*\n\n' +
@@ -99,7 +99,8 @@ const mainBody = () =>
   'Prefijo: !';
 
 const categoryBody = c =>
-  `*${c.title}*\n\n` + c.items.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n');
+  `*${c.title}*\n\n` + c.items.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n') +
+  (c.note ? `\n\n${c.note}` : '');
 
 // Baileys 7.0.0-rc14: sendMessage no soporta listMessage/interactiveMessage,
 // así que se envía con relayMessage + nodo biz (single_select nativo).
