@@ -42,6 +42,7 @@ const CATEGORIES = [
     ['!battleship', 'unirme / iniciar / stop (barcos por privado, disparos con D5)'],
     ['!akinator', 'el genio adivina tu personaje (responde sí/no)'],
     ['!buckshot', 'Buckshot Roulette con objetos: !buckshot [reales fogueo] (ej. !buckshot 1 9)'],
+    ['!buckinfo', 'Explica un artilugio de Buckshot (ej. !buckinfo lupa)'],
   ] },
   { key: 'maker', title: '🎨 Maker', items: [
     ['!blur', 'Difumina la foto de perfil (@usuario o tú)'],

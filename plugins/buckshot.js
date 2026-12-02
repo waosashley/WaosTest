@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const B = require('../lib/buckshot');
 
-const REGLAS = `🔫 *Buckshot Roulette*\n\nJugadores: ${B.MIN_JUGADORES} a ${B.MAX_JUGADORES}. Cada uno tiene 3 ❤️.\nLa escopeta tiene cartuchos vivos (🔴) y de fogueo (🔵).\nEn tu turno escribe *yo* para dispararte o el número del rival.\nDisparar a otro con bala le quita 1 ❤️; dispararte con fogueo repite turno.\nCada ronda recibes objetos: escribe *items* para verlos en privado y *usar N* para usarlos.\nGana el último en pie.`;
+const REGLAS = `🔫 *Buckshot Roulette*\n\nJugadores: ${B.MIN_JUGADORES} a ${B.MAX_JUGADORES}. Cada uno tiene 3 ❤️.\nLa escopeta tiene cartuchos vivos (🔴) y de fogueo (🔵).\nEn tu turno escribe *yo* para dispararte o el número del rival.\nDisparar a otro con bala le quita 1 ❤️; dispararte con fogueo repite turno.\nCada ronda recibes objetos: escribe *items* para verlos en privado. Úsalos con su nombre (ej. *sierra*) o número (*usar 2*).\nGana el último en pie.`;
 
 const USO_CONFIG = `⚠️ Uso: *!buckshot* (aleatorio) o *!buckshot <reales> <fogueo>*\nEjemplo: *!buckshot 1 9* (1 viva y 9 de fogueo). Máximo ${B.MAX_CARTUCHOS} cartuchos y al menos 1 viva.`;
 
@@ -19,7 +19,7 @@ module.exports = {
   name: 'buckshot',
   public: true,
   aliases: ['bs'],
-  run: async ({ sock, groupJid, senderJid, isAdmin, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, isAdmin, args, msg, reply }) => {
     const sub = args[0]?.toLowerCase();
     if (sub === 'stop' || sub === 'cancelar') {
       const g = U.activeGames.get(groupJid);
@@ -34,6 +34,7 @@ module.exports = {
       if (g.players.includes(senderJid)) return reply({ text: 'Ya estás dentro.' });
       if (g.players.length >= B.MAX_JUGADORES) return reply({ text: `Ya hay ${B.MAX_JUGADORES} jugadores.` });
       g.players.push(senderJid);
+      g.nombres[senderJid] = msg.pushName;
       return reply({
         text: `✅ @${senderJid.split('@')[0]} se unió (${g.players.length}/${B.MAX_JUGADORES}).\n\nEl creador inicia con *!buckshot iniciar*.`,
         mentions: [senderJid],
@@ -50,7 +51,7 @@ module.exports = {
     }
     const config = parsearConfig(args);
     if (!config.ok) return reply({ text: USO_CONFIG });
-    const r = await B.createGame(sock, groupJid, senderJid, config.config);
+    const r = await B.createGame(sock, groupJid, senderJid, config.config, msg.pushName);
     if (!r.ok) return reply({ text: 'Ya hay un juego activo en el grupo.' });
     const modo = config.config
       ? `Cartuchos fijos: ${config.config.reales} vivas y ${config.config.fogueo} de fogueo por ronda.`
