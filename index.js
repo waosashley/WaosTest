@@ -56,10 +56,11 @@ async function respaldarAudioBaneado(stickerMsg, mensaje) {
   if (U.bannedStickers[hash] && !AudioSticker.leerAudioSticker(hash)) await AudioSticker.guardarAudioSticker(hash, audio);
 }
 
-// Borra un sticker baneado (de cualquiera) y, si está configurado, avisa al otro bot con #warn. La dueña queda exenta del aviso.
+// Borra un sticker baneado (de cualquiera) y, si está configurado, avisa con #warn. La dueña y los admins quedan exentos del aviso.
 async function eliminarStickerBaneado(sock, msg, groupJid, senderJid) {
   try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[STICKER-DELETE]', e.message); }
   if (!U.STICKER_WARN_TEMPLATE || U.isBotOwner(senderJid, msg.key.participantAlt)) return;
+  if (await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false)) return;
   await sock.sendMessage(groupJid, {
     text: U.STICKER_WARN_TEMPLATE.replaceAll('{user}', U.userNum(senderJid)),
     mentions: [senderJid],
