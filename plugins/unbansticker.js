@@ -3,7 +3,8 @@ const { obtenerStickerMessage } = require('../lib/audiosticker');
 const StickerHash = require('../lib/stickerhash');
 module.exports = {
   name: 'unbansticker',
-  run: async ({ msg, reply }) => {
+  run: async ({ msg, senderJid, senderPn, reply }) => {
+    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede desbanear stickers.' });
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const sticker = obtenerStickerMessage(q);
     if (!sticker?.fileSha256) return reply({ text: 'Responde al sticker con !unbansticker' });

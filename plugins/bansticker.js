@@ -5,7 +5,9 @@ const path = require('path');
 const fs = require('fs');
 module.exports = {
   name: 'bansticker',
-  run: async ({ msg, reply }) => {
+  run: async ({ msg, senderJid, senderPn, args, reply }) => {
+    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede banear stickers.' });
+    const nowarn = (args || []).some(a => a.toLowerCase() === 'nowarn');
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const sticker = obtenerStickerMessage(q);
     if (!sticker?.fileSha256) return reply({ text: 'Responde a un sticker con !bansticker' });
@@ -28,8 +30,8 @@ module.exports = {
       if (entry.contentHash) delete U.stickerCommands[entry.contentHash];
       U.saveJSON('stickerCommands.json', U.stickerCommands);
     }
-    U.bannedStickers[fileSha] = true;
-    if (contentHash) U.bannedStickers[contentHash] = true;
+    U.bannedStickers[fileSha] = nowarn ? { nowarn: true } : true;
+    if (contentHash) U.bannedStickers[contentHash] = nowarn ? { nowarn: true } : true;
     U.saveJSON('bannedStickers.json', U.bannedStickers);
     const estado = !contentHash ? 'sin webp (no se pudo descargar)' : audioGuardado ? 'con audio guardado' : audio ? 'audio no guardado (error, mira los logs)' : 'sin audio detectado';
     return reply({ text: `🚫 Sticker baneado (${estado}).` });

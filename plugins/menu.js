@@ -17,8 +17,9 @@ const CATEGORIES = [
     ['!listbanwords', 'Lista las palabras prohibidas'],
   ] },
   { key: 'stickers', title: '🎭 Stickers', items: [
-    ['!bansticker', 'Prohíbe un sticker (responde al sticker)'],
-    ['!unbansticker', 'Quita la prohibición (responde al sticker)'],
+    ['!bansticker', 'Prohíbe un sticker (solo dueña; responde al sticker; añade nowarn para no dar #warn)'],
+    ['!unbansticker', 'Quita la prohibición (solo dueña; responde al sticker)'],
+    ['!stickerwarns', 'Activa/desactiva los #warn por stickers baneados en el grupo (on/off, admins)'],
     ['!bannedstickers', 'Te envía en privado los stickers baneados (solo admins)'],
     ['!addcmd', 'Registra un sticker como comando: !addcmd !comando'],
     ['!delcmd', 'Elimina un sticker-comando (responde al sticker)'],
@@ -63,8 +64,9 @@ const PARAMS_TEXT = `*Comandos con parámetros*
 !unmute @usuario — desilencia
 !banword @usuario palabras — prohíbe palabras
 !unbanword @usuario — quita prohibiciones
-!bansticker (responder sticker) — prohíbe sticker
-!unbansticker (responder sticker) — lo quita
+!bansticker (responder sticker) — prohíbe sticker (solo dueña; "nowarn" = sin #warn)
+!unbansticker (responder sticker) — lo quita (solo dueña)
+!stickerwarns on|off — activa/desactiva los #warn por stickers baneados en el grupo
 !addcmd !comando (responder sticker) — registra sticker
 !delcmd (responder sticker) — elimina comando
 A1 e — excava la casilla A1 (durante una partida)
