@@ -47,6 +47,7 @@ const CATEGORIES = [
     ['!hornycard', 'Tarjeta "horny" con la foto de perfil'],
     ['!itssostupid', 'Meme "it\'s so stupid" con texto (!itssostupid texto)'],
     ['!simpcard', 'Tarjeta "simp" con la foto de perfil'],
+    ['!lolice', 'Foto de perfil con la alerta "¡Llamen a la policía!"'],
     ['!pixel', 'Pixela tu foto de perfil (!pixel comentario)'],
     ['!ytcomment', 'Comentario falso de YouTube (!ytcomment texto)'],
     ['!txt', 'Escribe texto en un cristal empañado (!txt texto o responde a un mensaje)'],
