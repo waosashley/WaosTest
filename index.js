@@ -57,9 +57,10 @@ async function respaldarAudioBaneado(stickerMsg, mensaje) {
 }
 
 // Borra un sticker baneado (de cualquiera) y, si está configurado, avisa con #warn. La dueña y los admins quedan exentos del aviso.
-async function eliminarStickerBaneado(sock, msg, groupJid, senderJid) {
+async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada) {
   try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[STICKER-DELETE]', e.message); }
-  if (!U.STICKER_WARN_TEMPLATE || U.isBotOwner(senderJid, msg.key.participantAlt)) return;
+  const sinAviso = entrada?.nowarn === true || U.stickerWarnsOff[groupJid];
+  if (sinAviso || !U.STICKER_WARN_TEMPLATE || U.isBotOwner(senderJid, msg.key.participantAlt)) return;
   if (await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false)) return;
   await sock.sendMessage(groupJid, {
     text: U.STICKER_WARN_TEMPLATE.replaceAll('{user}', U.userNum(senderJid)),
@@ -130,12 +131,13 @@ async function startBot() {
       const ctx = stickerMsg.contextInfo;
       if (U.bannedStickers[fileSha]) {
         await respaldarAudioBaneado(stickerMsg, msg.message).catch(e => console.error('[STICKER-AUDIO]', e.message));
-        await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
+        await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[fileSha]);
         return;
       }
       try {
-        if (await StickerHash.esBaneadoVisual(await U.downloadStickerBuffer(stickerMsg))) {
-          await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
+        const hashVisual = await StickerHash.esBaneadoVisual(await U.downloadStickerBuffer(stickerMsg));
+        if (hashVisual) {
+          await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[hashVisual]);
           return;
         }
       } catch (e) { console.error('[STICKER-VISUAL]', e.message); }
@@ -146,7 +148,7 @@ async function startBot() {
           const ch = U.sha256Hex(buffer);
           if (U.stickerCommands[ch]) entry = U.stickerCommands[ch];
           if (U.bannedStickers[ch]) {
-            await eliminarStickerBaneado(sock, msg, groupJid, senderJid);
+            await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[ch]);
             return;
           }
         } catch (e) {}
