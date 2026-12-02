@@ -62,6 +62,10 @@ const CATEGORIES = [
     ['!ping', 'Comprueba si el bot responde'],
     ['!menu', 'Este menú'],
   ] },
+  { key: 'ia', title: '🧠 IA y HD', items: [
+    ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
+    ['!imagen', 'Genera una imagen con IA (!imagen descripción)'],
+  ] },
 ];
 
 const findCategory = key => CATEGORIES.find(c => c.key === key);
@@ -92,7 +96,7 @@ const mainBody = () =>
   '🛡️ Moderación · 🚫 Filtros\n' +
   '🎭 Stickers · 🎵 Audio\n' +
   '🎮 Juegos · ⚙️ Utilidades\n' +
-  '🎨 Maker\n\n' +
+  '🎨 Maker · 🧠 IA y HD\n\n' +
   'Toca el botón para verlos por categoría 👇\n' +
   'Prefijo: !';
 
