@@ -1,5 +1,6 @@
 const U = require('../lib/utils');
 const { obtenerStickerMessage, obtenerAudioSticker, guardarAudioSticker } = require('../lib/audiosticker');
+const StickerHash = require('../lib/stickerhash');
 const path = require('path');
 const fs = require('fs');
 module.exports = {
@@ -16,6 +17,7 @@ module.exports = {
       fs.writeFileSync(path.join(U.STICKERS_DIR, `${contentHash}.webp`), buf);
       await StickerHash.registrar(contentHash, buf);
     } catch (e) { console.error('[BANSTICKER-DOWNLOAD]', e.message); }
+    const audio = obtenerAudioSticker(q);
     let audioGuardado = false;
     if (audio && contentHash) {
       try { await guardarAudioSticker(contentHash, audio); audioGuardado = true; } catch (e) { console.error('[BANSTICKER-AUDIO]', e.message); }
