@@ -1,7 +1,19 @@
 const U = require('../lib/utils');
 const B = require('../lib/buckshot');
 
-const REGLAS = `🔫 *Buckshot Roulette*\n\nJugadores: ${B.MIN_JUGADORES} a ${B.MAX_JUGADORES}. Cada uno tiene 3 ❤️.\nLa escopeta tiene cartuchos vivos (🔴) y de fogueo (🔵).\nEn tu turno escribe *yo* para dispararte o el número del rival.\nDisparar a otro con bala le quita 1 ❤️; dispararte con fogueo repite turno.\nGana el último en pie.`;
+const REGLAS = `🔫 *Buckshot Roulette*\n\nJugadores: ${B.MIN_JUGADORES} a ${B.MAX_JUGADORES}. Cada uno tiene 3 ❤️.\nLa escopeta tiene cartuchos vivos (🔴) y de fogueo (🔵).\nEn tu turno escribe *yo* para dispararte o el número del rival.\nDisparar a otro con bala le quita 1 ❤️; dispararte con fogueo repite turno.\nCada ronda recibes objetos: escribe *items* para verlos en privado y *usar N* para usarlos.\nGana el último en pie.`;
+
+const USO_CONFIG = `⚠️ Uso: *!buckshot* (aleatorio) o *!buckshot <reales> <fogueo>*\nEjemplo: *!buckshot 1 9* (1 viva y 9 de fogueo). Máximo ${B.MAX_CARTUCHOS} cartuchos y al menos 1 viva.`;
+
+// Sin argumentos: aleatorio. Con dos números: cartuchos fijos (reales, fogueo).
+function parsearConfig(args) {
+  if (args.length === 0) return { ok: true, config: null };
+  if (args.length !== 2 || !args.every(a => /^\d+$/.test(a))) return { ok: false };
+  const reales = Number(args[0]);
+  const fogueo = Number(args[1]);
+  if (reales < 1 || reales + fogueo > B.MAX_CARTUCHOS) return { ok: false };
+  return { ok: true, config: { reales, fogueo } };
+}
 
 module.exports = {
   name: 'buckshot',
@@ -36,10 +48,15 @@ module.exports = {
       await B.startGame(sock, groupJid, g);
       return;
     }
-    const r = await B.createGame(sock, groupJid, senderJid);
+    const config = parsearConfig(args);
+    if (!config.ok) return reply({ text: USO_CONFIG });
+    const r = await B.createGame(sock, groupJid, senderJid, config.config);
     if (!r.ok) return reply({ text: 'Ya hay un juego activo en el grupo.' });
+    const modo = config.config
+      ? `Cartuchos fijos: ${config.config.reales} vivas y ${config.config.fogueo} de fogueo por ronda.`
+      : 'Cartuchos aleatorios en cada ronda.';
     return reply({
-      text: `${REGLAS}\n\nCreador: @${senderJid.split('@')[0]}\nOtros jugadores se unen con *!buckshot unirme* (120s).\nEl creador inicia con *!buckshot iniciar*.`,
+      text: `${REGLAS}\n\n${modo}\n\nCreador: @${senderJid.split('@')[0]}\nOtros jugadores se unen con *!buckshot unirme* (120s).\nEl creador inicia con *!buckshot iniciar*.`,
       mentions: [senderJid],
     });
   },
