@@ -17,6 +17,7 @@ const Battleship = require('./lib/battleship');
 const Akinator = require('./lib/akinator');
 const Scheduler = require('./lib/scheduler');
 const Mutes = require('./lib/mutes');
+const Only = require('./lib/only');
 
 // ---------- Plugins ----------
 AudioSticker.parchearProto();
@@ -101,7 +102,7 @@ async function startBot() {
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
 
-    // Chat privado: colocación de barcos de la batalla naval
+    // Chat privado: envío solo-para-una-persona (!only) y colocación de barcos de la batalla naval
     if (!groupJid?.endsWith('@g.us')) {
       if (text) {
         const phrase = process.env.OWNER_PHRASE;
@@ -111,6 +112,11 @@ async function startBot() {
           catch (e) { console.error('[OWNER]', e); }
           return;
         }
+      }
+      try {
+        if (await Only.handlePrivate(sock, msg, text)) return;
+      } catch (e) { console.error('[ONLY-PRIVATE]', e); }
+      if (text) {
         try { await Battleship.handlePrivate(sock, msg, text); }
         catch (e) { console.error('[PRIVATE]', e); }
       }
@@ -118,6 +124,7 @@ async function startBot() {
     }
 
     const senderJid = U.getSenderJid(msg);
+    Only.recordParticipant(groupJid, msg);
 
     if (Mutes.estaMuteado(groupJid, senderJid)) {
       try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
