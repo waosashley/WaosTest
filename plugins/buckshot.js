@@ -18,9 +18,16 @@ function parsearConfig(args) {
 module.exports = {
   name: 'buckshot',
   public: true,
-  aliases: ['bs'],
-  run: async ({ sock, groupJid, senderJid, isAdmin, args, msg, reply }) => {
+  aliases: ['bs', 'buck'],
+  run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args, msg, reply }) => {
     const sub = args[0]?.toLowerCase();
+    if (sub === 'privado' || sub === 'grupo') {
+      if (!isOwner) return;
+      B.setModoPrivado(sub === 'privado');
+      return reply({ text: sub === 'privado'
+        ? '🔒 Buckshot: los efectos secretos (lupa, teléfono, items) van por *privado*.'
+        : '👥 Buckshot: los efectos secretos se envían en el *grupo*, solo visibles para el jugador.' });
+    }
     if (sub === 'stop' || sub === 'cancelar') {
       const g = U.activeGames.get(groupJid);
       if (!g || g.type !== 'buckshot') return reply({ text: 'No hay buckshot activo.' });
