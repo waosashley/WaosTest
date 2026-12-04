@@ -61,7 +61,7 @@ async function extraerAudioDeVideo(videoBuffer) {
 }
 
 // Convierte imagen o vídeo a WebP de 512x512 (vídeo animado, máximo 10 s)
-async function visualAWebp(buffer, esVideo) {
+async function visualAWebp(buffer, esVideo, duracionMaxima = DURACION_MAXIMA) {
   const entrada = tmpPath('.bin');
   const salida = tmpPath('.webp');
   const escala = 'scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=rgba';
@@ -70,7 +70,7 @@ async function visualAWebp(buffer, esVideo) {
     let webp = null;
     for (const calidad of esVideo ? [60, 40, 25] : [80]) {
       const args = esVideo
-        ? ['-y', '-i', entrada, '-t', String(DURACION_MAXIMA), '-vf', `fps=15,${escala}`, '-an',
+        ? ['-y', '-i', entrada, '-t', String(duracionMaxima), '-vf', `fps=15,${escala}`, '-an',
           '-c:v', 'libwebp_anim', '-loop', '0', '-quality', String(calidad), '-f', 'webp', salida]
         : ['-y', '-i', entrada, '-frames:v', '1', '-vf', escala,
           '-c:v', 'libwebp', '-quality', String(calidad), '-f', 'webp', salida];
@@ -174,7 +174,7 @@ function nombresDesde(args, msg) {
   return { packname, author };
 }
 
-async function generarSticker({ sock, groupJid, msg, visual, tipo, audio, packname, author }) {
+async function generarSticker({ sock, groupJid, msg, visual, tipo, audio, packname, author, duracionVisual = DURACION_MAXIMA }) {
   let webp;
   let animado;
   if (tipo === 'sticker') {
@@ -182,7 +182,7 @@ async function generarSticker({ sock, groupJid, msg, visual, tipo, audio, packna
     animado = esWebpAnimado(visual);
   } else {
     animado = tipo === 'video';
-    webp = await visualAWebp(visual, animado);
+    webp = await visualAWebp(visual, animado, duracionVisual);
   }
   await enviarStickerConAudio(sock, groupJid, msg, reemplazarExifEnWebp(webp, packname, author), audio.ogg, audio.seconds, animado);
 }
@@ -199,6 +199,12 @@ async function crearStickerDeVideo({ sock, msg, groupJid, args, reply, q }) {
 
 module.exports = {
   crearStickerDeVideo,
+  DURACION_AUDIO_MAXIMA,
+  convertirAOgg,
+  descargar,
+  nombresDesde,
+  generarSticker,
+  visualAWebp,
   name: 'sa',
   aliases: ['stickeraudio', 'saudio'],
   run: async ({ sock, msg, groupJid, senderJid, args, reply }) => {
