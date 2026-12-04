@@ -31,6 +31,7 @@ const CATEGORIES = [
     ['!playaudio', 'Descarga audio: !playaudio <canción o link>'],
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
     ['!modvoice', 'Cambia el tono de un audio: aguda/grave 1-12'],
+    ['!cutaudio', 'Corta un audio: !cutaudio 00:25 01:20 (o !ca / !cut 00:25 para quitar solo el inicio)'],
     ['!loquendo', 'Texto a nota de voz con voz neural en español (!loquendo <texto>)'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
