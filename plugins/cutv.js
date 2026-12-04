@@ -1,0 +1,54 @@
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const U = require('../lib/utils');
+const ff = require('../lib/ffmpeg');
+const { parseTiempo } = require('./cutaudio');
+
+const USO = 'Uso: responde a un vídeo con:\n' +
+  '*!cutv 00:25 01:20* → recorta del segundo 25 al 1:20\n' +
+  '*!cutv 00:25* → quita solo el inicio (hasta el final)\n' +
+  'Formatos: ss, mm:ss o hh:mm:ss (ej. 90 o 1:30).';
+const LIMITE_VIDEO = 16 * 1024 * 1024;
+
+module.exports = {
+  name: 'cutv',
+  run: async ({ sock, msg, groupJid, args, reply }) => {
+    if (args.length < 1 || args.length > 2) return reply({ text: USO });
+
+    const inicio = parseTiempo(args[0]);
+    const fin = args.length === 2 ? parseTiempo(args[1]) : null;
+    if (inicio === null || (args.length === 2 && fin === null)) return reply({ text: USO });
+    if (fin !== null && fin <= inicio) {
+      return reply({ text: '⚠️ El tiempo final debe ser mayor que el inicial.' });
+    }
+
+    const q = U.getQuotedMedia(msg);
+    if (q?.type !== 'video') return reply({ text: USO });
+
+    const id = crypto.randomBytes(6).toString('hex');
+    const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
+    const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
+    try {
+      await U.downloadMediaTo(q.media, 'video', inPath);
+      const recorte = ['-ss', String(inicio)];
+      if (fin !== null) recorte.push('-t', String(fin - inicio));
+      await ff.runFFmpeg([
+        '-i', inPath, ...recorte,
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
+        '-f', 'mp4', outPath,
+      ], '-');
+      const video = fs.readFileSync(outPath);
+      if (video.length > LIMITE_VIDEO) {
+        return reply({ text: '⚠️ El vídeo recortado supera 16 MB. Usa un tramo más corto.' });
+      }
+      await sock.sendMessage(groupJid, { video, mimetype: 'video/mp4' }, { quoted: msg });
+    } catch (e) {
+      console.error('[CUTV]', e);
+      return reply({ text: '❌ No se pudo cortar el vídeo. ' + String(e.message || e).slice(0, 120) });
+    } finally {
+      for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
+    }
+  },
+};
