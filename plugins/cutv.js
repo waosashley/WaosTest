@@ -11,6 +11,36 @@ const USO = 'Uso: responde a un vídeo con:\n' +
   'Formatos: ss, mm:ss o hh:mm:ss (ej. 90 o 1:30).';
 const LIMITE_VIDEO = 16 * 1024 * 1024;
 
+let pendientes = 0;
+let cola = Promise.resolve();
+
+async function procesar({ sock, msg, groupJid, q, inicio, fin, reply }) {
+  const id = crypto.randomBytes(6).toString('hex');
+  const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
+  const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
+  try {
+    await U.downloadMediaTo(q.media, 'video', inPath);
+    const recorte = ['-ss', String(inicio)];
+    if (fin !== null) recorte.push('-t', String(fin - inicio));
+    await ff.runFFmpeg([
+      '-i', inPath, ...recorte,
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
+      '-f', 'mp4', outPath,
+    ], '-');
+    const video = fs.readFileSync(outPath);
+    if (video.length > LIMITE_VIDEO) {
+      return reply({ text: '⚠️ El vídeo recortado supera 16 MB. Usa un tramo más corto.' });
+    }
+    await sock.sendMessage(groupJid, { video, mimetype: 'video/mp4' }, { quoted: msg });
+  } catch (e) {
+    console.error('[CUTV]', e);
+    return reply({ text: '❌ No se pudo cortar el vídeo. ' + String(e.message || e).slice(0, 120) });
+  } finally {
+    for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
+  }
+}
+
 module.exports = {
   name: 'cutv',
   public: true,
@@ -27,29 +57,15 @@ module.exports = {
     const q = U.getQuotedMedia(msg);
     if (q?.type !== 'video') return reply({ text: USO });
 
-    const id = crypto.randomBytes(6).toString('hex');
-    const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
-    const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
+    // Cola: cada vídeo espera a que termine el anterior para no saturar el servidor
+    if (pendientes > 0) reply({ text: `⏳ Tu vídeo está en cola (${pendientes} delante).` });
+    pendientes++;
+    const tarea = cola.then(() => procesar({ sock, msg, groupJid, q, inicio, fin, reply }));
+    cola = tarea.catch(() => {});
     try {
-      await U.downloadMediaTo(q.media, 'video', inPath);
-      const recorte = ['-ss', String(inicio)];
-      if (fin !== null) recorte.push('-t', String(fin - inicio));
-      await ff.runFFmpeg([
-        '-i', inPath, ...recorte,
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p',
-        '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
-        '-f', 'mp4', outPath,
-      ], '-');
-      const video = fs.readFileSync(outPath);
-      if (video.length > LIMITE_VIDEO) {
-        return reply({ text: '⚠️ El vídeo recortado supera 16 MB. Usa un tramo más corto.' });
-      }
-      await sock.sendMessage(groupJid, { video, mimetype: 'video/mp4' }, { quoted: msg });
-    } catch (e) {
-      console.error('[CUTV]', e);
-      return reply({ text: '❌ No se pudo cortar el vídeo. ' + String(e.message || e).slice(0, 120) });
+      await tarea;
     } finally {
-      for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
+      pendientes--;
     }
   },
 };
