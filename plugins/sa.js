@@ -9,6 +9,7 @@ const { esWebpAnimado, enviarStickerConAudio } = require('../lib/audiosticker');
 
 const execFileAsync = promisify(execFile);
 const DURACION_MAXIMA = 10;
+const DURACION_AUDIO_MAXIMA = 90;
 const TTL_SESION = 10 * 60 * 1000;
 const LIMITE_WEBP = 500 * 1024;
 const USO = 'Uso: responde a un audio y luego a una foto, vídeo o sticker con *!sa* (en cualquier orden) para crear el sticker con sonido. Para usar el audio de un vídeo, usa *!sav*.\nPuedes añadir *Pack | Autor* al final.';
@@ -31,20 +32,20 @@ async function descargar(media, tipo) {
   return Buffer.concat(chunks);
 }
 
-async function convertirAOgg(buffer, extension) {
+async function convertirAOgg(buffer, extension, duracionMaxima = DURACION_MAXIMA) {
   const entrada = tmpPath(extension);
   const salida = tmpPath('.ogg');
   try {
     fs.writeFileSync(entrada, buffer);
     await execFileAsync('ffmpeg', [
-      '-y', '-i', entrada, '-vn', '-map', '0:a:0', '-t', String(DURACION_MAXIMA),
+      '-y', '-i', entrada, '-vn', '-map', '0:a:0', '-t', String(duracionMaxima),
       '-c:a', 'libopus', '-b:a', '64k', '-vbr', 'on', '-ac', '1', '-ar', '48000',
       '-application', 'audio', '-f', 'ogg', salida,
     ]);
     const ogg = fs.readFileSync(salida);
     if (ogg.length < 200) throw new Error('Audio vacío o inválido.');
     const { stdout } = await execFileAsync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', salida]);
-    const seconds = Math.max(1, Math.min(DURACION_MAXIMA, Math.round(parseFloat(stdout) || 1)));
+    const seconds = Math.max(1, Math.min(duracionMaxima, Math.round(parseFloat(stdout) || 1)));
     return { ogg, seconds };
   } finally {
     borrar([entrada, salida]);
@@ -208,7 +209,7 @@ module.exports = {
       if (q?.type === 'audio') {
         const raw = await descargar(q.media, 'audio');
         if (!raw.length) return reply({ text: '❌ No se pudo descargar el audio citado.' });
-        const { ogg, seconds } = await convertirAOgg(raw, U.audioExtFromMime(q.media.mimetype));
+        const { ogg, seconds } = await convertirAOgg(raw, U.audioExtFromMime(q.media.mimetype), DURACION_AUDIO_MAXIMA);
         const pendiente = sesionVigente(clave);
         if (pendiente?.visual) {
           sesiones.delete(clave);
