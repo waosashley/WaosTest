@@ -4,6 +4,24 @@ const pino = require('pino');
 const fs = require('fs');
 const path = require('path');
 const U = require('./lib/utils');
+
+// Comprueba si un JID (número o LID) corresponde a la owner. Ante la duda, protege.
+async function esOwnerEnGrupo(sock, groupJid, jid) {
+  if (U.isBotOwner(jid)) return true;
+  try {
+    const meta = await sock.groupMetadata(groupJid);
+    const p = meta.participants.find(x => x.id === jid || x.lid === jid);
+    if (p && U.isBotOwner(p.id, p.lid, p.phoneNumber)) return true;
+    if (jid.endsWith('@lid')) {
+      const pn = await sock.signalRepository.lidMapping.getPNForLID(jid);
+      if (pn && U.isBotOwner(pn)) return true;
+    }
+    return false;
+  } catch (e) {
+    console.error('[PROTEGIDO] No pude verificar, no se expulsa:', e.message);
+    return true;
+  }
+}
 const AudioSticker = require('./lib/audiosticker');
 const StickerHash = require('./lib/stickerhash');
 const Trivia = require('./lib/trivia');
@@ -79,6 +97,22 @@ async function startBot() {
     logger: pino({ level: 'silent' }),
     browser: ['BotAdmin', 'Chrome', '1.0.0'],
   });
+
+  // Ningún comando puede expulsar a la owner: se filtra antes de llegar a WhatsApp
+  const expulsarOriginal = sock.groupParticipantsUpdate.bind(sock);
+  sock.groupParticipantsUpdate = async (groupJid, participants, action) => {
+    if (action !== 'remove') return expulsarOriginal(groupJid, participants, action);
+    const permitidos = [];
+    for (const jid of participants) {
+      if (await esOwnerEnGrupo(sock, groupJid, jid)) {
+        console.warn('[PROTEGIDO] Intento de expulsar a la owner bloqueado:', jid);
+      } else {
+        permitidos.push(jid);
+      }
+    }
+    if (!permitidos.length) return [];
+    return expulsarOriginal(groupJid, permitidos, action);
+  };
 
   sock.ev.on('connection.update', (u) => {
     const { connection, lastDisconnect, qr } = u;
