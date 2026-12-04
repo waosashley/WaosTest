@@ -18,5 +18,10 @@
     "pino": "^10.4.0",
     "qrcode-terminal": "^0.12.0",
     "sharp": "^0.35.5"
+  },
+  "overrides": {
+    "@bochilteam/scraper-images": {
+      "cheerio": "1.0.0-rc.12"
+    }
   }
 }
