@@ -39,7 +39,8 @@ module.exports = {
     if (!q || (q.type !== 'audio' && q.type !== 'video')) return reply({ text: USO });
 
     const id = crypto.randomBytes(6).toString('hex');
-    const inPath = path.join(U.TMP_DIR, `${id}_in${U.audioExtFromMime(q.media.mimetype)}`);
+    const extension = q.type === 'video' ? '.mp4' : U.audioExtFromMime(q.media.mimetype);
+    const inPath = path.join(U.TMP_DIR, `${id}_in${extension}`);
     const outPath = path.join(U.TMP_DIR, `${id}_out.ogg`);
     try {
       await U.downloadMediaTo(q.media, q.type, inPath);
