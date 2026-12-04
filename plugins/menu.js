@@ -67,7 +67,7 @@ const CATEGORIES = [
   ] },
   { key: 'ia', title: '🧠 IA y HD', items: [
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
-    ['!imagen', 'Genera una imagen con IA (!imagen descripción)'],
+    ['!imagen', 'Busca una imagen (!imagen texto)'],
   ] },
 ];
 
