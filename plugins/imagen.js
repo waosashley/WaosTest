@@ -15,8 +15,11 @@ module.exports = {
 
     try {
       const res = await googleImage(query);
+      if (!Array.isArray(res) || res.length === 0) {
+        console.warn(`[IMAGEN] sin resultados para "${query}" (respuesta: ${Array.isArray(res) ? 'array vacío' : typeof res})`);
+        return;
+      }
       const url = res[Math.floor(Math.random() * res.length)];
-      if (!url) return;
       await reply({ image: { url } });
     } catch (e) {
       console.error('[IMAGEN]', e.message);
