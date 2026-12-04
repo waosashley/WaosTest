@@ -25,6 +25,7 @@ function parseTiempo(texto) {
 module.exports = {
   parseTiempo,
   name: 'cutaudio',
+  public: true,
   aliases: ['ca', 'cut'],
   run: async ({ sock, msg, groupJid, args, reply }) => {
     if (args.length < 1 || args.length > 2) return reply({ text: USO });
