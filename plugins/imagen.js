@@ -15,7 +15,7 @@ module.exports = {
 
     try {
       const res = await googleImage(query);
-      const url = res.getRandom();
+      const url = res[Math.floor(Math.random() * res.length)];
       if (!url) return;
       await reply({ image: { url } });
     } catch (e) {
