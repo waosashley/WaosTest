@@ -13,6 +13,7 @@ const LIMITE_VIDEO = 16 * 1024 * 1024;
 
 module.exports = {
   name: 'cutv',
+  public: true,
   run: async ({ sock, msg, groupJid, args, reply }) => {
     if (args.length < 1 || args.length > 2) return reply({ text: USO });
 
