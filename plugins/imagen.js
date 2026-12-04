@@ -1,27 +1,25 @@
-const USO = 'Uso: *!imagen descripción de la imagen* (en inglés da mejores resultados).';
+const { googleImage } = require('@bochilteam/scraper-images');
+
+// Palabras que no se buscan. Si una búsqueda las contiene, el comando no responde.
+const PROHIBIDAS = ['porno', 'porn', 'gore', 'hentai', 'desnud', 'nude', 'nsfw', 'sexo', 'sex', 'xxx', 'rule34', 'pedofilia', 'zoofilia', 'necrofilia'];
 
 module.exports = {
   name: 'imagen',
-  aliases: ['img', 'generar'],
+  aliases: ['img'],
   public: true,
   run: async ({ args, reply }) => {
-    const prompt = args.join(' ').trim();
-    if (!prompt) return reply({ text: USO });
+    const query = args.join(' ').trim();
+    if (!query) return;
+    const normal = query.toLowerCase();
+    if (PROHIBIDAS.some(w => normal.includes(w))) return;
 
-    const apiKey = process.env.POLLINATIONS_API_KEY;
-    if (!apiKey) return reply({ text: '❌ Falta la variable de entorno POLLINATIONS_API_KEY para usar !imagen.' });
-
-    await reply({ text: '🎨 Generando imagen, puede tardar un poco...' });
     try {
-      const res = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(120000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const imagen = Buffer.from(await res.arrayBuffer());
-      await reply({ image: imagen, caption: `🖼️ ${prompt}` });
+      const res = await googleImage(query);
+      const url = res.getRandom();
+      if (!url) return;
+      await reply({ image: { url } });
     } catch (e) {
-      await reply({ text: `❌ No pude generar la imagen. (${e.message})` });
+      console.error('[IMAGEN]', e.message);
     }
   },
 };
