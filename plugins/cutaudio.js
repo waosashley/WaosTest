@@ -23,6 +23,7 @@ function parseTiempo(texto) {
 }
 
 module.exports = {
+  parseTiempo,
   name: 'cutaudio',
   aliases: ['ca', 'cut'],
   run: async ({ sock, msg, groupJid, args, reply }) => {
