@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const B = require('../lib/buckshot');
 
-const REGLAS = `🔫 *Buckshot Roulette*\n\nJugadores: ${B.MIN_JUGADORES} a ${B.MAX_JUGADORES}. Cada uno tiene 3 ❤️.\nLa escopeta tiene cartuchos vivos (🔴) y de fogueo (🔵).\nEn tu turno escribe *yo* para dispararte o el número del rival.\nDisparar a otro con bala le quita 1 ❤️; dispararte con fogueo repite turno.\nCada ronda recibes objetos: escribe *items* para verlos en privado. Úsalos con su nombre (ej. *sierra*) o número (*usar 2*).\nGana el último en pie.`;
+const REGLAS = `🔫 *Buckshot Roulette*\n\nJugadores: ${B.MIN_JUGADORES} a ${B.MAX_JUGADORES}. Cada uno tiene entre 3 y 5 ❤️ (se sortea en cada partida).\nLa escopeta tiene cartuchos vivos (🔴) y de fogueo (🔵).\nEn tu turno escribe *yo* para dispararte o el número del rival.\nDisparar a otro con bala le quita 1 ❤️; dispararte con fogueo repite turno.\nCada ronda recibes objetos: escribe *items* para verlos en privado. Úsalos con su nombre (ej. *sierra*) o número (*usar 2*).\nGana el último en pie.`;
 
 const USO_CONFIG = `⚠️ Uso: *!buckshot* (aleatorio) o *!buckshot <reales> <fogueo>*\nEjemplo: *!buckshot 1 9* (1 viva y 9 de fogueo). Máximo ${B.MAX_CARTUCHOS} cartuchos y al menos 1 viva.`;
 
