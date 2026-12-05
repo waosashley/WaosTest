@@ -252,7 +252,8 @@ async function startBot() {
     const plugin = plugins.get(command);
     if (!plugin) return;
 
-    if (U.blockedCmds[groupJid]?.includes(plugin.name)) {
+    const isOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
+    if (U.blockedCmds[groupJid]?.includes(plugin.name) && !isOwner) {
       const blockedMsg = U.blockedCmdMsgs[groupJid]?.[plugin.name];
       if (blockedMsg) {
         try { await sock.sendMessage(groupJid, { text: blockedMsg }, { quoted: msg }); }
@@ -261,7 +262,6 @@ async function startBot() {
       return;
     }
 
-    const isOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
     const isAdmin = isOwner || await U.isSenderAdmin(sock, groupJid, senderJid);
     if (!isAdmin && !plugin.public) return;
 
