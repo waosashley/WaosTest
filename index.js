@@ -141,8 +141,12 @@ async function startBot() {
       if (text) {
         const phrase = process.env.OWNER_PHRASE;
         if (phrase && text.trim().toLowerCase() === phrase.toLowerCase()) {
-          U.addBotOwner(msg.key.remoteJid, msg.key.remoteJidAlt);
-          try { await sock.sendMessage(groupJid, { text: '✅ Acceso de dueña activado.' }, { quoted: msg }); }
+          const jids = [msg.key.remoteJid, msg.key.remoteJidAlt];
+          let aviso;
+          if (U.esDuenaPrincipal(...jids)) aviso = '✅ Ya eres la dueña principal del bot.';
+          else if (U.activarDuenaPrincipal(...jids)) aviso = '👑 Eres la dueña principal del bot.';
+          else { U.addBotOwner(...jids); aviso = '✅ Acceso de dueña activado.'; }
+          try { await sock.sendMessage(groupJid, { text: aviso }, { quoted: msg }); }
           catch (e) { console.error('[OWNER]', e); }
           return;
         }
