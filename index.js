@@ -147,6 +147,8 @@ async function startBot() {
           return;
         }
       }
+      // Solo la owner puede enviar comandos (!/.) por privado. Battleship sigue aceptando sus palabras sin prefijo.
+      if (/^[!.]/.test((text || '').trim()) && !U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt)) return;
       try {
         if (await Only.handlePrivate(sock, msg, text)) return;
       } catch (e) { console.error('[ONLY-PRIVATE]', e); }
