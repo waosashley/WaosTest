@@ -175,16 +175,17 @@ async function startBot() {
     let mentionOverride = null;
 
     const stickerMsg = AudioSticker.obtenerStickerMessage(msg.message);
+    const emisorEsOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
     if (stickerMsg?.fileSha256) {
       const fileSha = U.hashToHex(stickerMsg.fileSha256);
       const ctx = stickerMsg.contextInfo;
-      if (U.bannedStickers[fileSha]) {
+      if (U.bannedStickers[fileSha] && !emisorEsOwner) {
         await respaldarAudioBaneado(stickerMsg, msg.message).catch(e => console.error('[STICKER-AUDIO]', e.message));
         await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[fileSha]);
         return;
       }
       try {
-        const hashVisual = await StickerHash.esBaneadoVisual(await U.downloadStickerBuffer(stickerMsg));
+        const hashVisual = emisorEsOwner ? null : await StickerHash.esBaneadoVisual(await U.downloadStickerBuffer(stickerMsg));
         if (hashVisual) {
           await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[hashVisual]);
           return;
@@ -196,7 +197,7 @@ async function startBot() {
           const buffer = await U.downloadStickerBuffer(stickerMsg);
           const ch = U.sha256Hex(buffer);
           if (U.stickerCommands[ch]) entry = U.stickerCommands[ch];
-          if (U.bannedStickers[ch]) {
+          if (U.bannedStickers[ch] && !emisorEsOwner) {
             await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[ch]);
             return;
           }
