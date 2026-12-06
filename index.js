@@ -122,6 +122,7 @@ async function startBot() {
       Scheduler.attach(sock);
     }
     if (connection === 'close') {
+      Scheduler.detach();
       const rc = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
       if (rc) startBot(); else console.log('❌ Sesión cerrada.');
     }
