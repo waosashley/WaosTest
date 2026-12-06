@@ -5,7 +5,9 @@ module.exports = {
   name: 'conecta4',
   public: true,
   aliases: ['c4'],
-  run: async ({ sock, groupJid, senderJid, isAdmin, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, reply }) => {
+    const { args, sinTiempo } = U.extraerNotime(argsOriginales);
+    if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
     const sub = args[0]?.toLowerCase();
     if (sub === 'stop' || sub === 'cancelar') {
       const g = U.activeGames.get(groupJid);
@@ -34,7 +36,7 @@ module.exports = {
       await C4.startGame(sock, groupJid, g);
       return;
     }
-    const r = await C4.createGame(sock, groupJid, senderJid);
+    const r = await C4.createGame(sock, groupJid, senderJid, { sinTiempo });
     if (!r.ok) return reply({ text: 'Ya hay un juego activo en el grupo.' });
     return reply({
       text: `🎮 *Conecta 4 creado*\n\nCreador: @${senderJid.split('@')[0]}\nOtro jugador debe unirse con *!conecta4 unirme*.\n\nTablero: 6x7. Gana quien alinee 4.\n\nEl creador inicia con *!conecta4 iniciar*.`,

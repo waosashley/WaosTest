@@ -5,7 +5,9 @@ module.exports = {
   name: 'battleship',
   public: true,
   aliases: ['bn', 'batallanaval'],
-  run: async ({ sock, groupJid, senderJid, isAdmin, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, reply }) => {
+    const { args, sinTiempo } = U.extraerNotime(argsOriginales);
+    if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
     const sub = args[0]?.toLowerCase();
     if (sub === 'stop' || sub === 'cancelar') {
       const g = U.activeGames.get(groupJid);
@@ -36,7 +38,7 @@ module.exports = {
       await BS.startGame(sock, groupJid, g);
       return;
     }
-    const r = await BS.createGame(sock, groupJid, senderJid);
+    const r = await BS.createGame(sock, groupJid, senderJid, { sinTiempo });
     if (!r.ok) return reply({ text: 'Ya hay un juego activo en el grupo.' });
     return reply({
       text: `🚢 *Batalla naval creada*\n\nCreador: @${senderJid.split('@')[0]}\nOtro jugador debe unirse con *!battleship unirme*.\n\nFlota de 5 barcos en tablero 10x10. Cada uno coloca sus barcos en privado; la batalla empieza en el grupo.\n\nEl creador inicia con *!battleship iniciar*.`,
