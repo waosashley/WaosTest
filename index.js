@@ -129,7 +129,7 @@ async function startBot() {
       if (!numero) throw new Error('Falta BOT_PHONE (o el número) para vincular con código');
       setTimeout(async () => {
         try { console.log('🔑 Código de vinculación:', await sock.requestPairingCode(numero)); }
-        catch (e) { console.error('[LOGIN] no se pudo pedir el código', e.message); }
+        catch (e) { console.error('[LOGIN] no se pudo pedir el código, statusCode:', e.output?.statusCode, e.message); }
       }, 3000);
     }
   }
@@ -159,6 +159,8 @@ async function startBot() {
     }
     if (connection === 'close') {
       Scheduler.detach();
+      const codigo = lastDisconnect?.error?.output?.statusCode;
+      console.error('[CONEXIÓN] cerrada, statusCode:', codigo, lastDisconnect?.error?.message);
       const rc = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
       if (rc) startBot(); else console.log('❌ Sesión cerrada.');
     }
