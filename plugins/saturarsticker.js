@@ -1,0 +1,31 @@
+const ff = require('../lib/ffmpeg');
+const AudioSticker = require('../lib/audiosticker');
+const { saturarMedia, NIVEL_VALIDO } = require('./saturar');
+
+const USO = 'Uso: responde a un sticker con audio con *!saturarsticker <número>* (ej. !saturarsticker 50)';
+
+module.exports = {
+  name: 'saturarsticker',
+  public: true,
+  run: async ({ sock, msg, groupJid, args, reply }) => {
+    if (!NIVEL_VALIDO.test(args[0] || '')) return reply({ text: USO });
+    const nivel = Number(args[0]);
+
+    const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+    const audio = AudioSticker.obtenerAudioSticker(quoted);
+    if (!audio) return reply({ text: USO });
+    if (!ff.FFMPEG) return reply({ text: '❌ ffmpeg no está instalado en el servidor.' });
+
+    try {
+      const ogg = await saturarMedia(audio, nivel);
+      await sock.sendMessage(groupJid, {
+        audio: ogg,
+        mimetype: 'audio/ogg; codecs=opus',
+        ptt: true,
+      }, { quoted: msg });
+    } catch (e) {
+      console.error('[SATURARSTICKER]', e);
+      return reply({ text: '❌ No se pudo saturar el audio del sticker. ' + String(e.message || e).slice(0, 120) });
+    }
+  },
+};
