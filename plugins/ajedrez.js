@@ -5,7 +5,9 @@ module.exports = {
   name: 'ajedrez',
   public: true,
   aliases: ['chess'],
-  run: async ({ sock, groupJid, senderJid, isAdmin, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, reply }) => {
+    const { args, sinTiempo } = U.extraerNotime(argsOriginales);
+    if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
     const sub = args[0]?.toLowerCase();
     if (sub === 'stop' || sub === 'cancelar') {
       const g = U.activeGames.get(groupJid);
@@ -34,7 +36,7 @@ module.exports = {
       await A.startGame(sock, groupJid, g);
       return;
     }
-    const r = await A.createGame(sock, groupJid, senderJid);
+    const r = await A.createGame(sock, groupJid, senderJid, { sinTiempo });
     if (!r.ok) return reply({ text: 'Ya hay un juego activo en el grupo.' });
     return reply({
       text: `♟️ *Ajedrez creado*\n\n⚪ Blancas: @${senderJid.split('@')[0]}\nOtro jugador se une con *!ajedrez unirme* (⚫ Negras).\n\nSe mueve escribiendo origen y destino, ej: *E2 E4*.\nPromoción automática a dama (o añade la pieza: *E7 E8 N*).\n\nEl creador inicia con *!ajedrez iniciar*.\nSe detiene con *!ajedrez stop*.`,

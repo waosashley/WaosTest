@@ -5,7 +5,9 @@ module.exports = {
   name: 'ruletarusa',
   public: true,
   aliases: ['ruleta'],
-  run: async ({ sock, msg, groupJid, senderJid, isAdmin, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, reply }) => {
+    const { args, sinTiempo } = U.extraerNotime(argsOriginales);
+    if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
     const sub = args[0]?.toLowerCase();
     if (sub === 'create' || !sub) {
       if (!isAdmin) {
@@ -13,7 +15,7 @@ module.exports = {
         if (!q.ok) return reply({ text: q.reason });
         return;
       }
-      const r = await R.createGame(sock, groupJid, senderJid, false);
+      const r = await R.createGame(sock, groupJid, senderJid, false, { sinTiempo });
       if (!r.ok) return reply({ text: r.reason });
       return reply({ text: R.rusaCreatedText(senderJid), mentions: [senderJid] });
     }

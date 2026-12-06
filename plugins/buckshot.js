@@ -21,8 +21,7 @@ module.exports = {
   aliases: ['bs', 'buck'],
   run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, msg, reply }) => {
     // "notime" (solo owners y VIP): el lobby no caduca, lo cierra el creador con !buckshot stop
-    const sinTiempo = argsOriginales.some(a => a.toLowerCase() === 'notime');
-    const args = argsOriginales.filter(a => a.toLowerCase() !== 'notime');
+    const { args, sinTiempo } = U.extraerNotime(argsOriginales);
     if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
     const sub = args[0]?.toLowerCase();
     if (sub === 'privado' || sub === 'grupo') {
