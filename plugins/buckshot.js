@@ -19,7 +19,11 @@ module.exports = {
   name: 'buckshot',
   public: true,
   aliases: ['bs', 'buck'],
-  run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args, msg, reply }) => {
+  run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, msg, reply }) => {
+    // "notime" (solo owners y VIP): el lobby no caduca, lo cierra el creador con !buckshot stop
+    const sinTiempo = argsOriginales.some(a => a.toLowerCase() === 'notime');
+    const args = argsOriginales.filter(a => a.toLowerCase() !== 'notime');
+    if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
     const sub = args[0]?.toLowerCase();
     if (sub === 'privado' || sub === 'grupo') {
       if (!isOwner) return;
@@ -58,13 +62,14 @@ module.exports = {
     }
     const config = parsearConfig(args);
     if (!config.ok) return reply({ text: USO_CONFIG });
-    const r = await B.createGame(sock, groupJid, senderJid, config.config, msg.pushName);
+    const r = await B.createGame(sock, groupJid, senderJid, config.config, msg.pushName, { sinTiempo });
     if (!r.ok) return reply({ text: 'Ya hay un juego activo en el grupo.' });
     const modo = config.config
       ? `Cartuchos fijos: ${config.config.reales} vivas y ${config.config.fogueo} de fogueo por ronda.`
       : 'Cartuchos aleatorios en cada ronda.';
+    const tiempo = sinTiempo ? 'Sin límite de tiempo para unirse (lo cierra el creador con *!buckshot stop*).' : 'Otros jugadores se unen con *!buckshot unirme* (120s).';
     return reply({
-      text: `${REGLAS}\n\n${modo}\n\nCreador: @${senderJid.split('@')[0]}\nOtros jugadores se unen con *!buckshot unirme* (120s).\nEl creador inicia con *!buckshot iniciar*.`,
+      text: `${REGLAS}\n\n${modo}\n\nCreador: @${senderJid.split('@')[0]}\n${tiempo}\nEl creador inicia con *!buckshot iniciar*.`,
       mentions: [senderJid],
     });
   },
