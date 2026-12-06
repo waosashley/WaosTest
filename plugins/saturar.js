@@ -36,23 +36,9 @@ async function saturarMedia(media, nivel) {
   }
 }
 
-// Devuelve el OGG saturado de un audio ya guardado en memoria
-async function saturarBuffer(buffer, extension, nivel) {
-  const inPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_in${extension}`);
-  try {
-    fs.writeFileSync(inPath, buffer);
-    return await ejecutarSaturacion(inPath, nivel);
-  } finally {
-    try { fs.unlinkSync(inPath); } catch (e) {}
-  }
-}
-
 module.exports = {
   name: 'saturar',
   public: true,
-  NIVEL_VALIDO,
-  saturarMedia,
-  saturarBuffer,
   run: async ({ sock, msg, groupJid, args, reply }) => {
     if (!NIVEL_VALIDO.test(args[0] || '')) return reply({ text: USO });
     const nivel = Number(args[0]);
