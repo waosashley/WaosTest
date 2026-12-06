@@ -146,7 +146,7 @@ async function startBot() {
         if (phrase && text.trim().toLowerCase() === phrase.toLowerCase()) {
           const jids = [msg.key.remoteJid, msg.key.remoteJidAlt];
           let aviso;
-          if (U.esDuenaPrincipal(...jids)) aviso = '✅ Ya eres la dueña principal del bot.';
+          if (U.esPrincipalReal(...jids)) aviso = '✅ Ya eres la dueña principal del bot.';
           else if (U.activarDuenaPrincipal(...jids)) aviso = '👑 Eres la dueña principal del bot.';
           else { U.addBotOwner(...jids); aviso = '✅ Acceso de dueña activado.'; }
           try { await sock.sendMessage(groupJid, { text: aviso }, { quoted: msg }); }
