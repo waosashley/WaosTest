@@ -8,7 +8,7 @@ module.exports = {
     }
     const target = getTarget();
     if (!target) return reply({ text: 'Uso: .delowner @usuario' });
-    if (U.esDuenaPrincipal(target)) return reply({ text: '❌ No se puede quitar a la dueña principal.' });
+    if (U.esPrincipalReal(target)) return reply({ text: '❌ No se puede quitar a la dueña principal.' });
 
     U.removeBotOwner(...(await U.jidsDeUsuario(sock, target)));
     return reply({ text: `✅ @${U.userNum(target)} ya no es owner del bot.`, mentions: [target] });
