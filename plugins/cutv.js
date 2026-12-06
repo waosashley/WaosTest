@@ -27,7 +27,7 @@ async function procesar({ sock, msg, groupJid, q, inicio, fin, reply }) {
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
       '-f', 'mp4', outPath,
-    ], '-');
+    ], '-', { prioridadBaja: true });
     const video = fs.readFileSync(outPath);
     if (video.length > LIMITE_VIDEO) {
       return reply({ text: '⚠️ El vídeo recortado supera 16 MB. Usa un tramo más corto.' });
