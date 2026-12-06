@@ -4,7 +4,7 @@ const Saved = require('../lib/savedaudios');
 module.exports = {
   name: 'saveaudio',
   run: async ({ msg, senderJid, senderPn, args, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+    if (!U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     const [lista, ...resto] = args;
     if (!lista) return reply({ text: 'Uso: responde a un audio con !saveaudio Nombre de lista (nombre del audio)' });
 
