@@ -9,14 +9,10 @@ const USO = 'Uso: responde a un audio con *!saturar <número>* (ej. !saturar 50)
 // Se limitan los dígitos para que la ganancia nunca se desborde a Infinity.
 const NIVEL_VALIDO = /^[1-9]\d{0,5}$/;
 
-// Cada nivel sube 3 dB la ganancia y luego la recorta suavemente: a más nivel, más distorsión.
-// Devuelve el OGG saturado de un medio de audio descargable.
-async function saturarMedia(media, nivel) {
-  const id = crypto.randomBytes(6).toString('hex');
-  const inPath = path.join(U.TMP_DIR, `${id}_in${U.audioExtFromMime(media.mimetype)}`);
-  const outPath = path.join(U.TMP_DIR, `${id}_out.ogg`);
+async function ejecutarSaturacion(inPath, nivel) {
+  const outPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_out.ogg`);
   try {
-    await U.downloadMediaTo(media, 'audio', inPath);
+    // Cada nivel sube 3 dB la ganancia y luego la recorta suavemente: a más nivel, más distorsión.
     await ff.runFFmpeg([
       '-i', inPath, '-vn',
       '-af', `volume=${nivel * 3}dB,asoftclip=type=tanh`,
@@ -25,7 +21,29 @@ async function saturarMedia(media, nivel) {
     ], '-');
     return fs.readFileSync(outPath);
   } finally {
-    for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
+    try { fs.unlinkSync(outPath); } catch (e) {}
+  }
+}
+
+// Devuelve el OGG saturado de un medio de audio descargable de WhatsApp
+async function saturarMedia(media, nivel) {
+  const inPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_in${U.audioExtFromMime(media.mimetype)}`);
+  try {
+    await U.downloadMediaTo(media, 'audio', inPath);
+    return await ejecutarSaturacion(inPath, nivel);
+  } finally {
+    try { fs.unlinkSync(inPath); } catch (e) {}
+  }
+}
+
+// Devuelve el OGG saturado de un audio ya guardado en memoria
+async function saturarBuffer(buffer, extension, nivel) {
+  const inPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_in${extension}`);
+  try {
+    fs.writeFileSync(inPath, buffer);
+    return await ejecutarSaturacion(inPath, nivel);
+  } finally {
+    try { fs.unlinkSync(inPath); } catch (e) {}
   }
 }
 
@@ -34,6 +52,7 @@ module.exports = {
   public: true,
   NIVEL_VALIDO,
   saturarMedia,
+  saturarBuffer,
   run: async ({ sock, msg, groupJid, args, reply }) => {
     if (!NIVEL_VALIDO.test(args[0] || '')) return reply({ text: USO });
     const nivel = Number(args[0]);
