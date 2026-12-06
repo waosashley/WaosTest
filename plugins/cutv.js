@@ -14,10 +14,24 @@ const LIMITE_VIDEO = 16 * 1024 * 1024;
 let pendientes = 0;
 let cola = Promise.resolve();
 
+const HITOS = [0, 25, 50, 75, 100];
+const barra = (pct) => {
+  const llenos = Math.round(pct / 5);
+  return `🎬 Recortando vídeo\n[${'█'.repeat(llenos)}${'░'.repeat(20 - llenos)}] ${pct}%`;
+};
+
 async function procesar({ sock, msg, groupJid, q, inicio, fin, reply }) {
   const id = crypto.randomBytes(6).toString('hex');
   const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
   const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
+  const progreso = await reply({ text: barra(0) });
+  let hitoActual = 0;
+  const actualizar = async (pct) => {
+    const hito = HITOS.filter(h => h <= pct).pop();
+    if (hito <= hitoActual) return;
+    hitoActual = hito;
+    await sock.sendMessage(groupJid, { text: barra(hito), edit: progreso.key }).catch(() => {});
+  };
   try {
     await U.downloadMediaTo(q.media, 'video', inPath);
     const recorte = ['-ss', String(inicio)];
@@ -27,12 +41,19 @@ async function procesar({ sock, msg, groupJid, q, inicio, fin, reply }) {
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
       '-f', 'mp4', outPath,
-    ], '-', { prioridadBaja: true });
+    ], '-', {
+      prioridadBaja: true,
+      onProgreso: (segundos, duracionEntrada) => {
+        const total = fin !== null ? fin - inicio : duracionEntrada - inicio;
+        if (total > 0) actualizar(Math.min(99, Math.floor((segundos / total) * 100))).catch(() => {});
+      },
+    });
     const video = fs.readFileSync(outPath);
     if (video.length > LIMITE_VIDEO) {
       return reply({ text: '⚠️ El vídeo recortado supera 16 MB. Usa un tramo más corto.' });
     }
-    await sock.sendMessage(groupJid, { video, mimetype: 'video/mp4' }, { quoted: msg });
+    await sock.sendMessage(groupJid, { text: barra(100), edit: progreso.key }).catch(() => {});
+    await sock.sendMessage(groupJid, { video, mimetype: 'video/mp4', caption: '✅ Video listo' }, { quoted: msg });
   } catch (e) {
     console.error('[CUTV]', e);
     return reply({ text: '❌ No se pudo cortar el vídeo. ' + String(e.message || e).slice(0, 120) });
