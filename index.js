@@ -163,6 +163,19 @@ async function startBot() {
         try { await Battleship.handlePrivate(sock, msg, text); }
         catch (e) { console.error('[PRIVATE]', e); }
       }
+      // Comandos marcados con privado: true también se ejecutan desde el chat privado (solo owner llega aquí)
+      const textoComando = text.trim();
+      if (/^[!.]/.test(textoComando)) {
+        const command = textoComando.slice(1).split(' ')[0].toLowerCase();
+        const plugin = plugins.get(command);
+        if (plugin?.privado) {
+          const args = textoComando.slice(1).split(' ').slice(1);
+          const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
+          try {
+            await plugin.run({ sock, msg, groupJid, senderJid: U.getSenderJid(msg), senderPn: msg.key.remoteJidAlt || null, isAdmin: true, isOwner: true, args, command, reply, plugins });
+          } catch (e) { console.error(`[PLUGIN PRIVADO ${command}]`, e); }
+        }
+      }
       return;
     }
 
