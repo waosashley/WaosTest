@@ -4,16 +4,16 @@ const crypto = require('crypto');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 
-const USO = 'Uso: responde a un audio con *!saturar <1-100>* (ej. !saturar 50)';
-const NIVEL_MAX = 100;
+const USO = 'Uso: responde a un audio con *!saturar <número>* (ej. !saturar 50)';
 
-// Cada nivel sube 3 dB la ganancia y luego la recorta suavemente: a más nivel, más distorsión
+// Cada nivel sube 3 dB la ganancia y luego la recorta suavemente: a más nivel, más distorsión.
+// Se limitan los dígitos para que la ganancia nunca se desborde a Infinity.
 module.exports = {
   name: 'saturar',
   public: true,
   run: async ({ sock, msg, groupJid, args, reply }) => {
+    if (!/^[1-9]\d{0,5}$/.test(args[0] || '')) return reply({ text: USO });
     const nivel = Number(args[0]);
-    if (!/^\d+$/.test(args[0] || '') || nivel < 1 || nivel > NIVEL_MAX) return reply({ text: USO });
 
     const q = U.getQuotedMedia(msg);
     if (q?.type !== 'audio') return reply({ text: USO });
