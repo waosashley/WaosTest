@@ -1,6 +1,5 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode-terminal');
-const readline = require('readline');
 const pino = require('pino');
 const fs = require('fs');
 const path = require('path');
@@ -90,29 +89,6 @@ async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada) {
   }).catch(e => console.error('[STICKER-WARN]', e.message));
 }
 
-// Cómo vincular si no hay sesión guardada. Con terminal pregunta; sin terminal (pm2) usa LOGIN_METHOD=qr|code y BOT_PHONE.
-let metodoLogin = null;
-function preguntar(pregunta) {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise(res => rl.question(pregunta, r => { rl.close(); res(r.trim()); }));
-}
-async function elegirLogin() {
-  if (metodoLogin) return metodoLogin;
-  if (process.stdin.isTTY) {
-    const opcion = await preguntar('Vincular con: 1) QR  2) Código de 8 dígitos [1]: ');
-    metodoLogin = { tipo: opcion === '2' ? 'code' : 'qr' };
-    if (metodoLogin.tipo === 'code') {
-      metodoLogin.numero = await preguntar('Número con código de país, sin + (ej. 573001234567): ');
-    }
-  } else {
-    metodoLogin = {
-      tipo: (process.env.LOGIN_METHOD || 'qr').toLowerCase() === 'code' ? 'code' : 'qr',
-      numero: process.env.BOT_PHONE,
-    };
-  }
-  return metodoLogin;
-}
-
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth_session');
   const { version } = await fetchLatestBaileysVersion();
@@ -121,18 +97,6 @@ async function startBot() {
     logger: pino({ level: 'silent' }),
     browser: ['BotAdmin', 'Chrome', '1.0.0'],
   });
-
-  if (!state.creds.registered) {
-    const login = await elegirLogin();
-    if (login.tipo === 'code') {
-      const numero = (login.numero || '').replace(/\D/g, '');
-      if (!numero) throw new Error('Falta BOT_PHONE (o el número) para vincular con código');
-      setTimeout(async () => {
-        try { console.log('🔑 Código de vinculación:', await sock.requestPairingCode(numero)); }
-        catch (e) { console.error('[LOGIN] no se pudo pedir el código, statusCode:', e.output?.statusCode, e.message); }
-      }, 3000);
-    }
-  }
 
   // Ningún comando puede expulsar a la owner: se filtra antes de llegar a WhatsApp
   const expulsarOriginal = sock.groupParticipantsUpdate.bind(sock);
