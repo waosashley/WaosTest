@@ -5,7 +5,9 @@ module.exports = {
   name: 'akinator',
   public: true,
   aliases: ['aki'],
-  run: async ({ sock, groupJid, senderJid, isAdmin, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, reply }) => {
+    const { args, sinTiempo } = U.extraerNotime(argsOriginales);
+    if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
     const sub = args[0]?.toLowerCase();
     if (sub === 'stop' || sub === 'cancelar') {
       const g = U.activeGames.get(groupJid);
@@ -14,7 +16,7 @@ module.exports = {
       await AK.stopGame(sock, groupJid);
       return reply({ text: '🛑 Akinator detenido.' });
     }
-    const r = await AK.createGame(sock, groupJid, senderJid);
+    const r = await AK.createGame(sock, groupJid, senderJid, { sinTiempo });
     if (!r.ok) {
       return reply({ text: r.error || 'Ya hay un juego activo en el grupo.' });
     }

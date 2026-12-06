@@ -7,7 +7,9 @@ const mentionOf = jid => `@${U.userNum(jid)}`;
 module.exports = {
   name: 'buscaminas',
   public: true,
-  run: async ({ sock, groupJid, senderJid, isAdmin, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, reply }) => {
+    const { args, sinTiempo } = U.extraerNotime(argsOriginales);
+    if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
     const sub = args[0]?.toLowerCase();
     const g = U.activeGames.get(groupJid);
     const lobbyMulti = g?.type === 'buscaminas' && g.multi && !g.started;
@@ -47,7 +49,7 @@ module.exports = {
     }
 
     if (multi) {
-      const r = await B.createGame(sock, groupJid, senderJid, mode, true);
+      const r = await B.createGame(sock, groupJid, senderJid, mode, true, { sinTiempo });
       if (!r.ok) return reply({ text: r.reason });
       return reply({
         text: `🧨 *Buscaminas multijugador ${B.MODES[mode].label}* creado por ${mentionOf(senderJid)}.\n\n` +
@@ -63,7 +65,7 @@ module.exports = {
       return reply({ text: `⏳ Perdiste hace poco. Espera ${min} min para volver a jugar.`, mentions: [senderJid] });
     }
 
-    const r = await B.createGame(sock, groupJid, senderJid, mode);
+    const r = await B.createGame(sock, groupJid, senderJid, mode, false, { sinTiempo });
     if (!r.ok) return reply({ text: r.reason });
   },
 };
