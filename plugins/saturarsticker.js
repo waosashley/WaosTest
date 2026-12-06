@@ -25,7 +25,8 @@ module.exports = {
         const sticker = AudioSticker.obtenerStickerMessage(quoted);
         const guardado = sticker?.fileSha256 ? AudioSticker.leerAudioSticker(U.sha256Hex(await U.downloadStickerBuffer(sticker))) : null;
         if (!guardado) {
-          console.log('[SATURARSTICKER] sin audio. Claves citadas:', Object.keys(quoted || {}));
+          const stickerCitado = quoted?.audioStickerMessage?.message?.stickerMessage || quoted?.stickerMessage;
+          console.log('[SATURARSTICKER] sin audio. Claves citadas:', Object.keys(quoted || {}), '| claves del sticker:', Object.keys(stickerCitado || {}));
           return reply({ text: USO });
         }
         ogg = await saturarBuffer(guardado.ogg, '.ogg', nivel);
