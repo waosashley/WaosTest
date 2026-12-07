@@ -3,11 +3,12 @@ const Mutes = require('../lib/mutes');
 module.exports = {
   name: 'mute',
   aliases: ['silenciar'],
-  run: async ({ sock, groupJid, senderJid, getTarget, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, senderPn, getTarget, args, reply }) => {
     const target = getTarget();
     if (target) {
       if (target === senderJid) return;
-      if (await U.isSenderAdmin(sock, groupJid, target))
+      // La dueña principal puede mutear a cualquier admin (incluidos owners y VIP); el resto no puede mutear admins
+      if (!U.esPrincipalReal(senderJid, senderPn) && await U.isSenderAdmin(sock, groupJid, target))
         return reply({ text: 'No puedo mutear a un administrador.' });
       const durToken = args.find(a => /^\d+[smhd]$/i.test(a));
       const ms = durToken ? Mutes.parseDuracion(durToken) : null;
