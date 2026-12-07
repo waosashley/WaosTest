@@ -4,13 +4,12 @@ const U = require('../lib/utils');
 const TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_SALIDA = 3500;
 
-// Solo la dueña principal, solo por chat privado: la salida de un comando no debe llegar a un grupo.
+// Solo la dueña principal (ni VIP ni owners), en privado o en grupos.
 module.exports = {
   name: 'sh',
   privado: true,
   run: async ({ sock, groupJid, senderJid, senderPn, commandText, reply }) => {
     if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
-    if (groupJid.endsWith('@g.us')) return reply({ text: '🔒 !sh solo funciona por chat privado.' });
 
     const cmd = commandText.replace(/^[!.]\S+\s*/, '').trim();
     if (!cmd) return reply({ text: 'Uso: !sh <comando>  (ej. !sh cd /root/mi-bot-admin && git pull origin main)' });
