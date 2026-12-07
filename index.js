@@ -172,7 +172,7 @@ async function startBot() {
           const args = textoComando.slice(1).split(' ').slice(1);
           const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
           try {
-            await plugin.run({ sock, msg, groupJid, senderJid: U.getSenderJid(msg), senderPn: msg.key.remoteJidAlt || null, isAdmin: true, isOwner: true, args, command, reply, plugins });
+            await plugin.run({ sock, msg, groupJid, senderJid: U.getSenderJid(msg), senderPn: msg.key.remoteJidAlt || null, isAdmin: true, isOwner: true, args, commandText: textoComando, command, reply, plugins });
           } catch (e) { console.error(`[PLUGIN PRIVADO ${command}]`, e); }
         }
       }
