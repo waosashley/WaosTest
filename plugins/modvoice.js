@@ -27,7 +27,7 @@ module.exports = {
     try {
       await U.downloadMediaTo(q.media, q.type, inPath);
       await ff.runFFmpeg([
-        '-i', inPath, '-vn', '-t', '180',
+        '-i', inPath, '-map', '0:a:0', '-vn', '-t', '180',
         '-af', filter,
         '-c:a', 'libopus', '-b:a', '48k', '-ar', '48000', '-ac', '1',
         '-f', 'ogg', outPath,
@@ -39,6 +39,7 @@ module.exports = {
       }, { quoted: msg });
     } catch (e) {
       console.error('[MODVOICE]', e);
+      if (/matches no streams|set value '0:a:0'/.test(e.message)) return reply({ text: '❌ Ese vídeo no tiene audio.' });
       return reply({ text: '❌ No se pudo modificar el audio. ' + String(e.message || e).slice(0, 120) });
     } finally {
       for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
