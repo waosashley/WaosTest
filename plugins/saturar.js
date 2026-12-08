@@ -34,7 +34,7 @@ async function ejecutarSaturacionVideo(inPath, outPath, nivel) {
     await ff.runFFmpeg(['-i', inPath, ...audio, '-c:v', 'copy', ...salida], '-');
   } catch (e) {
     if (/matches no streams/.test(e.message)) throw new Error('el vídeo no tiene audio');
-    await ff.runFFmpeg(['-i', inPath, ...audio, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', ...salida], '-');
+    await ff.runFFmpeg(['-i', inPath, ...audio, '-c:v', 'libx264', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', ...salida], '-');
   }
   return fs.readFileSync(outPath);
 }
