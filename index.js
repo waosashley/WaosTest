@@ -36,6 +36,7 @@ const Akinator = require('./lib/akinator');
 const Scheduler = require('./lib/scheduler');
 const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
+const AntiLink = require('./lib/antilink');
 
 // ---------- Plugins ----------
 AudioSticker.parchearProto();
@@ -248,6 +249,17 @@ async function startBot() {
           }
           return;
         }
+      }
+    }
+
+    // Antilink: borra enlaces de quien no esté exento (owners, VIP, admins y usuarios permitidos)
+    if (text && AntiLink.estado(groupJid).enabled && AntiLink.tieneLink(text)) {
+      const exento = U.isBotOwner(senderJid, msg.key.participantAlt)
+        || AntiLink.estaPermitido(groupJid, senderJid, msg.key.participantAlt)
+        || await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false);
+      if (!exento) {
+        try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[ANTILINK]', e.message); }
+        return;
       }
     }
 
