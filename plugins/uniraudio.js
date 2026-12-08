@@ -54,7 +54,7 @@ module.exports = {
   name: 'uniraudio',
   aliases: ['ua'],
   public: true,
-  run: async ({ sock, msg, groupJid, senderJid, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, reply }) => {
     const q = U.getQuotedMedia(msg);
     if (q?.type !== 'audio') return reply({ text: USO });
     if (!ff.FFMPEG) return reply({ text: '❌ ffmpeg no está instalado en el servidor.' });
@@ -66,7 +66,7 @@ module.exports = {
       return null;
     });
     if (!buffer) return reply({ text: '❌ No pude descargar el audio citado.' });
-    if (buffer.length > LIMITE_AUDIO) return reply({ text: '⚠️ Ese audio es demasiado grande (máx. 16 MB).' });
+    if (!U.esDuenaPrincipal(senderJid, senderPn) && buffer.length > LIMITE_AUDIO) return reply({ text: '⚠️ Ese audio es demasiado grande (máx. 16 MB).' });
 
     const primero = pendienteVigente(clave);
     if (!primero) {

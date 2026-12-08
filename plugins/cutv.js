@@ -20,7 +20,7 @@ const barra = (pct) => {
   return `🎬 Recortando vídeo\n[${'█'.repeat(llenos)}${'░'.repeat(20 - llenos)}] ${pct}%`;
 };
 
-async function procesar({ sock, msg, groupJid, q, inicio, fin, reply }) {
+async function procesar({ sock, msg, groupJid, q, inicio, fin, reply, exento }) {
   const id = crypto.randomBytes(6).toString('hex');
   const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
   const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
@@ -49,7 +49,7 @@ async function procesar({ sock, msg, groupJid, q, inicio, fin, reply }) {
       },
     });
     const video = fs.readFileSync(outPath);
-    if (video.length > LIMITE_VIDEO) {
+    if (!exento && video.length > LIMITE_VIDEO) {
       return reply({ text: '⚠️ El vídeo recortado supera 16 MB. Usa un tramo más corto.' });
     }
     await sock.sendMessage(groupJid, { text: barra(100), edit: progreso.key }).catch(() => {});
@@ -65,7 +65,7 @@ async function procesar({ sock, msg, groupJid, q, inicio, fin, reply }) {
 module.exports = {
   name: 'cutv',
   public: true,
-  run: async ({ sock, msg, groupJid, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
     if (args.length < 1 || args.length > 2) return reply({ text: USO });
 
     const inicio = parseTiempo(args[0]);
@@ -81,7 +81,8 @@ module.exports = {
     // Cola: cada vídeo espera a que termine el anterior para no saturar el servidor
     if (pendientes > 0) reply({ text: `⏳ Tu vídeo está en cola (${pendientes} delante).` });
     pendientes++;
-    const tarea = cola.then(() => procesar({ sock, msg, groupJid, q, inicio, fin, reply }));
+    const exento = U.esDuenaPrincipal(senderJid, senderPn);
+    const tarea = cola.then(() => procesar({ sock, msg, groupJid, q, inicio, fin, reply, exento }));
     cola = tarea.catch(() => {});
     try {
       await tarea;
