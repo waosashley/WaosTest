@@ -22,10 +22,25 @@ module.exports = {
     const filter = `aresample=48000,asetrate=${(48000 * ratio).toFixed(2)},aresample=48000,atempo=${(1 / ratio).toFixed(6)}`;
 
     const id = crypto.randomBytes(6).toString('hex');
-    const inPath = path.join(U.TMP_DIR, `${id}_in${U.audioExtFromMime(q.media.mimetype)}`);
-    const outPath = path.join(U.TMP_DIR, `${id}_out.ogg`);
+    const esVideo = q.type === 'video';
+    const inPath = path.join(U.TMP_DIR, `${id}_in${esVideo ? '.mp4' : U.audioExtFromMime(q.media.mimetype)}`);
+    const outPath = path.join(U.TMP_DIR, `${id}_out.${esVideo ? 'mp4' : 'ogg'}`);
     try {
       await U.downloadMediaTo(q.media, q.type, inPath);
+      if (esVideo) {
+        // Vídeo: la imagen se copia sin recodificar; solo cambia la pista de audio
+        const audioVideo = ['-map', '0:v:0', '-map', '0:a:0', '-af', filter, '-c:a', 'aac', '-b:a', '96k'];
+        const salida = ['-movflags', '+faststart', '-f', 'mp4', outPath];
+        try {
+          await ff.runFFmpeg(['-i', inPath, ...audioVideo, '-c:v', 'copy', ...salida], '-');
+        } catch (e) {
+          if (/matches no streams|set value '0:a:0'/.test(e.message)) throw new Error('Ese vídeo no tiene audio.');
+          // Si el archivo no admite copia de imagen, se recodifica (dimensiones pares para libx264)
+          await ff.runFFmpeg(['-i', inPath, ...audioVideo, '-c:v', 'libx264', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', ...salida], '-');
+        }
+        await sock.sendMessage(groupJid, { video: fs.readFileSync(outPath), mimetype: 'video/mp4' }, { quoted: msg });
+        return;
+      }
       await ff.runFFmpeg([
         '-i', inPath, '-map', '0:a:0', '-vn', '-t', '180',
         '-af', filter,
@@ -39,7 +54,7 @@ module.exports = {
       }, { quoted: msg });
     } catch (e) {
       console.error('[MODVOICE]', e);
-      if (/matches no streams|set value '0:a:0'/.test(e.message)) return reply({ text: '❌ Ese vídeo no tiene audio.' });
+      if (/matches no streams|set value '0:a:0'|no tiene audio/.test(e.message)) return reply({ text: '❌ Ese vídeo no tiene audio.' });
       return reply({ text: '❌ No se pudo modificar el audio. ' + String(e.message || e).slice(0, 120) });
     } finally {
       for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
