@@ -28,7 +28,7 @@ async function ejecutarSaturacion(inPath, nivel) {
 
 // Vídeo: intenta copiar la imagen sin recodificar; si el archivo no admite copia, la recodifica
 async function ejecutarSaturacionVideo(inPath, outPath, nivel) {
-  const audio = ['-map', '0:v:0', '-map', '0:a:0', '-af', `volume=${nivel * 3}dB,asoftclip=type=tanh`, '-c:a', 'aac', '-b:a', '96k'];
+  const audio = ['-map', '0:v:0', '-map', '0:a:0', '-af', `volume=${nivel * 3}dB,asoftclip=type=tanh,alimiter=limit=0.99`, '-c:a', 'aac', '-b:a', '96k'];
   const salida = ['-movflags', '+faststart', '-f', 'mp4', outPath];
   try {
     await ff.runFFmpeg(['-i', inPath, ...audio, '-c:v', 'copy', ...salida], '-');
