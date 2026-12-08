@@ -4,7 +4,8 @@ const crypto = require('crypto');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 
-const USO = 'Uso: responde a un audio con *!saturar <número>* (ej. !saturar 50)';
+const USO = 'Uso: responde a un audio o vídeo con *!saturar <número>* (ej. !saturar 50)';
+const LIMITE_VIDEO = 16 * 1024 * 1024;
 
 // Se limitan los dígitos para que la ganancia nunca se desborde a Infinity.
 const NIVEL_VALIDO = /^[1-9]\d{0,5}$/;
@@ -23,6 +24,17 @@ async function ejecutarSaturacion(inPath, nivel) {
   } finally {
     try { fs.unlinkSync(outPath); } catch (e) {}
   }
+}
+
+// Vídeo: la imagen se copia sin recodificar; solo cambia la pista de audio
+async function ejecutarSaturacionVideo(inPath, outPath, nivel) {
+  await ff.runFFmpeg([
+    '-i', inPath, '-map', '0:v:0', '-map', '0:a:0',
+    '-af', `volume=${nivel * 3}dB,asoftclip=type=tanh`,
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '96k',
+    '-movflags', '+faststart', '-f', 'mp4', outPath,
+  ], '-');
+  return fs.readFileSync(outPath);
 }
 
 // Devuelve el OGG saturado de un medio de audio descargable de WhatsApp
@@ -44,8 +56,26 @@ module.exports = {
     const nivel = Number(args[0]);
 
     const q = U.getQuotedMedia(msg);
-    if (q?.type !== 'audio') return reply({ text: USO });
+    if (q?.type !== 'audio' && q?.type !== 'video') return reply({ text: USO });
     if (!ff.FFMPEG) return reply({ text: '❌ ffmpeg no está instalado en el servidor.' });
+
+    if (q.type === 'video') {
+      const id = crypto.randomBytes(6).toString('hex');
+      const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
+      const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
+      try {
+        await U.downloadMediaTo(q.media, 'video', inPath);
+        const video = await ejecutarSaturacionVideo(inPath, outPath, nivel);
+        if (video.length > LIMITE_VIDEO) return reply({ text: '⚠️ El vídeo saturado supera 16 MB.' });
+        await sock.sendMessage(groupJid, { video, mimetype: 'video/mp4' }, { quoted: msg });
+      } catch (e) {
+        console.error('[SATURAR VIDEO]', e);
+        return reply({ text: '❌ No se pudo saturar el vídeo (¿tiene audio?). ' + String(e.message || e).slice(0, 120) });
+      } finally {
+        for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
+      }
+      return;
+    }
 
     try {
       const ogg = await saturarMedia(q.media, nivel);
