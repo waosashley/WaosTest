@@ -53,7 +53,7 @@ async function saturarMedia(media, nivel) {
 module.exports = {
   name: 'saturar',
   public: true,
-  run: async ({ sock, msg, groupJid, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
     if (!NIVEL_VALIDO.test(args[0] || '')) return reply({ text: USO });
     const nivel = Number(args[0]);
 
@@ -68,7 +68,8 @@ module.exports = {
       try {
         await U.downloadMediaTo(q.media, 'video', inPath);
         const video = await ejecutarSaturacionVideo(inPath, outPath, nivel);
-        if (video.length > LIMITE_VIDEO) return reply({ text: '⚠️ El vídeo saturado supera 16 MB.' });
+        const exento = U.esDuenaPrincipal(senderJid, senderPn);
+        if (!exento && video.length > LIMITE_VIDEO) return reply({ text: '⚠️ El vídeo saturado supera 16 MB.' });
         await sock.sendMessage(groupJid, { video, mimetype: 'video/mp4' }, { quoted: msg });
       } catch (e) {
         console.error('[SATURAR VIDEO]', e);
