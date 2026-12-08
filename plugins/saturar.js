@@ -26,14 +26,16 @@ async function ejecutarSaturacion(inPath, nivel) {
   }
 }
 
-// Vídeo: la imagen se copia sin recodificar; solo cambia la pista de audio
+// Vídeo: intenta copiar la imagen sin recodificar; si el archivo no admite copia, la recodifica
 async function ejecutarSaturacionVideo(inPath, outPath, nivel) {
-  await ff.runFFmpeg([
-    '-i', inPath, '-map', '0:v:0', '-map', '0:a:0',
-    '-af', `volume=${nivel * 3}dB,asoftclip=type=tanh`,
-    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '96k',
-    '-movflags', '+faststart', '-f', 'mp4', outPath,
-  ], '-');
+  const audio = ['-map', '0:v:0', '-map', '0:a:0', '-af', `volume=${nivel * 3}dB,asoftclip=type=tanh`, '-c:a', 'aac', '-b:a', '96k'];
+  const salida = ['-movflags', '+faststart', '-f', 'mp4', outPath];
+  try {
+    await ff.runFFmpeg(['-i', inPath, ...audio, '-c:v', 'copy', ...salida], '-');
+  } catch (e) {
+    if (/matches no streams/.test(e.message)) throw new Error('el vídeo no tiene audio');
+    await ff.runFFmpeg(['-i', inPath, ...audio, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', ...salida], '-');
+  }
   return fs.readFileSync(outPath);
 }
 
@@ -70,7 +72,8 @@ module.exports = {
         await sock.sendMessage(groupJid, { video, mimetype: 'video/mp4' }, { quoted: msg });
       } catch (e) {
         console.error('[SATURAR VIDEO]', e);
-        return reply({ text: '❌ No se pudo saturar el vídeo (¿tiene audio?). ' + String(e.message || e).slice(0, 120) });
+        const sinAudio = /no tiene audio/.test(e.message);
+        return reply({ text: sinAudio ? '❌ Ese vídeo no tiene audio.' : '❌ No se pudo saturar el vídeo. ' + String(e.message || e).slice(0, 120) });
       } finally {
         for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
       }
