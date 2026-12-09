@@ -1,21 +1,28 @@
 const U = require('../lib/utils');
 const { obtenerStickerMessage } = require('../lib/audiosticker');
 const StickerHash = require('../lib/stickerhash');
+const StickerBans = require('../lib/stickerbans');
+// La dueña principal (y VIP) quita el baneo global; los admins solo lo levantan en su grupo.
 module.exports = {
   name: 'unbansticker',
-  run: async ({ msg, senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede desbanear stickers.' });
+  run: async ({ msg, groupJid, senderJid, senderPn, isAdmin, reply }) => {
+    const global = U.esDuenaPrincipal(senderJid, senderPn);
+    if (!global && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o la creadora pueden desbanear stickers.' });
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const sticker = obtenerStickerMessage(q);
     if (!sticker?.fileSha256) return reply({ text: 'Responde al sticker con !unbansticker' });
-    const fileSha = U.hashToHex(sticker.fileSha256);
-    delete U.bannedStickers[fileSha];
+    const hashes = [U.hashToHex(sticker.fileSha256)];
     try {
-      const buf = await U.downloadStickerBuffer(sticker);
-      const hash = U.sha256Hex(buf);
-      delete U.bannedStickers[hash];
-      StickerHash.quitar(hash);
+      hashes.push(U.sha256Hex(await U.downloadStickerBuffer(sticker)));
     } catch (e) {}
-    U.saveJSON('bannedStickers.json', U.bannedStickers);
+
+    if (global) StickerBans.desbanearGlobal(hashes);
+    const { quitadoDelGrupo, levantadoGlobal } = StickerBans.desbanearGrupo(groupJid, hashes);
+    for (const h of hashes) if (!StickerBans.estaBaneadoEnAlgunLado(h)) StickerHash.quitar(h);
+
+    if (global) return reply({ text: '✅ Sticker desbaneado en todos los grupos.' });
+    if (levantadoGlobal) return reply({ text: '✅ Sticker desbaneado en este grupo (sigue baneado globalmente en el resto).' });
+    if (quitadoDelGrupo) return reply({ text: '✅ Sticker desbaneado en este grupo.' });
+    return reply({ text: 'ℹ️ Ese sticker no estaba baneado en este grupo.' });
   },
 };
