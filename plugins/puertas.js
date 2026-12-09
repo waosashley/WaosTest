@@ -10,10 +10,13 @@ module.exports = {
     const sub = (args[0] || '').toLowerCase();
     const esOwner = U.isBotOwner(senderJid, senderPn);
 
-    if (!sub) {
-      const r = await P.unirOCrear(sock, groupJid, senderJid);
+    if (!sub || /^\d+$/.test(sub) || (!['add', 'list', 'del', 'stop'].includes(sub) && !esOwner)) {
+      if (sub && !/^\d+$/.test(sub)) return reply({ text: `Uso: *!puertas [meta]* (1 a ${P.PUNTOS_MAX}, por defecto ${P.PUNTOS_DEFAULT}).` });
+      if (sub && (Number(sub) < 1 || Number(sub) > P.PUNTOS_MAX)) return reply({ text: `La meta debe estar entre 1 y ${P.PUNTOS_MAX}. Uso: !puertas [meta]` });
+      const meta = sub ? Number(sub) : P.PUNTOS_DEFAULT;
+      const r = await P.unirOCrear(sock, groupJid, senderJid, meta);
       if (r.error) return reply({ text: r.error });
-      if (r.creada) return reply({ text: `🚪 *Puertas*: partida abierta. Otro jugador escribe *!puertas* para entrar y empezar.`, mentions: [senderJid] });
+      if (r.creada) return reply({ text: `🚪 *Puertas*: partida abierta, meta ${meta} puntos. Otro jugador escribe *!puertas* para entrar y empezar.`, mentions: [senderJid] });
       return;
     }
 
