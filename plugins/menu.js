@@ -73,7 +73,7 @@ const CATEGORIES = [
     ['!8ball', 'Bola mágica: !8ball <pregunta>'],
     ['!reverso', 'Escribe el texto al revés'],
     ['!mayus', 'Texto en mayúsculas'],
-    ['!ascii', 'Código ASCII de cada carácter'],
+    ['!ascii', 'Texto en arte ASCII (máx. 40 caracteres)'],
     ['!qr', 'Genera un código QR de un texto o enlace'],
     ['!recordar', 'Recordatorio: !recordar 10m <texto> (máx. 7d)'],
   ] },
