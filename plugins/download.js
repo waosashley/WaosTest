@@ -28,11 +28,12 @@ module.exports = {
       const item = Number.isInteger(id) ? D.obtener(id) : null;
       if (!item) return reply({ text: 'Uso: !download get <número de la lista>' });
       const buffer = D.leer(item);
+      const tipo = D.tipoDe(item.mimetype, item.nombre);
       const caption = `📎 ${item.nombre}`;
       const opciones = { quoted: msg };
-      if (item.tipo === 'audio') return sock.sendMessage(groupJid, { audio: buffer, mimetype: item.mimetype }, opciones);
-      if (item.tipo === 'image') return sock.sendMessage(groupJid, { image: buffer, caption }, opciones);
-      if (item.tipo === 'video') return sock.sendMessage(groupJid, { video: buffer, caption }, opciones);
+      if (tipo === 'audio') return sock.sendMessage(groupJid, { audio: buffer, mimetype: item.mimetype }, opciones);
+      if (tipo === 'image') return sock.sendMessage(groupJid, { image: buffer, caption }, opciones);
+      if (tipo === 'video') return sock.sendMessage(groupJid, { video: buffer, mimetype: item.mimetype.startsWith('video/') ? item.mimetype : 'video/mp4', caption }, opciones);
       return sock.sendMessage(groupJid, { document: buffer, mimetype: item.mimetype, fileName: item.nombre, caption }, opciones);
     }
 
