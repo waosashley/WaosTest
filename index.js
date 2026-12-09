@@ -39,6 +39,9 @@ const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
 const StickerBans = require('./lib/stickerbans');
 const AutoRemove = require('./lib/autoremove');
+const Recordatorios = require('./lib/recordatorios');
+const Greetings = require('./lib/greetings');
+const AutoReply = require('./lib/autoreply');
 
 // ---------- Plugins ----------
 AudioSticker.parchearProto();
@@ -123,6 +126,7 @@ async function startBot() {
     if (connection === 'open') {
       console.log('✅ Conectado como', sock.user?.id);
       Scheduler.attach(sock);
+      Recordatorios.arrancar(sock);
     }
     if (connection === 'close') {
       Scheduler.detach();
@@ -134,6 +138,10 @@ async function startBot() {
   });
 
   sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('group-participants.update', (ev) => {
+    Greetings.manejarEvento(sock, ev).catch(e => console.error('[GREETINGS]', e.message));
+  });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
@@ -268,6 +276,12 @@ async function startBot() {
         try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[ANTILINK]', e.message); }
         return;
       }
+    }
+
+    // Respuestas automáticas por palabra (solo mensajes que no son comandos)
+    if (text && !/^[!.]/.test(text.trim())) {
+      try { await AutoReply.responder(sock, msg, groupJid, text); }
+      catch (e) { console.error('[AUTORESPUESTA]', e.message); }
     }
 
     // ---------- Handlers pasivos (trivia, bang, columna) ----------
