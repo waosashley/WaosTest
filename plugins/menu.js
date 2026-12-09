@@ -89,6 +89,7 @@ const CATEGORIES = [
     ['!recordar', 'Recordatorio: !recordar 10m <texto> (máx. 7d)'],
   ] },
   { key: 'utilidades', title: '⚙️ Utilidades', items: [
+    ['!download', 'Descarga un archivo por enlace; list / get <número> (solo dueña principal)'],
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
