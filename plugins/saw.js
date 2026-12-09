@@ -39,7 +39,7 @@ module.exports = {
     const r = S.crear(groupJid, senderJid);
     if (!r.ok) return reply({ text: 'Ya hay un juego activo en el grupo.' });
     return reply({
-      text: `🩸 *Saw: el juego de las puertas*\n\nDos jugadores, ${S.VIDAS} vidas cada uno y ${S.RONDAS} rondas.\nCada ronda hay dos puertas; una es la trampa. Pistas confusas, reglas que cambian.\n\nOtro jugador se une con *!saw unirme*.\nEl creador inicia con *!saw iniciar*.`,
+      text: `🩸 *Saw: el juego de las puertas*\n\nDos jugadores, ${S.VIDAS} vidas cada uno y ${S.RONDAS} rondas.\nCada ronda eliges una de dos puertas. Lo que hay detrás puede quitarte vida… o dártela.\n\nOtro jugador se une con *!saw unirme*.\nEl creador inicia con *!saw iniciar*.`,
       mentions: [senderJid],
     });
   },
