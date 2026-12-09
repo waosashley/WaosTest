@@ -3,8 +3,9 @@ const E = require('../lib/economy');
 const MEDALLAS = ['🥇', '🥈', '🥉'];
 
 module.exports = {
-  name: 'ranking',
+  name: 'baltop',
   public: true,
+  aliases: ['ranking'],
   run: async ({ groupJid, reply }) => {
     if (!E.activa(groupJid)) return reply({ text: '💤 La economía está desactivada en este grupo.' });
     const top = E.ranking(groupJid);

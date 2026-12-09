@@ -69,10 +69,10 @@ const CATEGORIES = [
   ] },
   { key: 'economia', title: '💰 Economía', items: [
     ['!economy', 'on / off: activa la economía en el grupo (admins; apagada por defecto)'],
-    ['!saldo', 'Ver tus monedas'],
-    ['!diario', 'Cobra 500 monedas cada 24 h'],
-    ['!trabajar', 'Gana monedas cada 30 min'],
-    ['!ranking', 'Top de monedas del grupo'],
+    ['!bal', 'Ver tus monedas (alias !saldo)'],
+    ['!diario', 'Cobra 500 monedas cada 24 h (alias !daily)'],
+    ['!trabajar', 'Gana monedas cada 30 min (alias !work)'],
+    ['!baltop', 'Top de monedas del grupo (alias !ranking)'],
   ] },
   { key: 'diversion', title: '🎉 Diversión', items: [
     ['!dado', 'Tira un dado (!dado [caras])'],
