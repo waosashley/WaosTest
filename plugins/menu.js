@@ -78,7 +78,7 @@ const CATEGORIES = [
     ['!rob', 'Roba monedas de la cartera de @usuario, cada 1 h (alias !robar)'],
   ] },
   { key: 'diversion', title: '🎉 Diversión', items: [
-    ['!puertas [meta]', 'Juego de 2 jugadores a puntos (meta 1-50, por defecto 10). Owners y VIP gestionan las situaciones'],
+    ['!puertas [meta]', 'Juego de 2 jugadores: gana quien llega antes a la meta de vidas (1-50, por defecto 10). Owners y VIP gestionan las situaciones'],
     ['!dado', 'Tira un dado (!dado [caras])'],
     ['!moneda', 'Cara o cruz'],
     ['!8ball', 'Bola mágica: !8ball <pregunta>'],

@@ -16,7 +16,7 @@ module.exports = {
       const meta = sub ? Number(sub) : P.PUNTOS_DEFAULT;
       const r = await P.unirOCrear(sock, groupJid, senderJid, meta);
       if (r.error) return reply({ text: r.error });
-      if (r.creada) return reply({ text: `🚪 *Puertas*: partida abierta, meta ${meta} puntos. Otro jugador escribe *!puertas* para entrar y empezar.`, mentions: [senderJid] });
+      if (r.creada) return reply({ text: `🚪 *Puertas*: partida abierta, meta ${meta} vidas. Otro jugador escribe *!puertas* para entrar y empezar.`, mentions: [senderJid] });
       return;
     }
 
