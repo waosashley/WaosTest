@@ -67,6 +67,13 @@ const CATEGORIES = [
     ['!despedida', 'on / off / texto <mensaje> / ver (usa {user} y {grupo})'],
     ['!autorespuesta', 'palabra | respuesta · del <palabra> · list (admins)'],
   ] },
+  { key: 'economia', title: '💰 Economía', items: [
+    ['!economy', 'on / off: activa la economía en el grupo (admins; apagada por defecto)'],
+    ['!saldo', 'Ver tus monedas'],
+    ['!diario', 'Cobra 500 monedas cada 24 h'],
+    ['!trabajar', 'Gana monedas cada 30 min'],
+    ['!ranking', 'Top de monedas del grupo'],
+  ] },
   { key: 'diversion', title: '🎉 Diversión', items: [
     ['!dado', 'Tira un dado (!dado [caras])'],
     ['!moneda', 'Cara o cruz'],
