@@ -37,6 +37,7 @@ const Scheduler = require('./lib/scheduler');
 const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
+const StickerBans = require('./lib/stickerbans');
 
 // ---------- Plugins ----------
 AudioSticker.parchearProto();
@@ -71,11 +72,11 @@ const passiveHandlers = [
 ];
 
 // Stickers baneados antes de guardar su audio: al volver a llegar, se guarda el audio que traen
-async function respaldarAudioBaneado(stickerMsg, mensaje) {
+async function respaldarAudioBaneado(stickerMsg, mensaje, groupJid) {
   const audio = AudioSticker.obtenerAudioSticker(mensaje);
   if (!audio) return;
   const hash = U.sha256Hex(await U.downloadStickerBuffer(stickerMsg));
-  if (U.bannedStickers[hash] && !AudioSticker.leerAudioSticker(hash)) await AudioSticker.guardarAudioSticker(hash, audio);
+  if (StickerBans.entradaEn(groupJid, hash) && !AudioSticker.leerAudioSticker(hash)) await AudioSticker.guardarAudioSticker(hash, audio);
 }
 
 // Borra un sticker baneado (de cualquiera) y, si está configurado, avisa con #warn. La dueña y los admins quedan exentos del aviso.
@@ -196,15 +197,17 @@ async function startBot() {
     if (stickerMsg?.fileSha256) {
       const fileSha = U.hashToHex(stickerMsg.fileSha256);
       const ctx = stickerMsg.contextInfo;
-      if (U.bannedStickers[fileSha] && !emisorEsOwner) {
-        await respaldarAudioBaneado(stickerMsg, msg.message).catch(e => console.error('[STICKER-AUDIO]', e.message));
-        await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[fileSha]);
+      const baneoSha = emisorEsOwner ? null : StickerBans.entradaEn(groupJid, fileSha);
+      if (baneoSha) {
+        await respaldarAudioBaneado(stickerMsg, msg.message, groupJid).catch(e => console.error('[STICKER-AUDIO]', e.message));
+        await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoSha);
         return;
       }
       try {
-        const hashVisual = emisorEsOwner ? null : await StickerHash.esBaneadoVisual(await U.downloadStickerBuffer(stickerMsg));
-        if (hashVisual) {
-          await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[hashVisual]);
+        const hashesVisuales = emisorEsOwner ? [] : await StickerHash.esBaneadoVisual(await U.downloadStickerBuffer(stickerMsg));
+        const baneoVisual = hashesVisuales.map(h => StickerBans.entradaEn(groupJid, h)).find(Boolean);
+        if (baneoVisual) {
+          await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoVisual);
           return;
         }
       } catch (e) { console.error('[STICKER-VISUAL]', e.message); }
@@ -214,8 +217,8 @@ async function startBot() {
           const buffer = await U.downloadStickerBuffer(stickerMsg);
           const ch = U.sha256Hex(buffer);
           if (U.stickerCommands[ch]) entry = U.stickerCommands[ch];
-          if (U.bannedStickers[ch] && !emisorEsOwner) {
-            await eliminarStickerBaneado(sock, msg, groupJid, senderJid, U.bannedStickers[ch]);
+          if (StickerBans.entradaEn(groupJid, ch) && !emisorEsOwner) {
+            await eliminarStickerBaneado(sock, msg, groupJid, senderJid, StickerBans.entradaEn(groupJid, ch));
             return;
           }
         } catch (e) {}
