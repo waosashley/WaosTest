@@ -73,6 +73,9 @@ const CATEGORIES = [
     ['!diario', 'Cobra 500 monedas cada 24 h (alias !daily)'],
     ['!trabajar', 'Gana monedas cada 30 min (alias !work)'],
     ['!baltop', 'Top de monedas del grupo (alias !ranking)'],
+    ['!dep', 'Mete monedas en el banco: !dep <cantidad> o !dep all (alias !d)'],
+    ['!retirar', 'Saca monedas del banco: !retirar <cantidad> o all (alias !ret)'],
+    ['!rob', 'Roba monedas de la cartera de @usuario, cada 1 h (alias !robar)'],
   ] },
   { key: 'diversion', title: '🎉 Diversión', items: [
     ['!dado', 'Tira un dado (!dado [caras])'],
