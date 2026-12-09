@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const P = require('../lib/puertas');
 
-const USO_OWNER = 'Uso (owners y VIP):\n*!puertas add positivo <texto> [1|2]*\n*!puertas add negativo <texto> <1|2>*\n*!puertas list*\n*!puertas del <número>*\n*!puertas stop*';
+const USO_OWNER = 'Uso (owners y VIP):\n*!puertas add positivo <texto> [1|2]*\n*!puertas add negativo <texto> <1|2>*\n*!puertas list*\n*!puertas test <número>*\n*!puertas del <número>*\n*!puertas stop*';
 
 module.exports = {
   name: 'puertas',
@@ -10,7 +10,7 @@ module.exports = {
     const sub = (args[0] || '').toLowerCase();
     const esOwner = U.isBotOwner(senderJid, senderPn);
 
-    if (!sub || /^\d+$/.test(sub) || (!['add', 'list', 'del', 'stop'].includes(sub) && !esOwner)) {
+    if (!sub || /^\d+$/.test(sub) || (!['add', 'list', 'test', 'del', 'stop'].includes(sub) && !esOwner)) {
       if (sub && !/^\d+$/.test(sub)) return reply({ text: `Uso: *!puertas [meta]* (1 a ${P.PUNTOS_MAX}, por defecto ${P.PUNTOS_DEFAULT}).` });
       if (sub && (Number(sub) < 1 || Number(sub) > P.PUNTOS_MAX)) return reply({ text: `La meta debe estar entre 1 y ${P.PUNTOS_MAX}. Uso: !puertas [meta]` });
       const meta = sub ? Number(sub) : P.PUNTOS_DEFAULT;
@@ -41,6 +41,13 @@ module.exports = {
       const linea = (s) => `#${s.id} ${s.texto} (${s.tipo === 'positivo' ? '+' : '-'}${s.vidas})${s.media ? ` 📎 ${s.media.tipo}` : ''}`;
       const bloque = (titulo, items) => `${titulo}\n${items.length ? items.map(linea).join('\n') : '(ninguna)'}`;
       return reply({ text: `🚪 *Situaciones*\n\n${bloque('🟢 Positivas:', positivas)}\n\n${bloque('🔴 Negativas:', negativas)}` });
+    }
+
+    if (sub === 'test') {
+      const id = Number(args[1]);
+      const situacion = Number.isInteger(id) ? P.obtener(id) : null;
+      if (!situacion) return reply({ text: 'Uso: !puertas test <número de la lista>' });
+      return P.previsualizar(sock, groupJid, situacion, msg);
     }
 
     if (sub === 'del') {
