@@ -34,6 +34,10 @@ module.exports = {
     }
 
     if (sub === 'list') {
+      const filtro = (args[1] || '').toLowerCase();
+      const tipoFiltro = ['positivo', 'positivos', 'positiva', 'positivas'].includes(filtro) ? 'positivo'
+        : ['negativo', 'negativos', 'negativa', 'negativas'].includes(filtro) ? 'negativo' : null;
+      if (filtro && !tipoFiltro) return reply({ text: 'Uso: *!puertas list* · *!puertas list positivo* · *!puertas list negativo*' });
       const lista = P.listar();
       if (!lista.length) return reply({ text: 'ℹ️ No hay situaciones guardadas.' });
       const positivas = lista.filter(s => s.tipo === 'positivo');
@@ -48,6 +52,12 @@ module.exports = {
         const cuerpo = items.length ? items.map(linea).join('\n│\n') : '│ (ninguna)';
         return `┏━ ${titulo} (${items.length}) ━━━━━━━━\n${cuerpo}\n┗━━━━━━━━━━━━━━━━━━━━`;
       };
+      if (tipoFiltro === 'positivo') {
+        return reply({ text: ['🚪 *SITUACIONES POSITIVAS*', '', bloque('🟢 POSITIVAS', positivas)].join('\n') });
+      }
+      if (tipoFiltro === 'negativo') {
+        return reply({ text: ['🚪 *SITUACIONES NEGATIVAS*', '', bloque('🔴 NEGATIVAS', negativas)].join('\n') });
+      }
       const texto = [
         '🚪 *SITUACIONES DE PUERTAS*',
         `Total: ${lista.length} · 🟢 ${positivas.length} · 🔴 ${negativas.length}`,
