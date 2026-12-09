@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const D = require('../lib/descargas');
 
-const USO = 'Uso (solo dueña principal):\n*!download <link>*\n*!download list*\n*!download get <número>*';
+const USO = 'Uso (solo dueña principal):\n*!download <link>*\n*!download list*\n*!download get <número>*\n*!download delete <número>*';
 const MB = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 module.exports = {
@@ -15,6 +15,12 @@ module.exports = {
       if (!items.length) return reply({ text: 'ℹ️ No hay archivos descargados.' });
       const lineas = items.map(i => `#${i.id} ${i.nombre} (${i.tipo}, ${MB(i.bytes)})`);
       return reply({ text: `📥 *Descargas*\n${lineas.join('\n')}` });
+    }
+
+    if (sub === 'delete') {
+      const id = Number(args[1]);
+      if (!Number.isInteger(id) || !D.eliminar(id)) return reply({ text: 'Uso: !download delete <número de la lista>' });
+      return reply({ text: `🗑️ Descarga #${id} eliminada.` });
     }
 
     if (sub === 'get') {
