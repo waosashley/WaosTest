@@ -38,6 +38,7 @@ const Scheduler = require('./lib/scheduler');
 const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
+const AntiSpam = require('./lib/antispam');
 const StickerBans = require('./lib/stickerbans');
 const AutoRemove = require('./lib/autoremove');
 const Recordatorios = require('./lib/recordatorios');
@@ -278,6 +279,12 @@ async function startBot() {
         try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[ANTILINK]', e.message); }
         return;
       }
+    }
+
+    // Antispam: repetir el mismo mensaje avisa a las 5 veces y expulsa a las 10
+    if (text) {
+      try { await AntiSpam.procesar(sock, msg, groupJid, senderJid, text); }
+      catch (e) { console.error('[ANTISPAM]', e.message); }
     }
 
     // Respuestas automáticas por palabra (solo mensajes que no son comandos)
