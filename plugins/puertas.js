@@ -38,9 +38,25 @@ module.exports = {
       if (!lista.length) return reply({ text: 'ℹ️ No hay situaciones guardadas.' });
       const positivas = lista.filter(s => s.tipo === 'positivo');
       const negativas = lista.filter(s => s.tipo === 'negativo');
-      const linea = (s) => `#${s.id} ${s.texto} (${s.tipo === 'positivo' ? '+' : '-'}${s.vidas})${s.media ? ` 📎 ${s.media.tipo}` : ''}`;
-      const bloque = (titulo, items) => `${titulo}\n${items.length ? items.map(linea).join('\n') : '(ninguna)'}`;
-      return reply({ text: `🚪 *Situaciones*\n\n${bloque('🟢 Positivas:', positivas)}\n\n${bloque('🔴 Negativas:', negativas)}` });
+      const MEDIA = { audio: '🎵', image: '🖼️', video: '🎬', sticker: '🏷️' };
+      const linea = (s) => {
+        const signo = s.tipo === 'positivo' ? '+' : '−';
+        const medio = s.media ? `  ${MEDIA[s.media.tipo] || '📎'}` : '';
+        return `│ *#${s.id}* ${s.texto}\n│    ${signo}${s.vidas} ${s.vidas === 1 ? 'vida' : 'vidas'}${medio}`;
+      };
+      const bloque = (titulo, items) => {
+        const cuerpo = items.length ? items.map(linea).join('\n│\n') : '│ (ninguna)';
+        return `┏━ ${titulo} (${items.length}) ━━━━━━━━\n${cuerpo}\n┗━━━━━━━━━━━━━━━━━━━━`;
+      };
+      const texto = [
+        '🚪 *SITUACIONES DE PUERTAS*',
+        `Total: ${lista.length} · 🟢 ${positivas.length} · 🔴 ${negativas.length}`,
+        '',
+        bloque('🟢 POSITIVAS', positivas),
+        '',
+        bloque('🔴 NEGATIVAS', negativas),
+      ].join('\n');
+      return reply({ text: texto });
     }
 
     if (sub === 'test') {
