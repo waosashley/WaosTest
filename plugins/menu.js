@@ -90,6 +90,7 @@ const CATEGORIES = [
   ] },
   { key: 'utilidades', title: '⚙️ Utilidades', items: [
     ['!download', 'Descarga un archivo por enlace; list / get / delete <número> (solo dueña principal)'],
+    ['!mediafire', 'Descarga un enlace de mediafire.com a la lista de !download (solo dueña principal)'],
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
