@@ -33,6 +33,7 @@ const Polls = require('./lib/polls');
 const Ajedrez = require('./lib/ajedrez');
 const Battleship = require('./lib/battleship');
 const Akinator = require('./lib/akinator');
+const Saw = require('./lib/saw');
 const Scheduler = require('./lib/scheduler');
 const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
@@ -73,6 +74,7 @@ const passiveHandlers = [
   Ajedrez.handleMove,
   Battleship.handleShot,
   Akinator.handleAnswer,
+  Saw.handleChoice,
 ];
 
 // Stickers baneados antes de guardar su audio: al volver a llegar, se guarda el audio que traen
