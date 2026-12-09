@@ -16,6 +16,7 @@
     "chess.js": "^1.4.0",
     "node-edge-tts": "^1.2.12",
     "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0",
     "sharp": "^0.35.5"
   },
