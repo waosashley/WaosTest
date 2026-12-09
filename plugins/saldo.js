@@ -9,6 +9,6 @@ module.exports = {
   run: async ({ groupJid, senderJid, msg, reply }) => {
     if (!E.activa(groupJid)) return reply({ text: APAGADA });
     const p = E.perfil(groupJid, senderJid, msg.pushName);
-    return reply({ text: `💰 Tienes *${p.saldo}* monedas.` });
+    return reply({ text: `💰 Cartera: *${p.saldo}* monedas\n🏦 Banco: *${p.banco}* monedas` });
   },
 };
