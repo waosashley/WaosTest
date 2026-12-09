@@ -38,6 +38,7 @@ const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
 const StickerBans = require('./lib/stickerbans');
+const AutoRemove = require('./lib/autoremove');
 
 // ---------- Plugins ----------
 AudioSticker.parchearProto();
@@ -211,6 +212,9 @@ async function startBot() {
           return;
         }
       } catch (e) { console.error('[STICKER-VISUAL]', e.message); }
+      try {
+        if (await AutoRemove.procesar(sock, msg, groupJid)) return;
+      } catch (e) { console.error('[AUTOREMOVE]', e.message); }
       let entry = U.stickerCommands[fileSha] || null;
       if (!entry && ctx?.quotedMessage) {
         try {
