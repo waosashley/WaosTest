@@ -1,4 +1,5 @@
 const U = require('../lib/utils');
+const StickerBans = require('../lib/stickerbans');
 const path = require('path');
 const fs = require('fs');
 module.exports = {
@@ -22,7 +23,7 @@ module.exports = {
     U.saveJSON('stickerCommands.json', U.stickerCommands);
     if (entry.contentHash) {
       const fp = path.join(U.STICKERS_DIR, `${entry.contentHash}.webp`);
-      if (fs.existsSync(fp) && !U.bannedStickers[entry.contentHash]) fs.unlinkSync(fp);
+      if (fs.existsSync(fp) && !StickerBans.estaBaneadoEnAlgunLado(entry.contentHash)) fs.unlinkSync(fp);
     }
     return reply({ text: `✅ Comando ${removed} eliminado.` });
   },

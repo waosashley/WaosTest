@@ -1,12 +1,15 @@
 const U = require('../lib/utils');
 const { obtenerStickerMessage, obtenerAudioSticker, guardarAudioSticker } = require('../lib/audiosticker');
 const StickerHash = require('../lib/stickerhash');
+const StickerBans = require('../lib/stickerbans');
 const path = require('path');
 const fs = require('fs');
+// La dueña principal (y VIP) banea en todos los grupos; los admins solo en su grupo.
 module.exports = {
   name: 'bansticker',
-  run: async ({ msg, senderJid, senderPn, args, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede banear stickers.' });
+  run: async ({ msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
+    const global = U.esDuenaPrincipal(senderJid, senderPn);
+    if (!global && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o la creadora pueden banear stickers.' });
     const nowarn = (args || []).some(a => a.toLowerCase() === 'nowarn');
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const sticker = obtenerStickerMessage(q);
@@ -30,10 +33,12 @@ module.exports = {
       if (entry.contentHash) delete U.stickerCommands[entry.contentHash];
       U.saveJSON('stickerCommands.json', U.stickerCommands);
     }
-    U.bannedStickers[fileSha] = nowarn ? { nowarn: true } : true;
-    if (contentHash) U.bannedStickers[contentHash] = nowarn ? { nowarn: true } : true;
-    U.saveJSON('bannedStickers.json', U.bannedStickers);
+    const entrada = nowarn ? { nowarn: true } : true;
+    const hashes = [fileSha, contentHash].filter(Boolean);
+    if (global) StickerBans.banearGlobal(hashes, entrada);
+    else StickerBans.banearGrupo(groupJid, hashes, entrada);
+    const alcance = global ? 'en todos los grupos' : 'en este grupo';
     const estado = !contentHash ? 'sin webp (no se pudo descargar)' : audioGuardado ? 'con audio guardado' : audio ? 'audio no guardado (error, mira los logs)' : 'sin audio detectado';
-    return reply({ text: `🚫 Sticker baneado (${estado}).` });
+    return reply({ text: `🚫 Sticker baneado ${alcance} (${estado}).` });
   },
 };
