@@ -5,6 +5,7 @@ const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la 
 module.exports = {
   name: 'diario',
   public: true,
+  aliases: ['daily'],
   run: async ({ groupJid, senderJid, msg, reply }) => {
     if (!E.activa(groupJid)) return reply({ text: APAGADA });
     const p = E.perfil(groupJid, senderJid, msg.pushName);
