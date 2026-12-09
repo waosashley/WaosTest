@@ -1,0 +1,53 @@
+const U = require('../lib/utils');
+const P = require('../lib/puertas');
+
+const USO_OWNER = 'Uso (owners y VIP):\n*!puertas add positivo <texto> [1|2]*\n*!puertas add negativo <texto> <1|2>*\n*!puertas list*\n*!puertas del <número>*\n*!puertas stop*';
+
+module.exports = {
+  name: 'puertas',
+  public: true,
+  run: async ({ sock, groupJid, senderJid, senderPn, args, reply }) => {
+    const sub = (args[0] || '').toLowerCase();
+    const esOwner = U.isBotOwner(senderJid, senderPn);
+
+    if (!sub) {
+      const r = await P.unirOCrear(sock, groupJid, senderJid);
+      if (r.error) return reply({ text: r.error });
+      if (r.creada) return reply({ text: `🚪 *Puertas*: partida abierta. Otro jugador escribe *!puertas* para entrar y empezar.`, mentions: [senderJid] });
+      return;
+    }
+
+    if (!esOwner) return reply({ text: '🔒 Solo owners y VIP pueden usar este subcomando.' });
+
+    if (sub === 'add') {
+      const r = P.parsearAdd(args.slice(1));
+      if (r.error) return reply({ text: `${r.error}\n\n${USO_OWNER}` });
+      const id = P.agregar(r.tipo, r.texto, r.vidas);
+      return reply({ text: `✅ Situación #${id} (${r.tipo}, ${r.vidas} vida${r.vidas > 1 ? 's' : ''}) guardada.` });
+    }
+
+    if (sub === 'list') {
+      const lista = P.listar();
+      if (!lista.length) return reply({ text: 'ℹ️ No hay situaciones guardadas.' });
+      const positivas = lista.filter(s => s.tipo === 'positivo');
+      const negativas = lista.filter(s => s.tipo === 'negativo');
+      const linea = (s) => `#${s.id} ${s.texto} (${s.tipo === 'positivo' ? '+' : '-'}${s.vidas})`;
+      const bloque = (titulo, items) => `${titulo}\n${items.length ? items.map(linea).join('\n') : '(ninguna)'}`;
+      return reply({ text: `🚪 *Situaciones*\n\n${bloque('🟢 Positivas:', positivas)}\n\n${bloque('🔴 Negativas:', negativas)}` });
+    }
+
+    if (sub === 'del') {
+      const id = Number(args[1]);
+      if (!Number.isInteger(id) || !P.quitar(id)) return reply({ text: 'Uso: !puertas del <número de la lista>' });
+      return reply({ text: `🗑️ Situación #${id} eliminada.` });
+    }
+
+    if (sub === 'stop') {
+      if (!P.activa(groupJid)) return reply({ text: 'No hay partida de puertas activa.' });
+      P.detener(groupJid);
+      return reply({ text: '🛑 Partida detenida.' });
+    }
+
+    return reply({ text: USO_OWNER });
+  },
+};
