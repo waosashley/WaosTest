@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const P = require('../lib/puertas');
 
-const USO_OWNER = 'Uso (owners y VIP):\n*!puertas add positivo <texto> [1|2]*\n*!puertas add negativo <texto> <1|2>*\n*!puertas list*\n*!puertas test <número>*\n*!puertas del <número>*\n*!puertas stop*';
+const USO_OWNER = 'Uso (owners y VIP):\n*!puertas add positivo <texto> [1|2]*\n*!puertas add negativo <texto> <1|2>*\n*!puertas list [positivo|negativo]*\n*!puertas resumen*\n*!puertas test <número>*\n*!puertas del <número>*\n*!puertas stop*';
 
 module.exports = {
   name: 'puertas',
@@ -21,6 +21,13 @@ module.exports = {
     }
 
     if (!esOwner) return reply({ text: '🔒 Solo owners y VIP pueden usar este subcomando.' });
+
+    if (sub === 'resumen') {
+      const lista = P.listar();
+      const pos = lista.filter(s => s.tipo === 'positivo').length;
+      const neg = lista.length - pos;
+      return reply({ text: `📊 *Resumen de puertas*\n\n🟢 Positivas: ${pos}\n🔴 Negativas: ${neg}\nTotal: ${lista.length}` });
+    }
 
     if (sub === 'add') {
       const r = P.parsearAdd(args.slice(1));
