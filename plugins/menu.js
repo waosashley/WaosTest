@@ -86,6 +86,7 @@ const CATEGORIES = [
     ['!ascii', 'Texto en arte ASCII (máx. 40 caracteres)'],
     ['!qr', 'Genera un código QR de un texto o enlace'],
     ['!recordar', 'Recordatorio: !recordar 10m <texto> (máx. 7d)'],
+    ['!saw', 'Juego de terror de 2 jugadores (!saw unirme / iniciar / stop)'],
   ] },
   { key: 'utilidades', title: '⚙️ Utilidades', items: [
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
