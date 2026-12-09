@@ -6,7 +6,7 @@ const USO_OWNER = 'Uso (owners y VIP):\n*!puertas add positivo <texto> [1|2]*\n*
 module.exports = {
   name: 'puertas',
   public: true,
-  run: async ({ sock, groupJid, senderJid, senderPn, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
     const sub = (args[0] || '').toLowerCase();
     const esOwner = U.isBotOwner(senderJid, senderPn);
 
@@ -25,7 +25,11 @@ module.exports = {
     if (sub === 'add') {
       const r = P.parsearAdd(args.slice(1));
       if (r.error) return reply({ text: `${r.error}\n\n${USO_OWNER}` });
-      const id = P.agregar(r.tipo, r.texto, r.vidas);
+      const q = U.getQuotedMedia(msg);
+      if (q && !['audio', 'image', 'video', 'sticker'].includes(q.type)) return reply({ text: '❌ Solo puedo guardar audio, imagen, vídeo o sticker.' });
+      const media = q ? await P.guardarMedia(q).catch(e => { console.error('[PUERTAS MEDIA]', e); return null; }) : null;
+      if (q && !media) return reply({ text: '❌ No pude descargar el archivo citado.' });
+      const id = P.agregar(r.tipo, r.texto, r.vidas, media);
       return reply({ text: `✅ Situación #${id} (${r.tipo}, ${r.vidas} vida${r.vidas > 1 ? 's' : ''}) guardada.` });
     }
 
@@ -34,7 +38,7 @@ module.exports = {
       if (!lista.length) return reply({ text: 'ℹ️ No hay situaciones guardadas.' });
       const positivas = lista.filter(s => s.tipo === 'positivo');
       const negativas = lista.filter(s => s.tipo === 'negativo');
-      const linea = (s) => `#${s.id} ${s.texto} (${s.tipo === 'positivo' ? '+' : '-'}${s.vidas})`;
+      const linea = (s) => `#${s.id} ${s.texto} (${s.tipo === 'positivo' ? '+' : '-'}${s.vidas})${s.media ? ` 📎 ${s.media.tipo}` : ''}`;
       const bloque = (titulo, items) => `${titulo}\n${items.length ? items.map(linea).join('\n') : '(ninguna)'}`;
       return reply({ text: `🚪 *Situaciones*\n\n${bloque('🟢 Positivas:', positivas)}\n\n${bloque('🔴 Negativas:', negativas)}` });
     }
