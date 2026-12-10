@@ -31,6 +31,9 @@ const CATEGORIES = [
   { key: 'stickers', title: '🎭 Stickers', items: [
     ['!bansticker', 'Prohíbe un sticker (solo dueña; responde al sticker; añade nowarn para no dar #warn)'],
     ['!unbansticker', 'Quita la prohibición (solo dueña; responde al sticker)'],
+    ['!banimagen', 'Prohíbe una imagen (responde a la imagen; dueña en todos los grupos, admins en el suyo; nowarn = sin #warn)'],
+    ['!unbanimagen', 'Quita la prohibición de una imagen (responde a la imagen)'],
+    ['!bannedimages', 'Te envía en privado las imágenes baneadas del grupo (admins)'],
     ['!stickerwarns', 'Activa/desactiva los #warn por stickers baneados en el grupo (on/off, admins)'],
     ['!bannedstickers', 'Te envía en privado los stickers baneados (solo admins)'],
     ['!addcmd', 'Registra un sticker como comando: !addcmd !comando'],

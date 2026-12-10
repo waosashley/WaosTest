@@ -24,6 +24,8 @@ async function esOwnerEnGrupo(sock, groupJid, jid) {
 }
 const AudioSticker = require('./lib/audiosticker');
 const StickerHash = require('./lib/stickerhash');
+const ImageBans = require('./lib/imagebans');
+const ImageHash = require('./lib/imagehash');
 const Trivia = require('./lib/trivia');
 const Roulette = require('./lib/ruleta');
 const Conecta4 = require('./lib/conecta4');
@@ -87,13 +89,13 @@ async function respaldarAudioBaneado(stickerMsg, mensaje, groupJid) {
 }
 
 // Borra un sticker baneado (de cualquiera) y, si está configurado, avisa con #warn. La dueña y los admins quedan exentos del aviso.
-async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada) {
+async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada, plantilla = U.STICKER_WARN_TEMPLATE) {
   try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[STICKER-DELETE]', e.message); }
   const sinAviso = entrada?.nowarn === true || U.stickerWarnsOff[groupJid];
-  if (sinAviso || !U.STICKER_WARN_TEMPLATE || U.isBotOwner(senderJid, msg.key.participantAlt)) return;
+  if (sinAviso || !plantilla || U.isBotOwner(senderJid, msg.key.participantAlt)) return;
   if (await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false)) return;
   await sock.sendMessage(groupJid, {
-    text: U.STICKER_WARN_TEMPLATE.replaceAll('{user}', U.userNum(senderJid)),
+    text: plantilla.replaceAll('{user}', U.userNum(senderJid)),
     mentions: [senderJid],
   }).catch(e => console.error('[STICKER-WARN]', e.message));
 }
@@ -245,6 +247,16 @@ async function startBot() {
       }
     }
 
+    const imagenMsg = msg.message.imageMessage;
+    if (imagenMsg && !emisorEsOwner && ImageBans.hayBaneos()) {
+      try {
+        const buffer = await U.downloadImageBuffer(imagenMsg);
+        const hashes = [U.sha256Hex(buffer), ...(await ImageHash.esBaneadoVisual(buffer))];
+        const baneo = hashes.map(h => ImageBans.entradaEn(groupJid, h)).find(Boolean);
+        if (baneo) { await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneo, U.IMAGE_WARN_TEMPLATE); return; }
+      } catch (e) { console.error('[IMAGEN-BANEADA]', e.message); }
+    }
+
     if (text) {
       const userBanned = U.bannedWords[`${groupJid}:${senderJid}`] || [];
       if (userBanned.length > 0) {
@@ -351,3 +363,4 @@ async function startBot() {
 
 startBot().catch(e => console.error('Error fatal:', e));
 StickerHash.sincronizar().catch(e => console.error('[STICKER-VISUAL]', e.message));
+ImageHash.sincronizar().catch(e => console.error('[IMAGEN-VISUAL]', e.message));
