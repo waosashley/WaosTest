@@ -241,7 +241,7 @@ async function startBot() {
         } catch (e) {}
       }
       if (entry) {
-        commandText = entry.cmd;
+        commandText = U.getPrefix() + entry.cmd.slice(1);
         if (ctx?.participant) mentionOverride = ctx.participant;
       }
     }

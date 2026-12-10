@@ -17,7 +17,7 @@ module.exports = {
       } catch (e) {}
     }
     if (!entry) return reply({ text: 'Ese sticker no tiene comando asignado.' });
-    const removed = entry.cmd;
+    const removed = U.getPrefix() + entry.cmd.slice(1);
     if (entry.fileSha) delete U.stickerCommands[entry.fileSha];
     if (entry.contentHash) delete U.stickerCommands[entry.contentHash];
     U.saveJSON('stickerCommands.json', U.stickerCommands);
