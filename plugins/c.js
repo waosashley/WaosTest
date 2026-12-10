@@ -1,0 +1,38 @@
+const U = require('../lib/utils');
+const G = require('../lib/gacha');
+
+module.exports = {
+  name: 'c',
+  aliases: ['claim'],
+  public: true,
+  run: async ({ msg, groupJid, senderJid, reply }) => {
+    const idRoll = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
+    const roll = idRoll && G.obtenerRoll(idRoll);
+    if (!roll || roll.groupJid !== groupJid) return reply({ text: '❌ Responde con *!c* al resultado de *!rw*.' });
+
+    const edad = Date.now() - roll.creado;
+    if (edad > G.EXPIRA_MS) {
+      G.cerrarRoll(idRoll);
+      return reply({ text: '⌛ Ese personaje expiró, ya no se puede reclamar.' });
+    }
+    if (edad < G.PROTEGIDO_MS && U.userNum(roll.autor) !== U.userNum(senderJid)) {
+      const seg = Math.ceil((G.PROTEGIDO_MS - edad) / 1000);
+      return reply({ text: `🔒 Protegido: durante ${seg} s más solo quien hizo *!rw* puede reclamarlo.` });
+    }
+
+    const espera = G.restanteCooldown(groupJid, senderJid, 'c');
+    if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a reclamar.` });
+
+    const p = G.personaje(groupJid, roll.personajeId);
+    if (!p) {
+      G.cerrarRoll(idRoll);
+      return reply({ text: '❌ Ese personaje ya no existe.' });
+    }
+    if (p.duenoJid) return reply({ text: `❌ *${p.nombre}* ya tiene dueño.`, mentions: [p.duenoJid] });
+
+    G.reclamar(groupJid, p, senderJid);
+    G.marcarCooldown(groupJid, senderJid, 'c');
+    G.cerrarRoll(idRoll);
+    return reply({ text: `💖 @${U.userNum(senderJid)} reclamó a *${p.nombre}*.`, mentions: [senderJid] });
+  },
+};
