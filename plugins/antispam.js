@@ -10,7 +10,7 @@ module.exports = {
     if (sub === 'on' || sub === 'off') {
       AS.guardar(groupJid, sub === 'on');
       return reply({ text: sub === 'on'
-        ? '🛡️ Antispam activado: se avisará a quien repita el mismo mensaje 5 veces y se expulsará a las 10.'
+        ? '🛡️ Antispam activado: detecta mensajes repetidos o alternados (texto, sticker, imagen, audio, enlace…), incluso con letras o números cambiados. Avisa al 5º repetido y expulsa al 10º.'
         : '🔓 Antispam desactivado.' });
     }
 

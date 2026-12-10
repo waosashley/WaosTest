@@ -197,7 +197,6 @@ async function startBot() {
 
     const senderJid = U.getSenderJid(msg);
     Only.recordParticipant(groupJid, msg);
-    AntiSpam.registrar(msg, groupJid, senderJid);
 
     if (Mutes.estaMuteado(groupJid, senderJid)) {
       try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
@@ -294,11 +293,9 @@ async function startBot() {
       }
     }
 
-    // Antispam: repetir el mismo mensaje avisa a las 5 veces y expulsa a las 10
-    if (text) {
-      try { await AntiSpam.procesar(sock, msg, groupJid, senderJid, text); }
-      catch (e) { console.error('[ANTISPAM]', e.message); }
-    }
+    // Antispam: cualquier tipo de mensaje (texto, stickers, imágenes, audios, enlaces…) que se repita o se intercale
+    try { await AntiSpam.procesar(sock, msg, groupJid, senderJid); }
+    catch (e) { console.error('[ANTISPAM]', e.message); }
 
     // Respuestas automáticas por palabra (solo mensajes que no son comandos)
     if (text && !/^[!.]/.test(text.trim())) {
