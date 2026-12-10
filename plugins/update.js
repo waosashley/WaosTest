@@ -12,20 +12,18 @@ module.exports = {
   name: 'update',
   run: async ({ senderJid, senderPn, reply }) => {
     if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
-    if (ocupado) return reply({ text: '⏳ Ya hay una actualización en curso.' });
+    if (ocupado) return;
     ocupado = true;
-    await reply({ text: '⏳ Actualizando el bot…' });
     try {
-      const { stdout, stderr } = await execFileAsync('sh', ['-c', 'git pull origin main && npm install --omit=dev'], {
+      await execFileAsync('sh', ['-c', 'git pull origin main && npm install --omit=dev'], {
         cwd: DIR_BOT, timeout: 10 * 60 * 1000, maxBuffer: 10 * 1024 * 1024,
       });
-      const resumen = (stdout + stderr).trim().split('\n').slice(-6).join('\n').slice(0, 800);
-      await reply({ text: `✅ Código actualizado. Reiniciando…\n\`\`\`${resumen}\`\`\`` });
+      await reply({ text: '✅ Bot actualizado.' });
       // Desacoplado: pm2 mata este proceso al reiniciarlo, así que el reinicio sigue por su cuenta
       spawn('pm2', ['restart', PROCESO_PM2], { detached: true, stdio: 'ignore' }).unref();
     } catch (e) {
-      const detalle = String(e.stderr || e.message || e).trim().split('\n').slice(-6).join('\n').slice(0, 800);
-      await reply({ text: `❌ No pude actualizar, el bot no se reinició.\n\`\`\`${detalle}\`\`\`` });
+      console.error('[UPDATE]', String(e.stderr || e.message || e).trim());
+      await reply({ text: '❌ No se pudo actualizar el bot.' });
     } finally {
       ocupado = false;
     }
