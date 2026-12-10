@@ -4,11 +4,11 @@ const StickerHash = require('../lib/stickerhash');
 const StickerBans = require('../lib/stickerbans');
 const path = require('path');
 const fs = require('fs');
-// La dueña principal (y VIP) banea en todos los grupos; los admins solo en su grupo.
+// Los owners banean en todos los grupos (con nowarn incluido); los admins solo en su grupo.
 module.exports = {
   name: 'bansticker',
   run: async ({ msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
-    const global = U.esDuenaPrincipal(senderJid, senderPn);
+    const global = U.isBotOwner(senderJid, senderPn);
     if (!global && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o la creadora pueden banear stickers.' });
     const nowarn = (args || []).some(a => a.toLowerCase() === 'nowarn');
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
