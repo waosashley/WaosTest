@@ -197,7 +197,6 @@ async function startBot() {
 
     const senderJid = U.getSenderJid(msg);
     Only.recordParticipant(groupJid, msg);
-    ImageBans.recordar(msg, groupJid, senderJid);
 
     if (Mutes.estaMuteado(groupJid, senderJid)) {
       try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
