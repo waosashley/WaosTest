@@ -34,7 +34,7 @@ module.exports = {
       const on = onOff(resto[0]);
       if (on === null) return reply({ text: 'Uso: *!gacha global on/off*' });
       G.setGlobalActivo(on);
-      return reply({ text: on ? '🌍 Gacha global activado.' : '🌍 Gacha global apagado: nadie puede usarlo.' });
+      return reply({ text: on ? '🌍 Gacha global activado.' : '🌍 Gacha global apagado: los usuarios no pueden usarlo (la owner con test sí).' });
     }
 
     if (accion === 'test') {
