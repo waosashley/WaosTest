@@ -11,7 +11,7 @@ module.exports = {
   run: async ({ sock, groupJid, senderJid, senderPn, commandText, reply }) => {
     if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
 
-    const cmd = commandText.replace(/^[!.]\S+\s*/, '').trim();
+    const cmd = commandText.replace(/^\S+\s*/, '').trim();
     if (!cmd) return reply({ text: 'Uso: !sh <comando>  (ej. !sh cd /root/mi-bot-admin && git pull origin main)' });
 
     await reply({ text: `⏳ Ejecutando:\n\`\`\`${cmd}\`\`\`` });

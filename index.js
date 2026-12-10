@@ -170,8 +170,8 @@ async function startBot() {
           return;
         }
       }
-      // Solo la owner puede enviar comandos (!/.) por privado. Battleship sigue aceptando sus palabras sin prefijo.
-      if (/^[!.]/.test((text || '').trim()) && !U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt)) return;
+      // Solo la owner puede enviar comandos por privado. Battleship sigue aceptando sus palabras sin prefijo.
+      if (U.esComando(text) && !U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt)) return;
       try {
         if (await Only.handlePrivate(sock, msg, text)) return;
       } catch (e) { console.error('[ONLY-PRIVATE]', e); }
@@ -181,7 +181,7 @@ async function startBot() {
       }
       // Comandos marcados con privado: true también se ejecutan desde el chat privado (solo owner llega aquí)
       const textoComando = text.trim();
-      if (/^[!.]/.test(textoComando)) {
+      if (U.esComando(textoComando)) {
         const command = textoComando.slice(1).split(' ')[0].toLowerCase();
         const plugin = plugins.get(command);
         if (plugin?.privado) {
@@ -298,7 +298,7 @@ async function startBot() {
     catch (e) { console.error('[ANTISPAM]', e.message); }
 
     // Respuestas automáticas por palabra (solo mensajes que no son comandos)
-    if (text && !/^[!.]/.test(text.trim())) {
+    if (text && !U.esComando(text)) {
       try { await AutoReply.responder(sock, msg, groupJid, text); }
       catch (e) { console.error('[AUTORESPUESTA]', e.message); }
     }
@@ -319,7 +319,7 @@ async function startBot() {
       try { commandText = JSON.parse(msg.message.interactiveResponseMessage.nativeFlowResponseMessage?.paramsJson || '{}').id || null; } catch { commandText = null; }
     }
 
-    if (!commandText && (text.startsWith('!') || text.startsWith('.'))) commandText = text;
+    if (!commandText && U.esComando(text)) commandText = text;
     if (!commandText) return;
 
     const command = commandText.slice(1).split(' ')[0].toLowerCase();

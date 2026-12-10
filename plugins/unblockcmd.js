@@ -6,7 +6,7 @@ module.exports = {
     if (!U.isBotOwner(senderJid, senderPn)) {
       return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     }
-    const raw = (args[0] || '').replace(/^[!.]/, '').toLowerCase();
+    const raw = U.quitarPrefijo(args[0] || '').toLowerCase();
     if (!raw) return reply({ text: 'Uso: !unblockcmd !comando (ej. !unblockcmd !sa)' });
 
     const plugin = plugins.get(raw);
