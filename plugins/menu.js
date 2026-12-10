@@ -100,6 +100,7 @@ const CATEGORIES = [
     ['!harem', 'Lista tus waifus y su valor total'],
     ['!givechar <nombre> @usuario', 'Regala una waifu de tu harem a otro usuario'],
     ['!gacha add', 'Owner: responde a una imagen con Nombre | Fuente | Valor | Genero (waifu personalizada)'],
+    ['!winfo <nombre>', 'Vista previa de una waifu registrada, sin posibilidad de reclamarla'],
     ['!gacha test on/off', 'Owner: quita los cooldowns del gacha solo para ti mientras esté activo'],
     ['!rw anime/juego/pelicula', 'Owner en modo test: fuerza una fuente para probar qué sale'],
   ] },
