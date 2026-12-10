@@ -17,6 +17,14 @@ module.exports = {
       },
       message: msg.message.extendedTextMessage.contextInfo.quotedMessage,
     } : null;
-    await sock.sendMessage(groupJid, { text: texto }, citado ? { quoted: citado } : undefined);
+    const ctxInfo = msg.message?.extendedTextMessage?.contextInfo;
+    // Las menciones se envían con su JID para que WhatsApp muestre el nombre y no el número en crudo
+    const mencionados = ctxInfo?.mentionedJid || [];
+    let mensaje = texto;
+    if (mencionados.length) {
+      let i = 0;
+      mensaje = texto.replace(/@\S+/g, tok => (i < mencionados.length ? `@${U.userNum(mencionados[i++])}` : tok));
+    }
+    await sock.sendMessage(groupJid, { text: mensaje, mentions: mencionados }, citado ? { quoted: citado } : undefined);
   },
 };
