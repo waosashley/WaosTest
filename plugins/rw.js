@@ -8,8 +8,8 @@ module.exports = {
   run: async ({ sock, msg, groupJid, senderJid, reply }) => {
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a girar la ruleta.` });
-    const p = G.aleatorio(groupJid);
-    if (!p) return reply({ text: '🎴 Aún no hay waifus registradas en este grupo. La owner las agrega con *!gacha add*.' });
+    const p = await G.elegirParaRoll(groupJid);
+    if (!p) return reply({ text: '🎴 No pude sacar una waifu ahora mismo. Inténtalo de nuevo en un momento.' });
     G.marcarCooldown(groupJid, senderJid, 'rw');
     const mentions = p.duenoJid ? [p.duenoJid] : [];
     const enviado = await sock.sendMessage(groupJid, {
