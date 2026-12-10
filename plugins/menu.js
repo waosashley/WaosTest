@@ -1,4 +1,16 @@
 const BOT_TITLE = '✨ ASHPPIE_BOT_V1.3 ✨';
+const U = require('../lib/utils');
+
+// Comandos ocultos: solo se muestran con !menu founder a la dueña principal. No están en CATEGORIES.
+const FOUNDER = [
+  ['!download list / get / delete <número>', 'Gestiona las descargas guardadas'],
+  ['!mediafire <enlace>', 'Descarga un enlace de mediafire.com y lo guarda en !download'],
+  ['!update', 'Descarga los cambios de GitHub, instala dependencias y reinicia el bot'],
+  ['!sh <comando>', 'Ejecuta un comando en el servidor (también por privado)'],
+  ['.addowner @usuario', 'Da permisos de owner'],
+  ['.delowner @usuario', 'Quita permisos de owner'],
+  ['!addownertemp @usuario <tiempo>', 'Owner temporal (ej. 60s, 1h, 1d)'],
+];
 
 // key: argumento de !menu <key>; items: [comando, descripción corta]
 const CATEGORIES = [
@@ -89,13 +101,10 @@ const CATEGORIES = [
     ['!recordar', 'Recordatorio: !recordar 10m <texto> (máx. 7d)'],
   ] },
   { key: 'utilidades', title: '⚙️ Utilidades', items: [
-    ['!download', 'Descarga un archivo por enlace; list / get / delete <número> (solo dueña principal)'],
-    ['!mediafire', 'Descarga un enlace de mediafire.com a la lista de !download (solo dueña principal)'],
+    ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía. Cualquiera puede usarlo; no se guarda salvo que lo use la dueña. !download nosave <enlace> nunca guarda'],
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
-    ['.addowner', 'Da permisos de owner a @usuario (solo dueña principal)'],
-    ['.delowner', 'Quita permisos de owner a @usuario (solo dueña principal)'],
     ['!listowners', 'Lista los owners del bot (solo creadora)'],
     ['!programar', 'Programa apertura/cierre del grupo'],
     ['!delprogramar', 'Elimina una programación'],
@@ -171,10 +180,15 @@ module.exports = {
   name: 'menu',
   aliases: ['help', 'comandos'],
   public: true,
-  run: async ({ args, reply, sock, groupJid }) => {
+  run: async ({ args, reply, sock, groupJid, senderJid, senderPn }) => {
     const arg = (args[0] || '').toLowerCase();
 
     if (arg === 'params') return reply({ text: PARAMS_TEXT });
+
+    // Si no es la dueña, cae al menú normal sin revelar que existe
+    if (arg === 'founder' && U.esPrincipalReal(senderJid, senderPn)) {
+      return reply({ text: `🔐 *Comandos de la dueña*\n\n` + FOUNDER.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n') });
+    }
 
     const category = findCategory(arg);
     if (category) {
