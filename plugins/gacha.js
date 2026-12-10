@@ -9,7 +9,16 @@ module.exports = {
   run: async ({ msg, groupJid, isOwner, args, reply }) => {
     if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede registrar personajes.' });
     const [sub, ...resto] = args;
-    if (sub?.toLowerCase() !== 'add') return reply({ text: USO });
+    const accion = sub?.toLowerCase();
+    if (accion === 'test') {
+      const modo = resto[0]?.toLowerCase();
+      if (modo !== 'on' && modo !== 'off') return reply({ text: 'Uso: *!gacha test on/off*' });
+      G.setModoTest(modo === 'on');
+      return reply({ text: modo === 'on'
+        ? '🧪 Modo test activado: la owner no tiene cooldowns en el gacha.'
+        : '✅ Modo test desactivado: los cooldowns del gacha vuelven a aplicar.' });
+    }
+    if (accion !== 'add') return reply({ text: USO });
 
     const imagen = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage;
     if (!imagen) return reply({ text: USO });
