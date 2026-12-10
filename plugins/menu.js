@@ -94,7 +94,7 @@ const CATEGORIES = [
     ['!rob', 'Roba monedas de la cartera de @usuario, cada 1 h (alias !robar)'],
   ] },
   { key: 'gacha', title: '🎴 Gacha', items: [
-    ['!rw', 'Gira la ruleta: sale una waifu aleatoria de AniList o personalizada (alias !rollwaifu), cada 5 min'],
+    ['!rw', 'Gira la ruleta: sale una waifu de AniList, de juegos o películas animadas (Wikidata) o personalizada (alias !rollwaifu), cada 5 min'],
     ['!c', 'Responde al !rw para reclamar la waifu (alias !claim), cada 5 min'],
     ['!vote <nombre>', 'Sube el valor de una waifu entre 35 y 50 puntos, cada 3 h'],
     ['!harem', 'Lista tus waifus y su valor total'],
