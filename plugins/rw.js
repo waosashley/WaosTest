@@ -6,6 +6,7 @@ module.exports = {
   aliases: ['rollwaifu'],
   public: true,
   run: async ({ sock, msg, groupJid, senderJid, reply }) => {
+    if (!G.puedeUsar(groupJid, senderJid)) return;
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a girar la ruleta.` });
     const p = G.aleatorioPersonalizado(groupJid);
