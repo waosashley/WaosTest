@@ -7,6 +7,7 @@ const ImageHash = require('../lib/imagehash');
 // La dueña principal (y VIP) banea en todos los grupos; los admins solo en su grupo.
 module.exports = {
   name: 'banimagen',
+  aliases: ['banimage'],
   run: async ({ msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const global = U.esDuenaPrincipal(senderJid, senderPn);
     if (!global && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o la creadora pueden banear imágenes.' });
