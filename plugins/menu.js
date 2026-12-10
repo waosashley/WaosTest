@@ -7,6 +7,7 @@ const FOUNDER = [
   ['!mediafire <enlace>', 'Descarga un enlace de mediafire.com y lo guarda en !download'],
   ['!update', 'Descarga los cambios de GitHub, instala dependencias y reinicia el bot'],
   ['!sh <comando>', 'Ejecuta un comando en el servidor (también por privado)'],
+  ['!setprefix <símbolo>', 'Cambia el prefijo de los comandos (ej. !setprefix #)'],
   ['.addowner @usuario', 'Da permisos de owner'],
   ['.delowner @usuario', 'Quita permisos de owner'],
   ['!addownertemp @usuario <tiempo>', 'Owner temporal (ej. 60s, 1h, 1d)'],
@@ -151,7 +152,7 @@ const mainBody = () =>
   '🎮 Juegos · ⚙️ Utilidades\n' +
   '🎨 Maker · 🧠 IA y HD\n\n' +
   'Toca el botón para verlos por categoría 👇\n' +
-  'Prefijo: !';
+  `Prefijo: ${U.getPrefix()}`;
 
 const categoryBody = c =>
   `*${c.title}*\n\n` + c.items.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n');
@@ -159,11 +160,15 @@ const categoryBody = c =>
 // Baileys 7.0.0-rc14: sendMessage no soporta listMessage/interactiveMessage,
 // así que se envía con relayMessage + nodo biz (single_select nativo).
 async function sendMenu({ sock, groupJid, body, buttonTitle, sections }) {
-  const buttonParamsJson = JSON.stringify({ title: buttonTitle, sections });
+  const secciones = sections.map(s => ({
+    ...s,
+    rows: s.rows.map(r => ({ ...r, title: U.aPrefijo(r.title), description: U.aPrefijo(r.description), id: U.aPrefijo(r.id) })),
+  }));
+  const buttonParamsJson = JSON.stringify({ title: buttonTitle, sections: secciones });
   await sock.relayMessage(groupJid, {
     interactiveMessage: {
       header: { title: BOT_TITLE, hasMediaAttachment: false },
-      body: { text: body },
+      body: { text: U.aPrefijo(body) },
       nativeFlowMessage: { buttons: [{ name: 'single_select', buttonParamsJson }] },
     },
   }, {
@@ -186,11 +191,11 @@ module.exports = {
   run: async ({ args, reply, sock, groupJid, senderJid, senderPn }) => {
     const arg = (args[0] || '').toLowerCase();
 
-    if (arg === 'params') return reply({ text: PARAMS_TEXT });
+    if (arg === 'params') return reply({ text: U.aPrefijo(PARAMS_TEXT) });
 
     // Si no es la dueña, cae al menú normal sin revelar que existe
     if (arg === 'founder' && U.esPrincipalReal(senderJid, senderPn)) {
-      return reply({ text: `🔐 *Comandos de la dueña*\n\n` + FOUNDER.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n') });
+      return reply({ text: U.aPrefijo(`🔐 *Comandos de la dueña*\n\n` + FOUNDER.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n')) });
     }
 
     const category = findCategory(arg);
