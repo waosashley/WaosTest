@@ -9,7 +9,9 @@ module.exports = {
       return reply({ text: 'Uso: responde a un sticker con !addcmd !comando' });
     const cmd = args.join(' ').trim();
     if (!cmd) return reply({ text: 'Falta el comando. Uso: !addcmd !comando' });
-    const registered = (cmd.startsWith('!') || cmd.startsWith('.')) ? cmd : '!' + cmd;
+    const base = U.quitarPrefijo(cmd).replace(/^[!.]/, '');
+    if (!base) return reply({ text: `Falta el comando. Uso: ${U.getPrefix()}addcmd ${U.getPrefix()}comando` });
+    const registered = U.getPrefix() + base;
     const sticker = q.stickerMessage;
     const fileSha = U.hashToHex(sticker.fileSha256);
     let contentHash = null;

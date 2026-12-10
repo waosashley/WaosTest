@@ -17,10 +17,10 @@ module.exports = {
       if (fp && fs.existsSync(fp)) {
         try {
           await sock.sendMessage(groupJid, { sticker: fs.readFileSync(fp) });
-          await sock.sendMessage(groupJid, { text: `→ ${e.cmd}` });
+          await sock.sendMessage(groupJid, { text: `→ ${U.getPrefix() + e.cmd.slice(1)}` });
         } catch (err) {}
       } else {
-        await sock.sendMessage(groupJid, { text: `(${(e.fileSha || '').slice(0, 8)}...) → ${e.cmd}` });
+        await sock.sendMessage(groupJid, { text: `(${(e.fileSha || '').slice(0, 8)}...) → ${U.getPrefix() + e.cmd.slice(1)}` });
       }
     }
   },
