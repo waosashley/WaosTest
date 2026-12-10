@@ -1,14 +1,27 @@
+const fs = require('fs');
 const U = require('../lib/utils');
 const D = require('../lib/descargas');
 
-const USO = 'Uso (solo dueña principal):\n*!download <link>*\n*!download list*\n*!download get <número>*\n*!download delete <número>*';
+const USO = 'Uso: *!download <enlace>* (Facebook, TikTok, X/Twitter, Instagram y más). Usa *!download nosave <enlace>* para enviarlo sin guardarlo.';
+const USO_DUENA = `${USO}\nDueña: *!download list*, *!download get <número>*, *!download delete <número>*`;
+const SUBCOMANDOS_DUENA = ['list', 'get', 'delete'];
 const MB = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+async function enviarArchivo(sock, groupJid, msg, { buffer, nombre, mimetype, tipo }) {
+  const opciones = { quoted: msg };
+  const caption = `📎 ${nombre}`;
+  if (tipo === 'audio') return sock.sendMessage(groupJid, { audio: buffer, mimetype }, opciones);
+  if (tipo === 'image') return sock.sendMessage(groupJid, { image: buffer, caption }, opciones);
+  if (tipo === 'video') return sock.sendMessage(groupJid, { video: buffer, mimetype: mimetype.startsWith('video/') ? mimetype : 'video/mp4', caption }, opciones);
+  return sock.sendMessage(groupJid, { document: buffer, mimetype, fileName: nombre, caption }, opciones);
+}
 
 module.exports = {
   name: 'download',
   run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
-    if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
+    const esDuena = U.esPrincipalReal(senderJid, senderPn);
     const sub = (args[0] || '').toLowerCase();
+    if (SUBCOMANDOS_DUENA.includes(sub) && !esDuena) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
 
     if (sub === 'list') {
       const items = D.listar();
@@ -27,25 +40,33 @@ module.exports = {
       const id = Number(args[1]);
       const item = Number.isInteger(id) ? D.obtener(id) : null;
       if (!item) return reply({ text: 'Uso: !download get <número de la lista>' });
-      const buffer = D.leer(item);
-      const tipo = D.tipoDe(item.mimetype, item.nombre);
-      const caption = `📎 ${item.nombre}`;
-      const opciones = { quoted: msg };
-      if (tipo === 'audio') return sock.sendMessage(groupJid, { audio: buffer, mimetype: item.mimetype }, opciones);
-      if (tipo === 'image') return sock.sendMessage(groupJid, { image: buffer, caption }, opciones);
-      if (tipo === 'video') return sock.sendMessage(groupJid, { video: buffer, mimetype: item.mimetype.startsWith('video/') ? item.mimetype : 'video/mp4', caption }, opciones);
-      return sock.sendMessage(groupJid, { document: buffer, mimetype: item.mimetype, fileName: item.nombre, caption }, opciones);
+      return enviarArchivo(sock, groupJid, msg, { buffer: D.leer(item), nombre: item.nombre, mimetype: item.mimetype, tipo: D.tipoDe(item.mimetype, item.nombre) });
     }
 
-    if (!sub) return reply({ text: USO });
-    const url = args.join(' ').trim();
-    if (!D.validarUrl(url)) return reply({ text: '❌ Ese enlace no es válido. Usa http o https, sin direcciones internas.' });
+    if (!sub) return reply({ text: esDuena ? USO_DUENA : USO });
+    const nosave = sub === 'nosave';
+    const texto = (nosave ? args.slice(1) : args).join(' ').trim();
+    const url = D.validarUrl(texto);
+    if (!url) return reply({ text: nosave ? 'Uso: *!download nosave <enlace>*' : '❌ Ese enlace no es válido. Usa http o https, sin direcciones internas.' });
+
+    const guardar = esDuena && !nosave;
     await reply({ text: '⏳ Descargando…' });
+    let temp = null;
     try {
-      const item = await D.descargar(url);
-      return reply({ text: `✅ Guardado como #${item.id}: ${item.nombre} (${item.tipo}, ${MB(item.bytes)}).\nEnviar con *!download get ${item.id}*.` });
+      temp = await D.obtenerArchivo(url, { generico: esDuena });
+      if (guardar) {
+        const item = D.guardarArchivo(temp);
+        temp = null;
+        return reply({ text: `✅ Guardado como #${item.id}: ${item.nombre} (${item.tipo}, ${MB(item.bytes)}).\nEnviar con *!download get ${item.id}*.` });
+      }
+      return await enviarArchivo(sock, groupJid, msg, { buffer: fs.readFileSync(temp.ruta), nombre: temp.nombre, mimetype: temp.mimetype, tipo: temp.tipo });
     } catch (e) {
-      return reply({ text: `❌ No pude descargar el archivo. ${String(e.message || e).slice(0, 160)}` });
+      const detalle = /unsupported url/i.test(e.message || '')
+        ? 'Ese enlace no es de un sitio soportado (Facebook, TikTok, X/Twitter, Instagram…).'
+        : String(e.message || e).slice(0, 160);
+      return reply({ text: `❌ No pude descargar el archivo. ${detalle}` });
+    } finally {
+      if (temp) D.liberar(temp);
     }
   },
 };
