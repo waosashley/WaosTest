@@ -50,7 +50,7 @@ module.exports = {
     if (!url) return reply({ text: nosave ? 'Uso: *!download nosave <enlace>*' : '❌ Ese enlace no es válido. Usa http o https, sin direcciones internas.' });
 
     const guardar = esDuena && !nosave;
-    await reply({ text: '⏳ Descargando…' });
+    if (guardar) await reply({ text: '⏳ Descargando…' });
     let temp = null;
     try {
       temp = await D.obtenerArchivo(url, { generico: esDuena });
