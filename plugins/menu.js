@@ -93,6 +93,14 @@ const CATEGORIES = [
     ['!retirar', 'Saca monedas del banco: !retirar <cantidad> o all (alias !ret)'],
     ['!rob', 'Roba monedas de la cartera de @usuario, cada 1 h (alias !robar)'],
   ] },
+  { key: 'gacha', title: '🎴 Gacha', items: [
+    ['!rw', 'Gira la ruleta y sale una waifu aleatoria (alias !rollwaifu), cada 5 min'],
+    ['!c', 'Responde al !rw para reclamar la waifu (alias !claim), cada 5 min'],
+    ['!vote <nombre>', 'Sube el valor de una waifu entre 35 y 50 puntos, cada 3 h'],
+    ['!harem', 'Lista tus waifus y su valor total'],
+    ['!givechar <nombre> @usuario', 'Regala una waifu de tu harem a otro usuario'],
+    ['!gacha add', 'Owner: responde a una imagen con Nombre | Fuente | Valor | Genero'],
+  ] },
   { key: 'diversion', title: '🎉 Diversión', items: [
     ['!puertas [meta]', 'Juego de 2 jugadores: gana quien llega antes a la meta de vidas (1-50, por defecto 10). Owners y VIP gestionan las situaciones'],
     ['!dado', 'Tira un dado (!dado [caras])'],
