@@ -6,6 +6,7 @@ module.exports = {
   aliases: ['claim'],
   public: true,
   run: async ({ msg, groupJid, senderJid, reply }) => {
+    if (!G.puedeUsar(groupJid, senderJid)) return;
     const idRoll = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
     const roll = idRoll && G.obtenerRoll(idRoll);
     if (!roll || roll.groupJid !== groupJid) return reply({ text: '❌ Responde con *!c* al resultado de *!rw*.' });

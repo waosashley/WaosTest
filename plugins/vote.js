@@ -5,6 +5,7 @@ module.exports = {
   name: 'vote',
   public: true,
   run: async ({ groupJid, senderJid, args, reply }) => {
+    if (!G.puedeUsar(groupJid, senderJid)) return;
     const texto = args.join(' ').trim();
     if (!texto) return reply({ text: 'Uso: *!vote (nombre de personaje)*' });
     const espera = G.restanteCooldown(groupJid, senderJid, 'voto');

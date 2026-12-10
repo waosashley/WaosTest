@@ -5,6 +5,7 @@ module.exports = {
   name: 'givechar',
   public: true,
   run: async ({ msg, groupJid, senderJid, args, reply }) => {
+    if (!G.puedeUsar(groupJid, senderJid)) return;
     const destino = U.getMentionedJid(msg);
     const nombre = args.filter(a => !a.startsWith('@')).join(' ').trim();
     if (!destino || !nombre) return reply({ text: 'Uso: *!givechar (nombre de personaje) @usuario*' });

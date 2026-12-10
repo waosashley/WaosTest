@@ -1,30 +1,60 @@
 const U = require('../lib/utils');
 const G = require('../lib/gacha');
 
-const USO = 'Uso: responde a una imagen con *!gacha add Nombre | Fuente | Valor | Genero*';
+const USO_ADD = 'Uso: responde a una imagen con *!gacha add Nombre | Fuente | Valor | Genero*';
+const USO = [
+  'Uso:',
+  '*!gacha on/off* (admins): activa o apaga el gacha en este grupo',
+  '*!gacha global on/off* (owner): activa o apaga el gacha en todos los grupos',
+  '*!gacha test on/off* (owner): quita cooldowns y permite usar el gacha a la owner',
+  '*!gacha add* (owner): registra una waifu respondiendo a una imagen',
+].join('\n');
+
+const onOff = (texto) => {
+  const v = texto?.toLowerCase();
+  return v === 'on' ? true : v === 'off' ? false : null;
+};
 
 module.exports = {
   name: 'gacha',
   public: true,
-  run: async ({ msg, groupJid, isOwner, args, reply }) => {
-    if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede registrar personajes.' });
-    const [sub, ...resto] = args;
+  run: async ({ msg, groupJid, isOwner, isAdmin, args, reply }) => {
+    const [sub, ...resto] = args || [];
     const accion = sub?.toLowerCase();
-    if (accion === 'test') {
-      const modo = resto[0]?.toLowerCase();
-      if (modo !== 'on' && modo !== 'off') return reply({ text: 'Uso: *!gacha test on/off*' });
-      G.setModoTest(modo === 'on');
-      return reply({ text: modo === 'on'
-        ? '🧪 Modo test activado: la owner no tiene cooldowns en el gacha.'
-        : '✅ Modo test desactivado: los cooldowns del gacha vuelven a aplicar.' });
+
+    if (accion === 'on' || accion === 'off') {
+      if (!isAdmin) return reply({ text: '🔒 Solo los admins del grupo pueden activar o apagar el gacha.' });
+      const on = accion === 'on';
+      G.setGrupoActivo(groupJid, on);
+      return reply({ text: on ? '🎴 Gacha activado en este grupo.' : '💤 Gacha apagado en este grupo.' });
     }
+
+    if (accion === 'global') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner puede cambiar el gacha global.' });
+      const on = onOff(resto[0]);
+      if (on === null) return reply({ text: 'Uso: *!gacha global on/off*' });
+      G.setGlobalActivo(on);
+      return reply({ text: on ? '🌍 Gacha global activado.' : '🌍 Gacha global apagado: nadie puede usarlo.' });
+    }
+
+    if (accion === 'test') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner puede usar el modo test.' });
+      const on = onOff(resto[0]);
+      if (on === null) return reply({ text: 'Uso: *!gacha test on/off*' });
+      G.setModoTest(on);
+      return reply({ text: on
+        ? '🧪 Modo test activado: la owner no tiene cooldowns y puede usar el gacha.'
+        : '✅ Modo test desactivado: la owner ya no puede usar el gacha.' });
+    }
+
     if (accion !== 'add') return reply({ text: USO });
+    if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede registrar personajes.' });
 
     const imagen = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage;
-    if (!imagen) return reply({ text: USO });
+    if (!imagen) return reply({ text: USO_ADD });
 
     const partes = resto.join(' ').split('|').map(s => s.trim());
-    if (partes.length !== 4 || !partes[0] || !partes[1] || !partes[3]) return reply({ text: USO });
+    if (partes.length !== 4 || !partes[0] || !partes[1] || !partes[3]) return reply({ text: USO_ADD });
     const valor = Number(partes[2]);
     if (!Number.isInteger(valor) || valor < 0) return reply({ text: '❌ El valor debe ser un número entero mayor o igual a 0.' });
 

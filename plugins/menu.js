@@ -101,7 +101,9 @@ const CATEGORIES = [
     ['!givechar <nombre> @usuario', 'Regala una waifu de tu harem a otro usuario'],
     ['!gacha add', 'Owner: responde a una imagen con Nombre | Fuente | Valor | Genero (waifu personalizada)'],
     ['!winfo <nombre>', 'Vista previa de una waifu registrada, sin posibilidad de reclamarla'],
-    ['!gacha test on/off', 'Owner: quita los cooldowns del gacha solo para ti mientras esté activo'],
+    ['!gacha on/off', 'Admins: activa o apaga el gacha en este grupo (apagado por defecto)'],
+    ['!gacha global on/off', 'Owner: activa o apaga el gacha en todos los grupos'],
+    ['!gacha test on/off', 'Owner: quita los cooldowns del gacha y le permite usarlo solo a ti mientras esté activo'],
   ] },
   { key: 'diversion', title: '🎉 Diversión', items: [
     ['!puertas [meta]', 'Juego de 2 jugadores: gana quien llega antes a la meta de vidas (1-50, por defecto 10). Owners y VIP gestionan las situaciones'],

@@ -5,7 +5,8 @@ const G = require('../lib/gacha');
 module.exports = {
   name: 'winfo',
   public: true,
-  run: async ({ sock, msg, groupJid, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, args, reply }) => {
+    if (!G.puedeUsar(groupJid, senderJid)) return;
     const nombre = (args || []).join(' ').trim();
     if (!nombre) return reply({ text: 'Uso: *!winfo (nombre de personaje)*' });
     const res = G.buscar(groupJid, nombre);
