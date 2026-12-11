@@ -8,10 +8,10 @@ module.exports = {
   run: async ({ msg, groupJid, senderJid, reply }) => {
     if (!G.puedeUsar(groupJid, senderJid)) return;
     const objetivo = U.getMentionedJid(msg) || senderJid;
-    const { lista, total } = G.harem(groupJid, objetivo);
-    const cabecera = `📚 Colección de @${U.userNum(objetivo)}\nValor total: *${total}*`;
-    if (!lista.length) return reply({ text: `${cabecera}\n\nAún no tiene personajes ni juegos.`, mentions: [objetivo] });
-    const filas = lista.map((p, i) => `${i + 1}. *${p.nombre}* · ${p.valor} · ${p.origen === 'rawg' ? '🎮 Juego' : '🌸 Waifu'}`);
+    const { lista, total } = G.harem(groupJid, objetivo, 'juego');
+    const cabecera = `🎮 Colección de juegos de @${U.userNum(objetivo)}\nValor total: *${total}*`;
+    if (!lista.length) return reply({ text: `${cabecera}\n\nAún no tiene juegos. Usa *!rg* y reclámalos con *!c*.`, mentions: [objetivo] });
+    const filas = lista.map((p, i) => `${i + 1}. *${p.nombre}* · ${p.valor} · ${p.fuente}`);
     return reply({ text: `${cabecera}\n\n${filas.join('\n')}`, mentions: [objetivo] });
   },
 };
