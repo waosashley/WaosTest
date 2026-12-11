@@ -98,7 +98,7 @@ const CATEGORIES = [
     ['!rob', 'Roba monedas de la cartera de @usuario, cada 1 h (alias !robar)'],
   ] },
   { key: 'gacha', title: '🎴 Gacha', items: [
-    ['!rw', 'Gira la ruleta y sale una waifu de AniList (las personalizadas salen con 1/50) (alias !rollwaifu), cada 5 min'],
+    ['!rw', 'Gira la ruleta y sale una waifu de AniList (alias !rollwaifu), cada 5 min'],
     ['!rg', 'Gira la ruleta y sale un videojuego de RAWG para coleccionar (alias !rollgame), cada 5 min'],
     ['!c', 'Responde al !rw o !rg para reclamar el resultado (alias !claim), cada 5 min'],
     ['!vote <nombre>', 'Sube el valor de una waifu entre 35 y 50 puntos, cada 3 h'],
@@ -106,13 +106,10 @@ const CATEGORIES = [
     ['!col [@usuario]', 'Muestra tu colección de waifus y juegos (o la de @usuario) con su valor total (alias !colección)'],
     ['!givechar <nombre> @usuario', 'Regala una waifu de tu harem a otro usuario'],
     ['!givegame <nombre> @usuario', 'Regala un juego de tu colección a otro usuario'],
-    ['!gacha list', 'Muestra las waifus registradas del grupo con su valor'],
-    ['!gacha add', 'Owner: responde a una imagen con Nombre | Fuente | Valor | Genero (waifu personalizada)'],
-    ['!winfo <nombre>', 'Vista previa de una waifu registrada, sin posibilidad de reclamarla'],
+    ['!gacha list', 'Muestra las waifus del gacha en este grupo con su valor'],
+    ['!winfo <nombre>', 'Vista previa de una waifu, sin posibilidad de reclamarla'],
     ['!wimage <nombre>', 'Busca en AniList el personaje con nombre más parecido y muestra su vista previa'],
     ['!gacha on/off', 'Admins: activa o apaga el gacha en este grupo (apagado por defecto)'],
-    ['!gacha global on/off', 'Owner: activa o apaga el gacha en todos los grupos'],
-    ['!gacha test on/off', 'Owner: quita los cooldowns del gacha y le permite usarlo solo a ti mientras esté activo'],
   ] },
   { key: 'diversion', title: '🎉 Diversión', items: [
     ['!puertas [meta]', 'Juego de 2 jugadores: gana quien llega antes a la meta de vidas (1-50, por defecto 10). Owners y VIP gestionan las situaciones'],
@@ -171,10 +168,7 @@ A1e B2e C3b — varias jugadas en un mensaje
 
 const mainBody = () =>
   '📋 *Lista de comandos*\n\n' +
-  '🛡️ Moderación · 🚫 Filtros\n' +
-  '🎭 Stickers · 🎵 Audio\n' +
-  '🎮 Juegos · ⚙️ Utilidades\n' +
-  '🎨 Maker · 🧠 IA y HD\n\n' +
+  CATEGORIES.map(c => `${c.title} → !menu ${c.key}`).join('\n') + '\n\n' +
   'Toca el botón para verlos por categoría 👇\n' +
   `Prefijo: ${U.getPrefix()}`;
 
