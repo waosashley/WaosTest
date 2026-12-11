@@ -11,7 +11,7 @@ function normalizar(texto) {
   return String(texto).replace(/[\p{Cs}\p{Co}]/gu, '');
 }
 
-const FUENTE = "'DejaVu Sans', 'Noto Sans', 'Liberation Sans', Arial, sans-serif";
+const FUENTE = "'DejaVu Sans', 'Noto Sans', 'Noto Color Emoji', 'Liberation Sans', Arial, sans-serif";
 
 function escXml(texto) {
   return texto.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
@@ -23,15 +23,17 @@ function envolver(texto) {
   for (const parrafo of texto.split('\n')) {
     let actual = '';
     for (const palabra of parrafo.split(/\s+/).filter(Boolean)) {
-      let trozo = palabra;
+      // Se cuenta por code points (Array.from) para no partir emojis ni letras astrales.
+      let trozo = Array.from(palabra);
       while (trozo.length > CHARS_LINEA) {
         if (actual) { lineas.push(actual); actual = ''; }
-        lineas.push(trozo.slice(0, CHARS_LINEA));
+        lineas.push(trozo.slice(0, CHARS_LINEA).join(''));
         trozo = trozo.slice(CHARS_LINEA);
       }
-      if (!actual) actual = trozo;
-      else if ((actual + ' ' + trozo).length <= CHARS_LINEA) actual += ' ' + trozo;
-      else { lineas.push(actual); actual = trozo; }
+      const texto = trozo.join('');
+      if (!actual) actual = texto;
+      else if (Array.from(actual + ' ' + texto).length <= CHARS_LINEA) actual += ' ' + texto;
+      else { lineas.push(actual); actual = texto; }
     }
     lineas.push(actual);
   }
