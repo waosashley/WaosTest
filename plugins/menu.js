@@ -49,6 +49,8 @@ const CATEGORIES = [
   { key: 'audio', title: '🎵 Audio', items: [
     ['!playaudio', 'Descarga audio: !playaudio <canción o link>'],
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
+    ['!fast <factor>', 'Acelera un audio o vídeo respondido: !fast 1.25x (de 1 a 10)'],
+    ['!slow <factor>', 'Ralentiza un audio o vídeo respondido: !slow 1.5x (de 1 a 10)'],
     ['!modvoice', 'Cambia el tono de un audio: aguda/grave 1-12'],
     ['!cutaudio', 'Corta un audio: !cutaudio 00:25 01:20 (o !ca / !cut 00:25 para quitar solo el inicio)'],
     ['!cutv', 'Corta un vídeo: !cutv 00:25 01:20 (o !cutv 00:25 para quitar solo el inicio)'],
