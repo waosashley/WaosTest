@@ -33,6 +33,6 @@ module.exports = {
       caption: G.textoFicha(p),
       mentions,
     }, { quoted: msg });
-    G.registrarRoll(enviado.key.id, { groupJid, personajeId: p.id, autor: senderJid, creado: Date.now() });
+    G.registrarRoll(enviado.key.id, { groupJid, personajeId: p.id, autor: senderJid, tipo: 'waifu', creado: Date.now() });
   },
 };
