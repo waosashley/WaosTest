@@ -28,7 +28,6 @@ const ImageBans = require('./lib/imagebans');
 const ImageHash = require('./lib/imagehash');
 const Trivia = require('./lib/trivia');
 const Minijuegos = require('./lib/minijuegos');
-const UltimoSticker = require('./lib/ultimosticker');
 const Roulette = require('./lib/ruleta');
 const Conecta4 = require('./lib/conecta4');
 const Buckshot = require('./lib/buckshot');
@@ -216,9 +215,12 @@ async function startBot() {
     const stickerMsg = AudioSticker.obtenerStickerMessage(msg.message);
     const emisorEsOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
     if (stickerMsg?.fileSha256) {
-      // DIAGNÓSTICO TEMPORAL: guarda el último sticker directo para !this
-      UltimoSticker.guardar(groupJid, msg.message);
       const fileSha = U.hashToHex(stickerMsg.fileSha256);
+      // Sticker con sonido que llega directo: se guarda su audio indexado por fileSha256 (así !tomp3 lo recupera al citarlo)
+      const audioDirecto = AudioSticker.obtenerAudioSticker(msg.message);
+      if (audioDirecto && !AudioSticker.leerAudioSticker(fileSha)) {
+        AudioSticker.guardarAudioSticker(fileSha, audioDirecto).catch(e => console.error('[STICKER-AUDIO]', e.message));
+      }
       const ctx = stickerMsg.contextInfo;
       const baneoSha = emisorEsOwner ? null : StickerBans.entradaEn(groupJid, fileSha);
       if (baneoSha) {
