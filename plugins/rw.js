@@ -2,7 +2,7 @@ const fs = require('fs');
 const G = require('../lib/gacha');
 const A = require('../lib/anilist');
 
-const PROB_PERSONALIZADA = 1 / 500;
+const PROB_PERSONALIZADA = 1 / 50;
 
 module.exports = {
   name: 'rw',
@@ -13,7 +13,7 @@ module.exports = {
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a girar la ruleta.` });
     G.marcarCooldown(groupJid, senderJid, 'rw');
-    // Las personalizadas (!gacha add) salen con probabilidad 1/500; el resto viene de AniList.
+    // Las personalizadas (!gacha add) salen con probabilidad 1/50; el resto viene de AniList.
     const salePersonalizada = G.personalizados(groupJid).length > 0 && Math.random() < PROB_PERSONALIZADA;
     let p;
     if (salePersonalizada) {
