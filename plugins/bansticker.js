@@ -7,7 +7,7 @@ const fs = require('fs');
 // Los owners banean en este grupo; con "global" lo banean en todos (nowarn es opcional). Los admins solo en su grupo.
 module.exports = {
   name: 'bansticker',
-  run: async ({ msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const owner = U.isBotOwner(senderJid, senderPn);
     if (!owner && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o owners pueden banear stickers.' });
     const global = owner && (args || []).some(a => a.toLowerCase() === 'global');
@@ -38,6 +38,13 @@ module.exports = {
     const hashes = [fileSha, contentHash].filter(Boolean);
     if (global) StickerBans.banearGlobal(hashes, entrada);
     else StickerBans.banearGrupo(groupJid, hashes, entrada);
+    const ctx = msg.message?.extendedTextMessage?.contextInfo;
+    if (ctx?.stanzaId) {
+      const esBot = U.userNum(ctx.participant) === U.userNum(sock.user?.id);
+      await sock.sendMessage(groupJid, {
+        delete: { remoteJid: groupJid, fromMe: esBot, id: ctx.stanzaId, participant: ctx.participant },
+      }).catch(e => console.error('[BANSTICKER-DELETE]', e.message));
+    }
     const alcance = global ? 'en todos los grupos' : 'en este grupo';
     const estado = !contentHash ? 'sin webp (no se pudo descargar)' : audioGuardado ? 'con audio guardado' : audio ? 'audio no guardado (error, mira los logs)' : 'sin audio detectado';
     return reply({ text: `🚫 Sticker baneado ${alcance} (${estado}).` });
