@@ -200,7 +200,7 @@ async function startBot() {
     const senderJid = U.getSenderJid(msg);
     Only.recordParticipant(groupJid, msg);
 
-    if (Mutes.estaMuteado(groupJid, senderJid)) {
+    if (Mutes.estaMuteado(groupJid, senderJid, Date.now(), await U.comunidadDe(sock, groupJid).catch(() => null))) {
       try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
       return;
     }
