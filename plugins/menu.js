@@ -22,6 +22,8 @@ const CATEGORIES = [
     ['!unmute', 'Abre el grupo, o desilencia a @usuario'],
     ['!mutelist', 'Lista de silenciados'],
     ['!delmsg', 'Borra los mensajes recientes de @usuario (opcional: 1h, 30m…)'],
+    ['!mutec', 'Silencia a @usuario en toda la comunidad'],
+    ['!unmutec', 'Quita el silencio de comunidad a @usuario'],
   ] },
   { key: 'filtros', title: '🚫 Filtros', items: [
     ['!banword', 'Prohíbe palabras a @usuario'],
@@ -145,6 +147,8 @@ const PARAMS_TEXT = `*Comandos con parámetros*
 !mute @usuario — silencia a alguien
 !unmute @usuario — desilencia
 !delmsg @usuario [tiempo] — borra sus mensajes (ej. !delmsg @usuario 1h)
+!mutec @usuario [tiempo] — silencia en toda la comunidad
+!unmutec @usuario — quita el silencio de comunidad
 !banword @usuario palabras — prohíbe palabras
 !unbanword @usuario — quita prohibiciones
 !bansticker (responder sticker) — prohíbe sticker (owners: "global" = en todos los grupos; "nowarn" = sin #warn)
