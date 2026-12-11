@@ -8,6 +8,7 @@ const USO = [
   '*!gacha global on/off* (owner): activa o apaga el gacha en todos los grupos',
   '*!gacha test on/off* (owner): quita cooldowns y permite usar el gacha a la owner',
   '*!gacha add* (owner): registra una waifu respondiendo a una imagen',
+  '*!gacha del <nombre>* (owner): borra una waifu personalizada en todos los grupos',
   '*!gacha list*: muestra las waifus registradas con su valor',
 ].join('\n');
 
@@ -53,6 +54,18 @@ module.exports = {
       return reply({ text: on
         ? '🧪 Modo test activado: la owner no tiene cooldowns y puede usar el gacha.'
         : '✅ Modo test desactivado: la owner ya no puede usar el gacha.' });
+    }
+
+    if (accion === 'del') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede borrar personajes.' });
+      const nombre = resto.join(' ').trim();
+      if (!nombre) return reply({ text: 'Uso: *!gacha del (nombre de personaje personalizado)*' });
+      const res = G.buscar(groupJid, nombre);
+      if (!res.personaje) return reply({ text: G.mensajeBusqueda(res, nombre) });
+      const p = res.personaje;
+      if (p.origen !== 'personalizado') return reply({ text: `❌ *${p.nombre}* no es un personalizado; solo se pueden borrar los de *!gacha add*.` });
+      G.eliminarPersonalizado(p.id);
+      return reply({ text: `🗑️ *${p.nombre}* eliminada del gacha en todos los grupos.` });
     }
 
     if (accion !== 'add') return reply({ text: USO });
