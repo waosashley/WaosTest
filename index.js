@@ -215,6 +215,8 @@ async function startBot() {
     const stickerMsg = AudioSticker.obtenerStickerMessage(msg.message);
     const emisorEsOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
     if (stickerMsg?.fileSha256) {
+      // DIAGNÓSTICO TEMPORAL: esquema de stickers que llegan directos (no citados)
+      console.error('[STICKER-ESQUEMA]', JSON.stringify(Object.keys(msg.message || {})), JSON.stringify(Object.keys(msg.message?.audioStickerMessage || {})), 'audioEnMensaje=', !!AudioSticker.buscarAudioProfundo(msg.message));
       const fileSha = U.hashToHex(stickerMsg.fileSha256);
       const ctx = stickerMsg.contextInfo;
       const baneoSha = emisorEsOwner ? null : StickerBans.entradaEn(groupJid, fileSha);
