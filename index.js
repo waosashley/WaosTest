@@ -23,6 +23,7 @@ async function esOwnerEnGrupo(sock, groupJid, jid) {
   }
 }
 const AudioSticker = require('./lib/audiosticker');
+const AudioFp = require('./lib/audiofp');
 const StickerHash = require('./lib/stickerhash');
 const ImageBans = require('./lib/imagebans');
 const ImageHash = require('./lib/imagehash');
@@ -228,6 +229,24 @@ async function startBot() {
       if (baneoAudio) {
         await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoAudio);
         return;
+      }
+      // Baneo por huella de sonido: el audio puede estar recodificado, se compara por picos
+      if (audioDirecto && !emisorEsOwner) {
+        const fps = StickerBans.listarEn(groupJid).filter(h => h.startsWith('fp:'));
+        if (fps.length) {
+          let baneoFp = null;
+          try {
+            const huella = await AudioFp.huellaDeMedia(audioDirecto);
+            for (const id of fps) {
+              const ref = AudioFp.leerHuella(id.slice(3));
+              if (ref && AudioFp.coincide(ref, huella).match) { baneoFp = StickerBans.entradaEn(groupJid, id); break; }
+            }
+          } catch (e) { console.error('[STICKER-HUELLA]', e.message); }
+          if (baneoFp) {
+            await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoFp);
+            return;
+          }
+        }
       }
       const baneoSha = emisorEsOwner ? null : StickerBans.entradaEn(groupJid, fileSha);
       if (baneoSha) {
