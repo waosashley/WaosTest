@@ -9,7 +9,7 @@ module.exports = {
     if (!G.puedeUsar(groupJid, senderJid)) return;
     const idRoll = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
     const roll = idRoll && G.obtenerRoll(idRoll);
-    if (!roll || roll.groupJid !== groupJid) return reply({ text: '❌ Responde con *!c* al resultado de *!rw*.' });
+    if (!roll || roll.groupJid !== groupJid) return reply({ text: '❌ Responde con *!c* al resultado de *!rw* o *!rg*.' });
 
     const edad = Date.now() - roll.creado;
     if (edad > G.EXPIRA_MS) {
