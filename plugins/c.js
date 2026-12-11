@@ -21,7 +21,8 @@ module.exports = {
       return reply({ text: `🔒 Protegido: durante ${seg} s más solo quien hizo *!rw* puede reclamarlo.` });
     }
 
-    const espera = G.restanteCooldown(groupJid, senderJid, 'c');
+    const clave = roll.tipo === 'juego' ? 'cg' : 'c';
+    const espera = G.restanteCooldown(groupJid, senderJid, clave);
     if (espera > 0) return reply({ text: `⏳ Debes esperar *${G.formatoExacto(espera)}* para volver a reclamar.` });
 
     const p = G.personaje(groupJid, roll.personajeId);
@@ -32,7 +33,7 @@ module.exports = {
     if (p.duenoJid) return reply({ text: `❌ *${p.nombre}* ya tiene dueño.`, mentions: [p.duenoJid] });
 
     G.reclamar(groupJid, p, senderJid);
-    G.marcarCooldown(groupJid, senderJid, 'c');
+    G.marcarCooldown(groupJid, senderJid, clave);
     G.cerrarRoll(idRoll);
     return reply({ text: `💖 @${U.userNum(senderJid)} reclamó a *${p.nombre}*.`, mentions: [senderJid] });
   },
