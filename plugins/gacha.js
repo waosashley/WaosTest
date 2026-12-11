@@ -9,8 +9,11 @@ const USO = [
   '*!gacha test on/off* (owner): quita cooldowns y permite usar el gacha a la owner',
   '*!gacha add* (owner): registra una waifu respondiendo a una imagen',
   '*!gacha del <nombre>* (owner): borra una waifu personalizada en todos los grupos',
+  '*!gacha edit <nombre> campo valor* (owner): cambia nombre, fuente, valor, genero o probabilidad',
   '*!gacha list*: muestra las waifus registradas con su valor',
 ].join('\n');
+
+const USO_EDIT = 'Uso: *!gacha edit (nombre o ID) campo valor*\nCampos: nombre, fuente, valor, genero, probabilidad (1/N; vacío = 1/50)';
 
 const onOff = (texto) => {
   const v = texto?.toLowerCase();
@@ -80,6 +83,54 @@ module.exports = {
       return reply({ text: `❌ *${res.personaje.nombre}* no es un personalizado; solo se pueden borrar los de *!gacha add*.` });
     }
 
+    if (accion === 'edit') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede editar personajes.' });
+      const tokens = resto;
+      // Busca el primer campo cuyo lado izquierdo identifique un único personalizado (por ID o por nombre).
+      let objetivo = null, i = -1;
+      for (let k = 1; k < tokens.length && !objetivo; k++) {
+        if (!G.CAMPOS_EDITABLES[tokens[k].toLowerCase()]) continue;
+        const t = tokens.slice(0, k).join(' ');
+        const porId = G.personalizadoPorId(t);
+        const porNombre = G.personalizadosConNombre(t);
+        if (porId) { objetivo = porId; i = k; }
+        else if (porNombre.length === 1) { objetivo = porNombre[0]; i = k; }
+        else if (porNombre.length > 1) {
+          const ids = porNombre.map(p => `• ${p.nombre} → *!gacha edit ${p.id} ...*`).join('\n');
+          return reply({ text: `⚠️ Hay ${porNombre.length} personalizadas con ese nombre. Edita una por ID:\n${ids}` });
+        }
+      }
+      if (!objetivo) return reply({ text: USO_EDIT });
+
+      const campo = tokens[i].toLowerCase();
+      const valorTexto = tokens.slice(i + 1).join(' ').trim();
+      let nuevo;
+      if (campo === 'nombre') {
+        if (!valorTexto) return reply({ text: '❌ El nombre no puede estar vacío.' });
+        if (G.personalizadosConNombre(valorTexto).some(p => p.id !== objetivo.id)) return reply({ text: `❌ Ya existe otra personalizada llamada *${valorTexto}*.` });
+        nuevo = valorTexto;
+      } else if (campo === 'fuente' || campo === 'genero') {
+        if (!valorTexto) return reply({ text: campo === 'fuente' ? '❌ La fuente no puede estar vacía.' : '❌ El género no puede estar vacío.' });
+        nuevo = valorTexto;
+      } else if (campo === 'valor') {
+        if (valorTexto.toLowerCase() === 'random') nuevo = Math.floor(Math.random() * 10000) + 1;
+        else {
+          nuevo = Number(valorTexto);
+          if (!valorTexto || !Number.isInteger(nuevo) || nuevo < 0) return reply({ text: '❌ El valor debe ser un entero mayor o igual a 0, o *random*.' });
+        }
+      } else if (campo === 'probabilidad') {
+        // Vacío → por defecto (1/50)
+        const den = G.parseDenominador(valorTexto);
+        if (den === null) return reply({ text: '❌ La probabilidad debe ser 1/N con N entero mayor o igual a 1 (ej. 1/100). Déjala vacía para la de por defecto.' });
+        if (!G.probabilidadCabe(den, objetivo.id)) return reply({ text: '❌ Esa probabilidad hace que las personalizadas sumen más del 100 %. Baja el valor de N.' });
+        nuevo = den;
+      }
+
+      G.editarPersonalizado(objetivo.id, campo, nuevo);
+      const mostrado = campo === 'probabilidad' ? `1/${nuevo}` : nuevo;
+      return reply({ text: `✏️ *${objetivo.nombre}*: ${campo} → *${mostrado}*.` });
+    }
+
     if (accion !== 'add') return reply({ text: USO });
     if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede registrar personajes.' });
 
@@ -88,11 +139,10 @@ module.exports = {
 
     const partes = resto.join(' ').split('|').map(s => s.trim());
     if (partes.length < 4 || partes.length > 5 || !partes[0] || !partes[1] || !partes[3]) return reply({ text: USO_ADD });
-    const denTexto = partes[4] ? partes[4].replace(/^1\s*\/\s*/, '') : String(G.DEN_PREDETERMINADO);
-    const denominador = Number(denTexto);
-    if (!Number.isInteger(denominador) || denominador < 1) return reply({ text: '❌ La probabilidad debe ser 1/N con N entero mayor o igual a 1 (ej. 1/100).' });
+    const denominador = G.parseDenominador(partes[4]);
+    if (denominador === null) return reply({ text: '❌ La probabilidad debe ser 1/N con N entero mayor o igual a 1 (ej. 1/100).' });
     if (G.personalizadosConNombre(partes[0]).length) return reply({ text: `❌ Ya existe una waifu personalizada llamada *${partes[0]}*. Bórrala antes con *!gacha del* si quieres reemplazarla.` });
-    if (G.probabilidadTotalPersonalizados() + 1 / denominador > 1) return reply({ text: '❌ Esa probabilidad hace que las personalizadas sumen más del 100 %. Baja el valor de N.' });
+    if (!G.probabilidadCabe(denominador, null)) return reply({ text: '❌ Esa probabilidad hace que las personalizadas sumen más del 100 %. Baja el valor de N.' });
     const aleatorio = partes[2].toLowerCase() === 'random';
     const valor = aleatorio ? Math.floor(Math.random() * 10000) + 1 : Number(partes[2]);
     if (!aleatorio && (!Number.isInteger(valor) || valor < 0)) return reply({ text: '❌ El valor debe ser un número entero mayor o igual a 0, o *random*.' });
