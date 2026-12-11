@@ -1,7 +1,8 @@
 const fs = require('fs');
 const G = require('../lib/gacha');
+const A = require('../lib/anilist');
 
-// Vista previa de una waifu registrada. No registra un roll, así que no se puede reclamar con !c.
+// Vista previa de una waifu registrada, o de AniList si no está en el grupo. No registra un roll, así que no se puede reclamar con !c.
 module.exports = {
   name: 'winfo',
   public: true,
@@ -10,8 +11,16 @@ module.exports = {
     const nombre = (args || []).join(' ').trim();
     if (!nombre) return reply({ text: 'Uso: *!winfo (nombre de personaje)*' });
     const res = G.buscar(groupJid, nombre);
-    if (!res.personaje) return reply({ text: G.mensajeBusqueda(res, nombre) });
-    const p = res.personaje;
+    let p = res.personaje;
+    if (!p && !res.ambiguos) {
+      try {
+        const encontrado = await A.buscarPersonaje(nombre);
+        if (encontrado) p = G.crearExterno(groupJid, encontrado.datos, encontrado.imagen);
+      } catch (e) {
+        console.error('[WINFO-ANILIST]', e.message);
+      }
+    }
+    if (!p) return reply({ text: res.ambiguos ? G.mensajeBusqueda(res, nombre) : `❌ No encontré ningún personaje llamado *${nombre}*.` });
     return sock.sendMessage(groupJid, {
       image: fs.readFileSync(G.rutaImagen(p)),
       caption: `${G.textoFicha(p)}\n🔍 Vista previa, no se puede reclamar`,
