@@ -49,7 +49,7 @@ module.exports = {
       if (!isOwner) return reply({ text: '🔒 Solo la owner puede usar el modo test.' });
       const on = onOff(resto[0]);
       if (on === null) return reply({ text: 'Uso: *!gacha test on/off*' });
-      G.setModoTest(on);
+      G.setModoTest(senderJid, on);
       return reply({ text: on
         ? '🧪 Modo test activado: la owner no tiene cooldowns y puede usar el gacha.'
         : '✅ Modo test desactivado: la owner ya no puede usar el gacha.' });
@@ -73,7 +73,7 @@ module.exports = {
       console.error('[GACHA-ADD]', e.message);
       return reply({ text: '❌ No pude descargar la imagen.' });
     }
-    const p = G.crear({ nombre: partes[0], fuente: partes[1], valor, genero: partes[3] }, buffer, senderJid);
+    const p = G.crear({ nombre: partes[0], fuente: partes[1], valor, genero: partes[3] }, buffer);
     return reply({ text: `✅ *${p.nombre}* agregada al gacha (valor ${p.valor}).` });
   },
 };
