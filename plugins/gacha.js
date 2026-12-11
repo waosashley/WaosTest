@@ -8,6 +8,7 @@ const USO = [
   '*!gacha global on/off* (owner): activa o apaga el gacha en todos los grupos',
   '*!gacha test on/off* (owner): quita cooldowns y permite usar el gacha a la owner',
   '*!gacha add* (owner): registra una waifu respondiendo a una imagen',
+  '*!gacha list*: muestra las waifus registradas con su valor',
 ].join('\n');
 
 const onOff = (texto) => {
@@ -21,6 +22,13 @@ module.exports = {
   run: async ({ msg, groupJid, isOwner, isAdmin, args, reply }) => {
     const [sub, ...resto] = args || [];
     const accion = sub?.toLowerCase();
+
+    if (accion === 'list') {
+      const lista = G.personalizados(groupJid).sort((a, b) => a.creado - b.creado);
+      if (!lista.length) return reply({ text: '🎴 Aún no hay waifus registradas en este grupo.' });
+      const filas = lista.map((p, i) => `${i + 1}. ${p.nombre} (${p.valor})`);
+      return reply({ text: `🎴 *Waifus registradas* (${lista.length})\n\n${filas.join('\n')}` });
+    }
 
     if (accion === 'on' || accion === 'off') {
       if (!isAdmin) return reply({ text: '🔒 Solo los admins del grupo pueden activar o apagar el gacha.' });
