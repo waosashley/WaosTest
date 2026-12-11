@@ -9,7 +9,7 @@ module.exports = {
     const texto = args.join(' ').trim();
     if (!texto) return reply({ text: 'Uso: *!vote (nombre de personaje)*' });
     const espera = G.restanteCooldown(groupJid, senderJid, 'voto');
-    if (espera > 0) return reply({ text: `⏳ Ya votaste. Puedes volver a votar en ${G.formatoTiempo(espera)}.` });
+    if (espera > 0) return reply({ text: `⏳ Ya votaste. Puedes volver a votar en *${G.formatoExacto(espera)}*.` });
     const res = G.buscar(groupJid, texto);
     if (!res.personaje) return reply({ text: G.mensajeBusqueda(res, texto) });
     const p = res.personaje;

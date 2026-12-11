@@ -22,7 +22,7 @@ module.exports = {
     }
 
     const espera = G.restanteCooldown(groupJid, senderJid, 'c');
-    if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a reclamar.` });
+    if (espera > 0) return reply({ text: `⏳ Debes esperar *${G.formatoExacto(espera)}* para volver a reclamar.` });
 
     const p = G.personaje(groupJid, roll.personajeId);
     if (!p) {
