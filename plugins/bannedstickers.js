@@ -6,10 +6,14 @@ const fs = require('fs');
 module.exports = {
   name: 'bannedstickers',
   aliases: ['stickersbans', 'stickerbans'],
-  run: async ({ senderJid, groupJid, sock, reply }) => {
-    const hashes = StickerBans.listarEn(groupJid);
-    if (!hashes.length) return reply({ text: 'No hay stickers baneados en este grupo.' });
-    await sock.sendMessage(senderJid, { text: `Stickers baneados en este grupo: ${hashes.length}` });
+  // Sin argumento o "group": baneos de este grupo. "community"/"com" (solo owners): baneos globales.
+  run: async ({ senderJid, senderPn, groupJid, sock, args, reply }) => {
+    const comunidad = (args || []).some(a => ['community', 'com'].includes(a.toLowerCase()));
+    if (comunidad && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden ver los baneos de comunidad.' });
+    const hashes = comunidad ? StickerBans.listarGlobales() : StickerBans.listarEn(groupJid);
+    const ambito = comunidad ? 'en la comunidad' : 'en este grupo';
+    if (!hashes.length) return reply({ text: `No hay stickers baneados ${ambito}.` });
+    await sock.sendMessage(senderJid, { text: `Stickers baneados ${ambito}: ${hashes.length}` });
     for (const h of hashes) {
       const fp = path.join(U.STICKERS_DIR, `${h}.webp`);
       if (!fs.existsSync(fp)) continue;
