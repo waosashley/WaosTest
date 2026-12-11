@@ -5,7 +5,7 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
-const { esWebpAnimado, enviarStickerConAudio } = require('../lib/audiosticker');
+const { esWebpAnimado, enviarStickerConAudio, guardarOggPorContenido } = require('../lib/audiosticker');
 
 const execFileAsync = promisify(execFile);
 const DURACION_MAXIMA = 10;
@@ -184,7 +184,10 @@ async function generarSticker({ sock, groupJid, msg, visual, tipo, audio, packna
     animado = tipo === 'video';
     webp = await visualAWebp(visual, animado, duracionVisual);
   }
-  await enviarStickerConAudio(sock, groupJid, msg, reemplazarExifEnWebp(webp, packname, author), audio.ogg, audio.seconds, animado);
+  const webpFinal = reemplazarExifEnWebp(webp, packname, author);
+  await enviarStickerConAudio(sock, groupJid, msg, webpFinal, audio.ogg, audio.seconds, animado);
+  // Respaldo local indexado por el hash del webp enviado, para que !tomp3 recupere el audio aunque no se decodifique.
+  try { guardarOggPorContenido(U.sha256Hex(webpFinal), audio.ogg, audio.seconds); } catch (e) { console.error('[SA-RESPALDO]', e.message); }
 }
 
 // Usado por !sav: el audio y la imagen salen del mismo vídeo
