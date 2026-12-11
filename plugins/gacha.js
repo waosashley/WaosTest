@@ -19,7 +19,7 @@ const onOff = (texto) => {
 module.exports = {
   name: 'gacha',
   public: true,
-  run: async ({ msg, groupJid, isOwner, isAdmin, args, reply }) => {
+  run: async ({ msg, groupJid, senderJid, isOwner, isAdmin, args, reply }) => {
     const [sub, ...resto] = args || [];
     const accion = sub?.toLowerCase();
 
@@ -73,7 +73,7 @@ module.exports = {
       console.error('[GACHA-ADD]', e.message);
       return reply({ text: '❌ No pude descargar la imagen.' });
     }
-    const p = G.crear({ nombre: partes[0], fuente: partes[1], valor, genero: partes[3] }, buffer);
+    const p = G.crear({ nombre: partes[0], fuente: partes[1], valor, genero: partes[3] }, buffer, senderJid);
     return reply({ text: `✅ *${p.nombre}* agregada al gacha (valor ${p.valor}).` });
   },
 };
