@@ -14,7 +14,7 @@ module.exports = {
     let p;
     try {
       const { datos, imagen } = await R.aleatorioJuego();
-      p = G.crearExterno(groupJid, datos, imagen);
+      p = G.crearExterno(groupJid, datos, imagen, senderJid);
     } catch (e) {
       console.error('[RG-RAWG]', e.message);
       return reply({ text: '🎮 No pude obtener un videojuego ahora. Intenta de nuevo en unos segundos.' });
