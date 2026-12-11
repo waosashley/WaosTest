@@ -6,6 +6,13 @@ const TAM = 512;
 const CHARS_LINEA = 26;
 const LINEA_PX = 34;
 
+// Convierte tipografías Unicode (𝓢𝓪𝓻𝓪, 𝔄𝔩𝔢𝔵, ＦＵＬＬ) en letras normales que sí tienen glifo en la fuente.
+function normalizar(texto) {
+  return String(texto).normalize('NFKC').replace(/[\u0300-\u036f]/g, '').replace(/[\p{Cs}\p{Co}]/gu, '');
+}
+
+const FUENTE = "'DejaVu Sans', 'Noto Sans', 'Liberation Sans', Arial, sans-serif";
+
 function escXml(texto) {
   return texto.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 }
@@ -44,11 +51,12 @@ async function fotoDePerfil(sock, jid) {
 }
 
 async function tarjeta({ nombre, texto, foto }) {
-  const lineas = envolver(texto);
+  nombre = normalizar(nombre);
+  const lineas = envolver(normalizar(texto));
   const bocadillo = Math.max(120, 90 + lineas.length * LINEA_PX);
   const yBocadillo = Math.round((TAM - bocadillo) / 2);
   const texts = lineas.map((l, i) =>
-    `<text x="150" y="${yBocadillo + 74 + i * LINEA_PX}" font-family="sans-serif" font-size="26" fill="#ffffff">${escXml(l)}</text>`
+    `<text x="150" y="${yBocadillo + 74 + i * LINEA_PX}" font-family="${FUENTE}" font-size="26" fill="#ffffff">${escXml(l)}</text>`
   ).join('');
   const avatar = foto
     ? `<clipPath id="c"><circle cx="70" cy="${yBocadillo + 40}" r="40"/></clipPath><image href="${foto}" x="30" y="${yBocadillo}" width="80" height="80" clip-path="url(#c)"/>`
@@ -56,7 +64,7 @@ async function tarjeta({ nombre, texto, foto }) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${TAM}" height="${TAM}">
     ${avatar}
     <rect x="130" y="${yBocadillo}" width="352" height="${bocadillo}" rx="24" fill="#1f2c34"/>
-    <text x="150" y="${yBocadillo + 42}" font-family="sans-serif" font-size="24" font-weight="bold" fill="#53bdeb">${escXml(nombre)}</text>
+    <text x="150" y="${yBocadillo + 42}" font-family="${FUENTE}" font-size="24" font-weight="bold" fill="#53bdeb">${escXml(nombre)}</text>
     ${texts}
   </svg>`;
   return sharp(Buffer.from(svg))
