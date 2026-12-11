@@ -47,6 +47,7 @@ const Recordatorios = require('./lib/recordatorios');
 const Greetings = require('./lib/greetings');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
+const Nombres = require('./lib/nombres');
 
 // ---------- Plugins ----------
 AudioSticker.parchearProto();
@@ -156,6 +157,7 @@ async function startBot() {
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
+    Nombres.registrar([msg.key.participant, msg.key.participantAlt], msg.pushName);
 
     // Chat privado: envío solo-para-una-persona (!only) y colocación de barcos de la batalla naval
     if (!groupJid?.endsWith('@g.us')) {
