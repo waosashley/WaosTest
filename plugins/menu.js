@@ -99,6 +99,7 @@ const CATEGORIES = [
     ['!vote <nombre>', 'Sube el valor de una waifu entre 35 y 50 puntos, cada 3 h'],
     ['!harem', 'Lista tus waifus y su valor total'],
     ['!givechar <nombre> @usuario', 'Regala una waifu de tu harem a otro usuario'],
+    ['!gacha list', 'Muestra las waifus registradas del grupo con su valor'],
     ['!gacha add', 'Owner: responde a una imagen con Nombre | Fuente | Valor | Genero (waifu personalizada)'],
     ['!winfo <nombre>', 'Vista previa de una waifu registrada, sin posibilidad de reclamarla'],
     ['!gacha on/off', 'Admins: activa o apaga el gacha en este grupo (apagado por defecto)'],
