@@ -29,6 +29,16 @@ async function audioDelSticker(quoted) {
   return respaldo ? { ogg: respaldo.ogg } : null;
 }
 
+// Estructura de claves del mensaje citado (sin datos binarios), para diagnosticar stickers que no dan audio.
+function esquema(obj, profundidad = 0) {
+  if (!obj || typeof obj !== 'object' || profundidad > 4) return typeof obj;
+  const salida = {};
+  for (const [k, v] of Object.entries(obj)) {
+    salida[k] = v && typeof v === 'object' && !(v instanceof Uint8Array) ? esquema(v, profundidad + 1) : (v instanceof Uint8Array ? 'bytes' : typeof v);
+  }
+  return salida;
+}
+
 function buscarStickerProfundo(obj, profundidad = 0) {
   if (!obj || typeof obj !== 'object' || profundidad > 8) return null;
   if (obj.stickerMessage?.fileSha256) return obj.stickerMessage;
@@ -55,7 +65,10 @@ module.exports = {
     const outPath = path.join(U.TMP_DIR, `${id}_out.mp3`);
     try {
       const audio = await audioDelSticker(quoted);
-      if (!audio) return reply({ text: '❌ Ese sticker no tiene audio que pueda extraer. Los creados antes de esta versión no tienen respaldo.' });
+      if (!audio) {
+        console.error('[TOMP3-ESQUEMA]', JSON.stringify(esquema(quoted)));
+        return reply({ text: '❌ No encontré audio en ese sticker. Si fue creado con !sa, avisa a la owner para revisar el log.' });
+      }
       fs.writeFileSync(inPath, audio.ogg);
       await execFileAsync('ffmpeg', ['-y', '-i', inPath, '-vn', '-c:a', 'libmp3lame', '-q:a', '2', '-f', 'mp3', outPath]);
       await sock.sendMessage(groupJid, {
