@@ -9,7 +9,7 @@ module.exports = {
   run: async ({ sock, msg, groupJid, senderJid, reply }) => {
     if (!G.puedeUsar(groupJid, senderJid)) return;
     const espera = G.restanteCooldown(groupJid, senderJid, 'rg');
-    if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a girar el juego.` });
+    if (espera > 0) return reply({ text: `⏳ Debes esperar *${G.formatoExacto(espera)}* para volver a girar el juego.` });
 
     let p;
     try {
