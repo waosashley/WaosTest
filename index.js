@@ -50,6 +50,7 @@ const Greetings = require('./lib/greetings');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
 const Nombres = require('./lib/nombres');
+const ComunidadBaneados = require('./lib/comunidadbaneados');
 
 // ---------- Plugins ----------
 AudioSticker.parchearProto();
@@ -151,6 +152,7 @@ async function startBot() {
 
   sock.ev.on('group-participants.update', (ev) => {
     Greetings.manejarEvento(sock, ev).catch(e => console.error('[GREETINGS]', e.message));
+    ComunidadBaneados.manejarEvento(sock, ev).catch(e => console.error('[COMUNIDAD-BANEADO]', e.message));
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
