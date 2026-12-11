@@ -60,12 +60,24 @@ module.exports = {
       if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede borrar personajes.' });
       const nombre = resto.join(' ').trim();
       if (!nombre) return reply({ text: 'Uso: *!gacha del (nombre de personaje personalizado)*' });
+      // Por ID (útil cuando hay repetidas): !gacha del <id>
+      const porId = G.personalizadoPorId(nombre);
+      if (porId) {
+        G.eliminarPersonalizado(porId.id);
+        return reply({ text: `🗑️ *${porId.nombre}* (${porId.id}) eliminada del gacha en todos los grupos.` });
+      }
+      const coincidencias = G.personalizadosConNombre(nombre);
+      if (coincidencias.length > 1) {
+        const ids = coincidencias.map(p => `• ${p.nombre} → *!gacha del ${p.id}*`).join('\n');
+        return reply({ text: `⚠️ Hay ${coincidencias.length} personalizadas con ese nombre. Borra la que quieras por ID:\n${ids}` });
+      }
+      if (coincidencias.length === 1) {
+        G.eliminarPersonalizado(coincidencias[0].id);
+        return reply({ text: `🗑️ *${coincidencias[0].nombre}* eliminada del gacha en todos los grupos.` });
+      }
       const res = G.buscar(groupJid, nombre);
       if (!res.personaje) return reply({ text: G.mensajeBusqueda(res, nombre) });
-      const p = res.personaje;
-      if (p.origen !== 'personalizado') return reply({ text: `❌ *${p.nombre}* no es un personalizado; solo se pueden borrar los de *!gacha add*.` });
-      G.eliminarPersonalizado(p.id);
-      return reply({ text: `🗑️ *${p.nombre}* eliminada del gacha en todos los grupos.` });
+      return reply({ text: `❌ *${res.personaje.nombre}* no es un personalizado; solo se pueden borrar los de *!gacha add*.` });
     }
 
     if (accion !== 'add') return reply({ text: USO });
@@ -79,6 +91,7 @@ module.exports = {
     const denTexto = partes[4] ? partes[4].replace(/^1\s*\/\s*/, '') : String(G.DEN_PREDETERMINADO);
     const denominador = Number(denTexto);
     if (!Number.isInteger(denominador) || denominador < 1) return reply({ text: '❌ La probabilidad debe ser 1/N con N entero mayor o igual a 1 (ej. 1/100).' });
+    if (G.personalizadosConNombre(partes[0]).length) return reply({ text: `❌ Ya existe una waifu personalizada llamada *${partes[0]}*. Bórrala antes con *!gacha del* si quieres reemplazarla.` });
     if (G.probabilidadTotalPersonalizados() + 1 / denominador > 1) return reply({ text: '❌ Esa probabilidad hace que las personalizadas sumen más del 100 %. Baja el valor de N.' });
     const aleatorio = partes[2].toLowerCase() === 'random';
     const valor = aleatorio ? Math.floor(Math.random() * 10000) + 1 : Number(partes[2]);
