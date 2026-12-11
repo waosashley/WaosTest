@@ -2,6 +2,8 @@ const fs = require('fs');
 const G = require('../lib/gacha');
 const A = require('../lib/anilist');
 
+const PROB_PERSONALIZADA = 1 / 500;
+
 module.exports = {
   name: 'rw',
   aliases: ['rollwaifu'],
@@ -11,20 +13,20 @@ module.exports = {
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a girar la ruleta.` });
     G.marcarCooldown(groupJid, senderJid, 'rw');
-    // Fuentes con la misma probabilidad: personalizadas (!gacha add) y AniList.
-    const fuentes = ['anilist'];
-    if (G.personalizados(groupJid).length) fuentes.push('personalizado');
-    let p = null;
-    if (fuentes[Math.floor(Math.random() * fuentes.length)] === 'anilist') {
+    // Las personalizadas (!gacha add) salen con probabilidad 1/500; el resto viene de AniList.
+    const salePersonalizada = G.personalizados(groupJid).length > 0 && Math.random() < PROB_PERSONALIZADA;
+    let p;
+    if (salePersonalizada) {
+      p = G.aleatorioPersonalizado(groupJid);
+    } else {
       try {
         const { datos, imagen } = await A.aleatorioPersonaje();
         p = G.crearExterno(groupJid, datos, imagen);
       } catch (e) {
         console.error('[RW-ANILIST]', e.message);
+        return reply({ text: '🎴 No pude obtener una waifu ahora. Intenta de nuevo en unos segundos.' });
       }
     }
-    if (!p) p = G.aleatorioPersonalizado(groupJid);
-    if (!p) return reply({ text: '🎴 No pude obtener una waifu ahora. Intenta de nuevo en unos segundos.' });
     const mentions = p.duenoJid ? [p.duenoJid] : [];
     const enviado = await sock.sendMessage(groupJid, {
       image: fs.readFileSync(G.rutaImagen(p)),
