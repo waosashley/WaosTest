@@ -100,7 +100,7 @@ const CATEGORIES = [
   { key: 'gacha', title: '🎴 Gacha', items: [
     ['!rw', 'Gira la ruleta y sale una waifu de AniList (alias !rollwaifu), cada 5 min'],
     ['!rg', 'Gira la ruleta y sale un videojuego de RAWG para coleccionar (alias !rollgame), cada 5 min'],
-    ['!c', 'Responde al !rw o !rg para reclamar el resultado (alias !claim), cada 5 min'],
+    ['!c', 'Responde al !rw o !rg para reclamar el resultado (alias !claim). Waifus y juegos tienen cooldown de 5 min cada uno'],
     ['!vote <nombre>', 'Sube el valor de una waifu entre 35 y 50 puntos, cada 3 h'],
     ['!ginfo', 'Muestra si ya puedes girar, votar o reclamar, y cuánto falta si no'],
     ['!harem', 'Lista tus waifus y su valor total'],
