@@ -78,7 +78,7 @@ module.exports = {
     const autor = ctx.participant || ctx.remoteJid || U.getSenderJid(msg);
     try {
       const webp = await tarjeta({
-        nombre: Nombres.obtener(autor) || `+${U.userNum(autor)}`,
+        nombre: (await Nombres.obtener(sock, autor)) || `+${U.userNum(autor)}`,
         texto,
         foto: await fotoDePerfil(sock, autor),
       });
