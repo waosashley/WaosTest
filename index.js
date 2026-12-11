@@ -218,10 +218,17 @@ async function startBot() {
       const fileSha = U.hashToHex(stickerMsg.fileSha256);
       // Sticker con sonido que llega directo: se guarda su audio indexado por fileSha256 (así !tomp3 lo recupera al citarlo)
       const audioDirecto = AudioSticker.obtenerAudioSticker(msg.message);
-      if (audioDirecto && !AudioSticker.leerAudioSticker(fileSha)) {
+      if (audioDirecto && !AudioSticker.leerAudioSha(fileSha)) {
         AudioSticker.guardarAudioSticker(fileSha, audioDirecto).catch(e => console.error('[STICKER-AUDIO]', e.message));
       }
       const ctx = stickerMsg.contextInfo;
+      // Baneo de audio: cualquier sticker con el mismo archivo de sonido se borra, aunque la imagen sea distinta
+      const audioSha = audioDirecto?.fileSha256 ? U.hashToHex(audioDirecto.fileSha256) : null;
+      const baneoAudio = emisorEsOwner || !audioSha ? null : StickerBans.entradaEn(groupJid, audioSha);
+      if (baneoAudio) {
+        await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoAudio);
+        return;
+      }
       const baneoSha = emisorEsOwner ? null : StickerBans.entradaEn(groupJid, fileSha);
       if (baneoSha) {
         await respaldarAudioBaneado(stickerMsg, msg.message, groupJid).catch(e => console.error('[STICKER-AUDIO]', e.message));
