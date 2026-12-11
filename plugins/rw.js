@@ -1,6 +1,6 @@
 const fs = require('fs');
 const G = require('../lib/gacha');
-const J = require('../lib/jikan');
+const A = require('../lib/anilist');
 
 module.exports = {
   name: 'rw',
@@ -11,16 +11,16 @@ module.exports = {
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a girar la ruleta.` });
     G.marcarCooldown(groupJid, senderJid, 'rw');
-    // Fuentes con la misma probabilidad: personalizadas (!gacha add) y Jikan (MyAnimeList).
-    const fuentes = ['jikan'];
+    // Fuentes con la misma probabilidad: personalizadas (!gacha add) y AniList.
+    const fuentes = ['anilist'];
     if (G.personalizados(groupJid).length) fuentes.push('personalizado');
     let p = null;
-    if (fuentes[Math.floor(Math.random() * fuentes.length)] === 'jikan') {
+    if (fuentes[Math.floor(Math.random() * fuentes.length)] === 'anilist') {
       try {
-        const { datos, imagen } = await J.aleatorioPersonaje();
+        const { datos, imagen } = await A.aleatorioPersonaje();
         p = G.crearExterno(groupJid, datos, imagen);
       } catch (e) {
-        console.error('[RW-JIKAN]', e.message);
+        console.error('[RW-ANILIST]', e.message);
       }
     }
     if (!p) p = G.aleatorioPersonalizado(groupJid);
