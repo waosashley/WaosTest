@@ -1,5 +1,6 @@
 const sharp = require('sharp');
 const U = require('../lib/utils');
+const Nombres = require('../lib/nombres');
 
 const TAM = 512;
 const CHARS_LINEA = 26;
@@ -77,7 +78,7 @@ module.exports = {
     const autor = ctx.participant || ctx.remoteJid || U.getSenderJid(msg);
     try {
       const webp = await tarjeta({
-        nombre: `+${U.userNum(autor)}`,
+        nombre: Nombres.obtener(autor) || `+${U.userNum(autor)}`,
         texto,
         foto: await fotoDePerfil(sock, autor),
       });
