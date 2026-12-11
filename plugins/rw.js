@@ -2,8 +2,6 @@ const fs = require('fs');
 const G = require('../lib/gacha');
 const A = require('../lib/anilist');
 
-const PROB_PERSONALIZADA = 1 / 50;
-
 module.exports = {
   name: 'rw',
   aliases: ['rollwaifu'],
@@ -13,12 +11,9 @@ module.exports = {
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar *${G.formatoExacto(espera)}* para volver a girar la ruleta.` });
     G.marcarCooldown(groupJid, senderJid, 'rw');
-    // Las personalizadas (!gacha add) salen con probabilidad 1/50; el resto viene de AniList.
-    const salePersonalizada = G.personalizados(groupJid).length > 0 && Math.random() < PROB_PERSONALIZADA;
-    let p;
-    if (salePersonalizada) {
-      p = G.aleatorioPersonalizado(groupJid);
-    } else {
+    // Cada personalizado (!gacha add) tiene su probabilidad 1/N; si ninguno sale, la tirada es de AniList.
+    let p = G.tiradaPersonalizada(groupJid);
+    if (!p) {
       try {
         const { datos, imagen } = await A.aleatorioPersonaje();
         p = G.crearExterno(groupJid, datos, imagen, senderJid);

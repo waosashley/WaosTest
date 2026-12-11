@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const G = require('../lib/gacha');
 
-const USO_ADD = 'Uso: responde a una imagen con *!gacha add Nombre | Fuente | Valor | Genero* (Valor puede ser un número o *random* para 1-10000)';
+const USO_ADD = 'Uso: responde a una imagen con *!gacha add Nombre | Fuente | Valor | Genero | 1/N* (Valor puede ser un número o *random*; 1/N es opcional, por defecto 1/50)';
 const USO = [
   'Uso:',
   '*!gacha on/off* (admins): activa o apaga el gacha en este grupo',
@@ -62,7 +62,11 @@ module.exports = {
     if (!imagen) return reply({ text: USO_ADD });
 
     const partes = resto.join(' ').split('|').map(s => s.trim());
-    if (partes.length !== 4 || !partes[0] || !partes[1] || !partes[3]) return reply({ text: USO_ADD });
+    if (partes.length < 4 || partes.length > 5 || !partes[0] || !partes[1] || !partes[3]) return reply({ text: USO_ADD });
+    const denTexto = partes[4] ? partes[4].replace(/^1\s*\/\s*/, '') : String(G.DEN_PREDETERMINADO);
+    const denominador = Number(denTexto);
+    if (!Number.isInteger(denominador) || denominador < 1) return reply({ text: '❌ La probabilidad debe ser 1/N con N entero mayor o igual a 1 (ej. 1/100).' });
+    if (G.probabilidadTotalPersonalizados() + 1 / denominador > 1) return reply({ text: '❌ Esa probabilidad hace que las personalizadas sumen más del 100 %. Baja el valor de N.' });
     const aleatorio = partes[2].toLowerCase() === 'random';
     const valor = aleatorio ? Math.floor(Math.random() * 10000) + 1 : Number(partes[2]);
     if (!aleatorio && (!Number.isInteger(valor) || valor < 0)) return reply({ text: '❌ El valor debe ser un número entero mayor o igual a 0, o *random*.' });
@@ -74,7 +78,7 @@ module.exports = {
       console.error('[GACHA-ADD]', e.message);
       return reply({ text: '❌ No pude descargar la imagen.' });
     }
-    const p = G.crear({ nombre: partes[0], fuente: partes[1], valor, genero: partes[3] }, buffer);
-    return reply({ text: `✅ *${p.nombre}* agregada al gacha (valor ${p.valor}).` });
+    const p = G.crear({ nombre: partes[0], fuente: partes[1], valor, genero: partes[3], denominador }, buffer);
+    return reply({ text: `✅ *${p.nombre}* agregada al gacha (valor ${p.valor}, probabilidad 1/${denominador}).` });
   },
 };
