@@ -75,6 +75,7 @@ const CATEGORIES = [
     ['!pixel', 'Pixela tu foto de perfil (!pixel comentario)'],
     ['!ytcomment', 'Comentario falso de YouTube (!ytcomment texto)'],
     ['!txt', 'Escribe texto en un cristal empañado (!txt texto o responde a un mensaje)'],
+    ['!qc', 'Convierte un mensaje citado en sticker tipo chat (con foto de perfil)'],
   ] },
   { key: 'grupo', title: '👥 Grupo (admins)', items: [
     ['!tagall', 'Menciona a todos (con texto opcional)'],
