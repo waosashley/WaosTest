@@ -1,5 +1,6 @@
 const fs = require('fs');
 const G = require('../lib/gacha');
+const J = require('../lib/jikan');
 
 module.exports = {
   name: 'rw',
@@ -9,9 +10,21 @@ module.exports = {
     if (!G.puedeUsar(groupJid, senderJid)) return;
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar ${G.formatoTiempo(espera)} para volver a girar la ruleta.` });
-    const p = G.aleatorioPersonalizado(groupJid);
-    if (!p) return reply({ text: '🎴 Aún no hay waifus registradas en este grupo. La owner las agrega con *!gacha add*.' });
     G.marcarCooldown(groupJid, senderJid, 'rw');
+    // Fuentes con la misma probabilidad: personalizadas (!gacha add) y Jikan (MyAnimeList).
+    const fuentes = ['jikan'];
+    if (G.personalizados(groupJid).length) fuentes.push('personalizado');
+    let p = null;
+    if (fuentes[Math.floor(Math.random() * fuentes.length)] === 'jikan') {
+      try {
+        const { datos, imagen } = await J.aleatorioPersonaje();
+        p = G.crearExterno(groupJid, datos, imagen);
+      } catch (e) {
+        console.error('[RW-JIKAN]', e.message);
+      }
+    }
+    if (!p) p = G.aleatorioPersonalizado(groupJid);
+    if (!p) return reply({ text: '🎴 No pude obtener una waifu ahora. Intenta de nuevo en unos segundos.' });
     const mentions = p.duenoJid ? [p.duenoJid] : [];
     const enviado = await sock.sendMessage(groupJid, {
       image: fs.readFileSync(G.rutaImagen(p)),
