@@ -10,7 +10,9 @@ module.exports = {
   run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const owner = U.isBotOwner(senderJid, senderPn);
     if (!owner && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o owners pueden banear stickers.' });
-    const global = owner && (args || []).some(a => a.toLowerCase() === 'global');
+    // Owners: "group" = solo este grupo; "community"/"com"/"global" = todos los grupos
+    const alcanceArgs = (args || []).map(a => a.toLowerCase());
+    const global = owner && alcanceArgs.some(a => ['global', 'community', 'com'].includes(a));
     const nowarn = (args || []).some(a => a.toLowerCase() === 'nowarn');
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const sticker = obtenerStickerMessage(q);

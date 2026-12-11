@@ -33,7 +33,7 @@ const CATEGORIES = [
     ['!listbanwords', 'Lista las palabras prohibidas'],
   ] },
   { key: 'stickers', title: '🎭 Stickers', items: [
-    ['!bansticker', 'Prohíbe un sticker (admins en su grupo; owners en su grupo, o en todos con "global"; responde al sticker; añade nowarn para no dar #warn)'],
+    ['!bansticker', 'Prohíbe un sticker (admins en su grupo; owners en su grupo con "group", o en todos con "community"/"com"; responde al sticker; añade nowarn para no dar #warn)'],
     ['!unbansticker', 'Quita la prohibición (solo dueña; responde al sticker)'],
     ['!banimagen', 'Prohíbe una imagen (responde a la imagen; dueña en todos los grupos, admins en el suyo; nowarn = sin #warn)'],
     ['!unbanimagen', 'Quita la prohibición de una imagen (responde a la imagen)'],
@@ -153,7 +153,7 @@ const PARAMS_TEXT = `*Comandos con parámetros*
 !unmutec @usuario — quita el silencio de comunidad
 !banword @usuario palabras — prohíbe palabras
 !unbanword @usuario — quita prohibiciones
-!bansticker (responder sticker) — prohíbe sticker (owners: "global" = en todos los grupos; "nowarn" = sin #warn)
+!bansticker (responder sticker) — prohíbe sticker (owners: "group" = este grupo; "community"/"com" = todos los grupos; "nowarn" = sin #warn)
 !unbansticker (responder sticker) — lo quita (solo dueña)
 !stickerwarns on|off — activa/desactiva los #warn por stickers baneados en el grupo
 !addcmd !comando (responder sticker) — registra sticker
