@@ -115,6 +115,7 @@ const CATEGORIES = [
     ['!winfo <nombre>', 'Vista previa de una waifu, sin posibilidad de reclamarla'],
     ['!wimage <nombre>', 'Busca en AniList el personaje con nombre más parecido y muestra su vista previa'],
     ['!gacha del <nombre>', 'Owner: borra un personaje personalizado del gacha en todos los grupos'],
+    ['!gacha edit <nombre> <campo> <valor>', 'Owner: cambia nombre, fuente, valor, genero o probabilidad (1/N) de un personalizado'],
     ['!gacha on/off', 'Admins: activa o apaga el gacha en este grupo (apagado por defecto)'],
   ] },
   { key: 'diversion', title: '🎉 Diversión', items: [
