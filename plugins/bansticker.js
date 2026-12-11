@@ -1,5 +1,5 @@
 const U = require('../lib/utils');
-const { obtenerStickerMessage, obtenerAudioSticker, guardarAudioSticker, leerAudioSticker } = require('../lib/audiosticker');
+const { obtenerStickerMessage, obtenerAudioSticker, guardarAudioSticker, leerAudioSticker, leerAudioSha } = require('../lib/audiosticker');
 const StickerHash = require('../lib/stickerhash');
 const StickerBans = require('../lib/stickerbans');
 const path = require('path');
@@ -32,6 +32,8 @@ module.exports = {
       try { await guardarAudioSticker(fileSha, audioCitado); audioGuardado = true; } catch (e) { console.error('[BANSTICKER-AUDIO]', e.message); }
     }
     const audio = audioGuardado || audioCitado;
+    // Hash del archivo de audio: se banea junto al sticker para cazar otros stickers con el mismo sonido.
+    const audioSha = leerAudioSha(fileSha) || (audioCitado?.fileSha256 ? U.hashToHex(audioCitado.fileSha256) : null);
     const entry = U.stickerCommands[fileSha];
     if (entry) {
       if (entry.fileSha) delete U.stickerCommands[entry.fileSha];
@@ -39,7 +41,7 @@ module.exports = {
       U.saveJSON('stickerCommands.json', U.stickerCommands);
     }
     const entrada = nowarn ? { nowarn: true } : true;
-    const hashes = [fileSha, contentHash].filter(Boolean);
+    const hashes = [fileSha, contentHash, audioSha].filter(Boolean);
     if (global) StickerBans.banearGlobal(hashes, entrada);
     else StickerBans.banearGrupo(groupJid, hashes, entrada);
     const ctx = msg.message?.extendedTextMessage?.contextInfo;
