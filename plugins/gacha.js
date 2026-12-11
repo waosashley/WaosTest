@@ -73,7 +73,7 @@ module.exports = {
       console.error('[GACHA-ADD]', e.message);
       return reply({ text: '❌ No pude descargar la imagen.' });
     }
-    const p = G.crear(groupJid, { nombre: partes[0], fuente: partes[1], valor, genero: partes[3] }, buffer);
+    const p = G.crear({ nombre: partes[0], fuente: partes[1], valor, genero: partes[3] }, buffer);
     return reply({ text: `✅ *${p.nombre}* agregada al gacha (valor ${p.valor}).` });
   },
 };
