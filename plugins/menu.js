@@ -112,6 +112,7 @@ const CATEGORIES = [
     ['!givechar <nombre> @usuario', 'Regala una waifu de tu harem a otro usuario'],
     ['!givegame <nombre> @usuario', 'Regala un juego de tu colección a otro usuario'],
     ['!gacha list', 'Muestra las waifus del gacha en este grupo con su valor'],
+    ['!ainfo <fuente>', 'Lista los personajes de una misma obra del grupo, del mayor valor al menor'],
     ['!winfo <nombre>', 'Vista previa de una waifu, sin posibilidad de reclamarla'],
     ['!wimage <nombre>', 'Busca en AniList el personaje con nombre más parecido y muestra su vista previa'],
     ['!gacha del <nombre>', 'Owner: borra un personaje personalizado del gacha en todos los grupos'],
