@@ -39,7 +39,7 @@ const CATEGORIES = [
     ['!unbanimagen', 'Quita la prohibición de una imagen (responde a la imagen)'],
     ['!bannedimages', 'Te envía en privado las imágenes baneadas del grupo (admins)'],
     ['!stickerwarns', 'Activa/desactiva los #warn por stickers baneados en el grupo (on/off, admins)'],
-    ['!bannedstickers', 'Te envía en privado los stickers baneados (solo admins)'],
+    ['!bannedstickers', 'Te envía en privado los stickers baneados (admins: este grupo; "community"/"com" = owners, baneos globales)'],
     ['!addcmd', 'Registra un sticker como comando: !addcmd !comando'],
     ['!delcmd', 'Elimina un sticker-comando (responde al sticker)'],
     ['!listcmd', 'Lista los sticker-comandos'],
