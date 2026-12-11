@@ -69,8 +69,26 @@ module.exports = {
   name: 'qc',
   aliases: ['quote'],
   public: true,
-  run: async ({ sock, msg, reply }) => {
+  run: async ({ sock, msg, senderJid, senderPn, getTarget, args, reply }) => {
     const ctx = msg.message?.extendedTextMessage?.contextInfo;
+    const target = getTarget();
+    const textoArgs = args.filter(a => !a.startsWith('@')).join(' ').trim();
+
+    // Solo la dueña principal puede crear uno personalizado: !qc @usuario mensaje
+    if (target && textoArgs && U.esPrincipalReal(senderJid, senderPn)) {
+      try {
+        const webp = await tarjeta({
+          nombre: (await Nombres.obtener(sock, target)) || `+${U.userNum(target)}`,
+          texto: textoArgs,
+          foto: await fotoDePerfil(sock, target),
+        });
+        return await reply({ sticker: webp });
+      } catch (e) {
+        console.error('[QC]', e.message);
+        return reply({ text: '❌ No pude crear el sticker.' });
+      }
+    }
+
     const citado = ctx?.quotedMessage;
     const texto = citado?.conversation || citado?.extendedTextMessage?.text || '';
     if (!texto) return reply({ text: 'Uso: responde a un mensaje de texto con !qc' });
