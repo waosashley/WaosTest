@@ -1,5 +1,5 @@
 const U = require('../lib/utils');
-const { obtenerStickerMessage } = require('../lib/audiosticker');
+const { obtenerStickerMessage, leerAudioSha } = require('../lib/audiosticker');
 const StickerHash = require('../lib/stickerhash');
 const StickerBans = require('../lib/stickerbans');
 // La dueña principal (y VIP) quita el baneo global; los admins solo lo levantan en su grupo.
@@ -11,10 +11,15 @@ module.exports = {
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const sticker = obtenerStickerMessage(q);
     if (!sticker?.fileSha256) return reply({ text: 'Responde al sticker con !unbansticker' });
-    const hashes = [U.hashToHex(sticker.fileSha256)];
+    const fileSha = U.hashToHex(sticker.fileSha256);
+    const hashes = [fileSha];
     try {
       hashes.push(U.sha256Hex(await U.downloadStickerBuffer(sticker)));
     } catch (e) {}
+    // Baneos asociados al audio: hash del archivo de sonido y huella (fp:<fileSha>)
+    const audioSha = leerAudioSha(fileSha);
+    if (audioSha) hashes.push(audioSha);
+    hashes.push(`fp:${fileSha}`);
 
     if (global) StickerBans.desbanearGlobal(hashes);
     const { quitadoDelGrupo, levantadoGlobal } = StickerBans.desbanearGrupo(groupJid, hashes);
