@@ -1,5 +1,5 @@
 const U = require('../lib/utils');
-const { obtenerStickerMessage, obtenerAudioSticker, guardarAudioSticker } = require('../lib/audiosticker');
+const { obtenerStickerMessage, obtenerAudioSticker, guardarAudioSticker, leerAudioSticker } = require('../lib/audiosticker');
 const StickerHash = require('../lib/stickerhash');
 const StickerBans = require('../lib/stickerbans');
 const path = require('path');
@@ -25,11 +25,13 @@ module.exports = {
       fs.writeFileSync(path.join(U.STICKERS_DIR, `${contentHash}.webp`), buf);
       await StickerHash.registrar(contentHash, buf);
     } catch (e) { console.error('[BANSTICKER-DOWNLOAD]', e.message); }
-    const audio = obtenerAudioSticker(q);
-    let audioGuardado = false;
-    if (audio && contentHash) {
-      try { await guardarAudioSticker(contentHash, audio); audioGuardado = true; } catch (e) { console.error('[BANSTICKER-AUDIO]', e.message); }
+    // El audio ya se guardó al llegar el sticker directo (por fileSha256). La copia citada casi nunca lo trae, así que solo es respaldo.
+    let audioGuardado = !!leerAudioSticker(fileSha);
+    const audioCitado = obtenerAudioSticker(q);
+    if (!audioGuardado && audioCitado) {
+      try { await guardarAudioSticker(fileSha, audioCitado); audioGuardado = true; } catch (e) { console.error('[BANSTICKER-AUDIO]', e.message); }
     }
+    const audio = audioGuardado || audioCitado;
     const entry = U.stickerCommands[fileSha];
     if (entry) {
       if (entry.fileSha) delete U.stickerCommands[entry.fileSha];
@@ -48,7 +50,7 @@ module.exports = {
       }).catch(e => console.error('[BANSTICKER-DELETE]', e.message));
     }
     const alcance = global ? 'en la comunidad' : 'en este grupo';
-    const estado = !contentHash ? 'sin webp (no se pudo descargar)' : audioGuardado ? 'con audio guardado' : audio ? 'audio no guardado (error, mira los logs)' : 'sin audio detectado';
+    const estado = !contentHash ? 'sin webp (no se pudo descargar)' : audioGuardado ? 'con audio guardado' : 'sin audio detectado';
     return reply({ text: `🚫 Sticker baneado ${alcance} (${estado}).` });
   },
 };
