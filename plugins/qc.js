@@ -6,9 +6,9 @@ const TAM = 512;
 const CHARS_LINEA = 26;
 const LINEA_PX = 34;
 
-// Convierte tipografías Unicode (𝓢𝓪𝓻𝓪, 𝔄𝔩𝔢𝔵, ＦＵＬＬ) en letras normales que sí tienen glifo en la fuente.
+// Quita solo caracteres sin glifo posible (surrogates sueltos, área privada); las tipografías Unicode se dibujan con la fuente.
 function normalizar(texto) {
-  return String(texto).normalize('NFKC').replace(/[\u0300-\u036f]/g, '').replace(/[\p{Cs}\p{Co}]/gu, '');
+  return String(texto).replace(/[\p{Cs}\p{Co}]/gu, '');
 }
 
 const FUENTE = "'DejaVu Sans', 'Noto Sans', 'Liberation Sans', Arial, sans-serif";
