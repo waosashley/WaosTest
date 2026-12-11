@@ -2,6 +2,7 @@ const U = require('../lib/utils');
 const { obtenerStickerMessage, obtenerAudioSticker, guardarAudioSticker, leerAudioSticker, leerAudioSha } = require('../lib/audiosticker');
 const StickerHash = require('../lib/stickerhash');
 const StickerBans = require('../lib/stickerbans');
+const AudioFp = require('../lib/audiofp');
 const path = require('path');
 const fs = require('fs');
 // Los owners banean en este grupo; con "global" lo banean en todos (nowarn es opcional). Los admins solo en su grupo.
@@ -41,7 +42,16 @@ module.exports = {
       U.saveJSON('stickerCommands.json', U.stickerCommands);
     }
     const entrada = nowarn ? { nowarn: true } : true;
-    const hashes = [fileSha, contentHash, audioSha].filter(Boolean);
+    // Huella del sonido: caza otros stickers con el mismo audio aunque esté recodificado
+    let huellaGuardada = false;
+    const oggLocal = leerAudioSticker(fileSha);
+    if (oggLocal) {
+      try {
+        const huella = await AudioFp.huellaDeAudio(oggLocal.ogg);
+        if (huella.length) { AudioFp.guardarHuella(fileSha, huella); huellaGuardada = true; }
+      } catch (e) { console.error('[BANSTICKER-HUELLA]', e.message); }
+    }
+    const hashes = [fileSha, contentHash, audioSha, huellaGuardada ? `fp:${fileSha}` : null].filter(Boolean);
     if (global) StickerBans.banearGlobal(hashes, entrada);
     else StickerBans.banearGrupo(groupJid, hashes, entrada);
     const ctx = msg.message?.extendedTextMessage?.contextInfo;
