@@ -47,7 +47,7 @@ module.exports = {
         delete: { remoteJid: groupJid, fromMe: esBot, id: ctx.stanzaId, participant: ctx.participant },
       }).catch(e => console.error('[BANSTICKER-DELETE]', e.message));
     }
-    const alcance = global ? 'en todos los grupos' : 'en este grupo';
+    const alcance = global ? 'en la comunidad' : 'en este grupo';
     const estado = !contentHash ? 'sin webp (no se pudo descargar)' : audioGuardado ? 'con audio guardado' : audio ? 'audio no guardado (error, mira los logs)' : 'sin audio detectado';
     return reply({ text: `🚫 Sticker baneado ${alcance} (${estado}).` });
   },
