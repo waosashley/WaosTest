@@ -5,7 +5,7 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
-const { obtenerStickerMessage, buscarAudioProfundo, leerAudioSticker } = require('../lib/audiosticker');
+const { obtenerStickerMessage, buscarAudioProfundo, leerAudioSticker, esquema } = require('../lib/audiosticker');
 
 const execFileAsync = promisify(execFile);
 const USO = 'Uso: responde a un sticker con audio con *!tomp3*';
@@ -27,16 +27,6 @@ async function audioDelSticker(quoted) {
   const webp = await U.downloadStickerBuffer(sticker);
   const respaldo = leerAudioSticker(U.sha256Hex(webp));
   return respaldo ? { ogg: respaldo.ogg } : null;
-}
-
-// Estructura de claves del mensaje citado (sin datos binarios), para diagnosticar stickers que no dan audio.
-function esquema(obj, profundidad = 0) {
-  if (!obj || typeof obj !== 'object' || profundidad > 4) return typeof obj;
-  const salida = {};
-  for (const [k, v] of Object.entries(obj)) {
-    salida[k] = v && typeof v === 'object' && !(v instanceof Uint8Array) ? esquema(v, profundidad + 1) : (v instanceof Uint8Array ? 'bytes' : typeof v);
-  }
-  return salida;
 }
 
 function buscarStickerProfundo(obj, profundidad = 0) {
