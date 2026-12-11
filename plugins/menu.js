@@ -64,6 +64,8 @@ const CATEGORIES = [
     ['!conecta4', 'unirme / iniciar / stop (6x7, 2 jugadores)'],
     ['!ajedrez', 'unirme / iniciar / stop (mueve con E2 E4)'],
     ['!battleship', 'unirme / iniciar / stop (barcos por privado, disparos con D5)'],
+    ['!palabra', 'Palabra revuelta: ordena las letras y responde al mensaje. !palabra rank / stop'],
+    ['!ahorcado', 'Ahorcado: el grupo propone letras o la palabra completa. !ahorcado rank / stop'],
     ['!akinator', 'el genio adivina tu personaje (responde sí/no)'],
     ['!buckshot', 'Buckshot Roulette con objetos: !buckshot [reales fogueo] (ej. !buckshot 1 9)'],
     ['!buckinfo', 'Explica un artilugio de Buckshot (ej. !buckinfo lupa)'],
