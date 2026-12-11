@@ -5,7 +5,7 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
-const { obtenerStickerMessage, buscarAudioProfundo, leerAudioSticker, esquema } = require('../lib/audiosticker');
+const { obtenerStickerMessage, buscarAudioProfundo, leerAudioSticker } = require('../lib/audiosticker');
 
 const execFileAsync = promisify(execFile);
 const USO = 'Uso: responde a un sticker con audio con *!tomp3*';
@@ -24,8 +24,7 @@ async function audioDelSticker(quoted) {
 
   const sticker = obtenerStickerMessage(quoted) || buscarStickerProfundo(quoted);
   if (!sticker) return null;
-  const webp = await U.downloadStickerBuffer(sticker);
-  const respaldo = leerAudioSticker(U.sha256Hex(webp));
+  const respaldo = leerAudioSticker(U.hashToHex(sticker.fileSha256));
   return respaldo ? { ogg: respaldo.ogg } : null;
 }
 
@@ -55,10 +54,7 @@ module.exports = {
     const outPath = path.join(U.TMP_DIR, `${id}_out.mp3`);
     try {
       const audio = await audioDelSticker(quoted);
-      if (!audio) {
-        console.error('[TOMP3-ESQUEMA]', JSON.stringify(esquema(quoted)));
-        return reply({ text: '❌ No encontré audio en ese sticker. Si fue creado con !sa, avisa a la owner para revisar el log.' });
-      }
+      if (!audio) return reply({ text: '❌ Ese sticker no tiene audio guardado. Los stickers con sonido se guardan cuando llegan directos al grupo.' });
       fs.writeFileSync(inPath, audio.ogg);
       await execFileAsync('ffmpeg', ['-y', '-i', inPath, '-vn', '-c:a', 'libmp3lame', '-q:a', '2', '-f', 'mp3', outPath]);
       await sock.sendMessage(groupJid, {
