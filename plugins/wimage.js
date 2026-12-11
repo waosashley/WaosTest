@@ -20,7 +20,7 @@ module.exports = {
     }
     if (!encontrado) return reply({ text: `❌ No encontré ningún personaje parecido a *${nombre}*.` });
 
-    const p = G.crearExterno(groupJid, encontrado.datos, encontrado.imagen);
+    const p = G.crearExterno(groupJid, encontrado.datos, encontrado.imagen, senderJid);
     return sock.sendMessage(groupJid, {
       image: fs.readFileSync(G.rutaImagen(p)),
       caption: `${G.textoFicha(p)}\n🔍 Vista previa, no se puede reclamar`,

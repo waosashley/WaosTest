@@ -16,7 +16,7 @@ module.exports = {
     const p = res.personaje;
     if (!G.esDueno(p, senderJid)) return reply({ text: `❌ *${p.nombre}* no está en tu harem.` });
 
-    G.reclamar(groupJid, p, destino);
+    G.reclamar(groupJid, p, destino, senderJid);
     return reply({
       text: `🎁 @${U.userNum(senderJid)} le regaló *${p.nombre}* a @${U.userNum(destino)}.`,
       mentions: [senderJid, destino],

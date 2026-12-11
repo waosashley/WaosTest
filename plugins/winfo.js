@@ -15,7 +15,7 @@ module.exports = {
     if (!p && !res.ambiguos) {
       try {
         const encontrado = await A.buscarPersonaje(nombre);
-        if (encontrado) p = G.crearExterno(groupJid, encontrado.datos, encontrado.imagen);
+        if (encontrado) p = G.crearExterno(groupJid, encontrado.datos, encontrado.imagen, senderJid);
       } catch (e) {
         console.error('[WINFO-ANILIST]', e.message);
       }

@@ -17,7 +17,7 @@ module.exports = {
     if (p.origen !== 'rawg') return reply({ text: `❌ *${p.nombre}* no es un juego. Para regalar waifus usa *!givechar*.` });
     if (!G.esDueno(p, senderJid)) return reply({ text: `❌ *${p.nombre}* no está en tu colección.` });
 
-    G.reclamar(groupJid, p, destino);
+    G.reclamar(groupJid, p, destino, senderJid);
     return reply({
       text: `🎁 @${U.userNum(senderJid)} le regaló el juego *${p.nombre}* a @${U.userNum(destino)}.`,
       mentions: [senderJid, destino],

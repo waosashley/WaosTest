@@ -21,7 +21,7 @@ module.exports = {
     } else {
       try {
         const { datos, imagen } = await A.aleatorioPersonaje();
-        p = G.crearExterno(groupJid, datos, imagen);
+        p = G.crearExterno(groupJid, datos, imagen, senderJid);
       } catch (e) {
         console.error('[RW-ANILIST]', e.message);
         return reply({ text: '🎴 No pude obtener una waifu ahora. Intenta de nuevo en unos segundos.' });
