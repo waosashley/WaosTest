@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const G = require('../lib/gacha');
 
-const USO_ADD = 'Uso: responde a una imagen con *!gacha add Nombre | Fuente | Valor | Genero*';
+const USO_ADD = 'Uso: responde a una imagen con *!gacha add Nombre | Fuente | Valor | Genero* (Valor puede ser un número o *random* para 1-10000)';
 const USO = [
   'Uso:',
   '*!gacha on/off* (admins): activa o apaga el gacha en este grupo',
@@ -63,8 +63,9 @@ module.exports = {
 
     const partes = resto.join(' ').split('|').map(s => s.trim());
     if (partes.length !== 4 || !partes[0] || !partes[1] || !partes[3]) return reply({ text: USO_ADD });
-    const valor = Number(partes[2]);
-    if (!Number.isInteger(valor) || valor < 0) return reply({ text: '❌ El valor debe ser un número entero mayor o igual a 0.' });
+    const aleatorio = partes[2].toLowerCase() === 'random';
+    const valor = aleatorio ? Math.floor(Math.random() * 10000) + 1 : Number(partes[2]);
+    if (!aleatorio && (!Number.isInteger(valor) || valor < 0)) return reply({ text: '❌ El valor debe ser un número entero mayor o igual a 0, o *random*.' });
 
     let buffer;
     try {
