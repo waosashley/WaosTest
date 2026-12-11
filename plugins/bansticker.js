@@ -45,9 +45,11 @@ module.exports = {
     // Huella del sonido: caza otros stickers con el mismo audio aunque esté recodificado
     let huellaGuardada = false;
     const oggLocal = leerAudioSticker(fileSha);
+    console.error('[DIAG-BAN-OGG]', 'ogg_guardado=', !!oggLocal);
     if (oggLocal) {
       try {
         const huella = await AudioFp.huellaDeAudio(oggLocal.ogg);
+        console.error('[DIAG-BAN-HUELLA]', 'pares=', huella.length);
         if (huella.length) { AudioFp.guardarHuella(fileSha, huella); huellaGuardada = true; }
       } catch (e) { console.error('[BANSTICKER-HUELLA]', e.message); }
     }

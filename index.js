@@ -239,7 +239,9 @@ async function startBot() {
             const huella = await AudioFp.huellaDeMedia(audioDirecto);
             for (const id of fps) {
               const ref = AudioFp.leerHuella(id.slice(3));
-              if (ref && AudioFp.coincide(ref, huella).match) { baneoFp = StickerBans.entradaEn(groupJid, id); break; }
+              const r = ref ? AudioFp.coincide(ref, huella) : null;
+              console.error('[DIAG-FP]', 'pares_ref=', ref?.length, 'pares_entrante=', huella.length, 'votos=', r?.votos, 'base=', r?.base, 'match=', r?.match);
+              if (r?.match) { baneoFp = StickerBans.entradaEn(groupJid, id); break; }
             }
           } catch (e) { console.error('[STICKER-HUELLA]', e.message); }
           if (baneoFp) {
