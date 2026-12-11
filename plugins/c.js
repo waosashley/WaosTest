@@ -21,15 +21,14 @@ module.exports = {
       return reply({ text: `🔒 Protegido: durante ${seg} s más solo quien hizo *!rw* puede reclamarlo.` });
     }
 
-    const clave = roll.tipo === 'juego' ? 'cg' : 'c';
-    const espera = G.restanteCooldown(groupJid, senderJid, clave);
-    if (espera > 0) return reply({ text: `⏳ Debes esperar *${G.formatoExacto(espera)}* para volver a reclamar.` });
-
     const p = G.personaje(groupJid, roll.personajeId);
     if (!p) {
       G.cerrarRoll(idRoll);
       return reply({ text: '❌ Ese personaje ya no existe.' });
     }
+    const clave = p.origen === 'rawg' ? 'cg' : 'c';
+    const espera = G.restanteCooldown(groupJid, senderJid, clave);
+    if (espera > 0) return reply({ text: `⏳ Debes esperar *${G.formatoExacto(espera)}* para volver a reclamar.` });
     if (p.duenoJid) return reply({ text: `❌ *${p.nombre}* ya tiene dueño.`, mentions: [p.duenoJid] });
 
     G.reclamar(groupJid, p, senderJid);
