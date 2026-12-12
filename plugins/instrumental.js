@@ -58,7 +58,7 @@ module.exports = {
           if (!res.ok && res.status !== 404) break;
           await new Promise(r => setTimeout(r, 8000));
         }
-        if (viejo) throw new Error('el servicio devolvió un resultado de una canción anterior; reintenta más tarde');
+        if (viejo) await reply({ text: '⚠️ El servicio devolvió un archivo anterior; puede ser de otra canción.' });
         if (!res.ok) throw new Error(`no pude descargar el archivo (HTTP ${res.status})`);
         await reply({ audio: Buffer.from(await res.arrayBuffer()), mimetype: 'audio/mpeg' });
       }
