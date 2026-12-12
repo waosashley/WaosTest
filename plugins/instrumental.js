@@ -26,8 +26,9 @@ function todasLasUrls(valor, acumulado = []) {
 module.exports = {
   name: 'instrumental',
   aliases: ['instrument'],
-  public: true,
-  run: async ({ msg, reply }) => {
+  public: false,
+  run: async ({ msg, senderJid, senderPn, reply }) => {
+    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña del bot puede usar este comando.' });
     const contexto = msg.message?.extendedTextMessage?.contextInfo;
     const audio = (contexto?.quotedMessage || msg.message || {}).audioMessage;
     if (!audio) return reply({ text: 'Uso: responde a un audio con *!instrumental*.' });
@@ -58,7 +59,7 @@ module.exports = {
           if (!res.ok && res.status !== 404) break;
           await new Promise(r => setTimeout(r, 8000));
         }
-        if (viejo) await reply({ text: '⚠️ El servicio devolvió un archivo anterior; puede ser de otra canción.' });
+        if (viejo) console.warn('[INSTRUMENTAL] archivo anterior a la petición');
         if (!res.ok) throw new Error(`no pude descargar el archivo (HTTP ${res.status})`);
         await reply({ audio: Buffer.from(await res.arrayBuffer()), mimetype: 'audio/mpeg' });
       }
