@@ -12,6 +12,7 @@ const USO = [
   '*!gacha edit <nombre> campo valor* (owner): cambia nombre, fuente, valor, genero o probabilidad',
   '*!gacha ajustar* (owner): pasa a 1/500 las waifus con probabilidad menor a 1/150',
   '*!gacha reset* (owner): reinicia el progreso del gacha en este grupo (dueños, valores, cooldowns)',
+  '*!gacha restore* (owner): deshace el último reset del grupo (puedes encadenarlos)',
   '*!gacha list*: muestra las waifus registradas con su valor',
   '*!gacha probs*: muestra el nombre y la probabilidad (1/N) de cada waifu',
 ].join('\n');
@@ -80,7 +81,15 @@ module.exports = {
     if (accion === 'reset') {
       if (!isOwner) return reply({ text: '🔒 Solo la owner principal puede reiniciar el gacha del grupo.' });
       const externos = G.reiniciarGrupo(groupJid);
-      return reply({ text: `♻️ Gacha reiniciado en este grupo: sin personajes reclamados, valores de fábrica y ${externos} personaje(s) de AniList/RAWG borrados.` });
+      return reply({ text: `♻️ Gacha reiniciado en este grupo: sin personajes reclamados, valores de fábrica y ${externos} personaje(s) de AniList/RAWG borrados. Usa *!gacha restore* para deshacerlo.` });
+    }
+
+    if (accion === 'restore') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner principal puede restaurar el gacha del grupo.' });
+      const copia = G.restaurarGrupo(groupJid);
+      if (!copia) return reply({ text: '❌ No hay ningún reset que deshacer en este grupo.' });
+      const fecha = new Date(copia.creado).toISOString().replace('T', ' ').slice(0, 16);
+      return reply({ text: `↩️ Gacha restaurado en este grupo al estado previo al reset del ${fecha} UTC.` });
     }
 
     if (accion === 'del') {
