@@ -19,14 +19,29 @@ function secciones(titulo, filas) {
 
 const botonVolver = { type: 'quick_reply', id: '!menu2', text: '🔙 Volver' };
 
+// Baileys 7.1.0 (lockfile) no soporta `interactive` en sendMessage: se usa relayMessage con el nodo biz, igual que menu.js
+const aNativo = b => (b.type === 'single_select'
+  ? { name: 'single_select', buttonParamsJson: JSON.stringify({ title: b.title, sections: b.sections }) }
+  : { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: b.text, id: b.id }) });
+
 async function enviar(sock, groupJid, body, buttons) {
-  await sock.sendMessage(groupJid, {
-    interactive: {
-      header: { title: BOT_TITLE },
-      body: U.aPrefijo(body),
-      footer: 'Menú de prueba (interactivo)',
-      nativeFlow: { buttons },
+  await sock.relayMessage(groupJid, {
+    interactiveMessage: {
+      header: { title: BOT_TITLE, hasMediaAttachment: false },
+      body: { text: U.aPrefijo(body) },
+      footer: { text: 'Menú de prueba (interactivo)' },
+      nativeFlowMessage: { buttons: buttons.map(aNativo) },
     },
+  }, {
+    additionalNodes: [{
+      tag: 'biz',
+      attrs: {},
+      content: [{
+        tag: 'interactive',
+        attrs: { type: 'native_flow', v: '1' },
+        content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+      }],
+    }],
   });
 }
 
