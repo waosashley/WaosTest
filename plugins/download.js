@@ -2,8 +2,8 @@ const fs = require('fs');
 const U = require('../lib/utils');
 const D = require('../lib/descargas');
 
-const USO = 'Uso: *!download <enlace>* (Facebook, TikTok, X/Twitter, Instagram y más). Usa *!download nosave <enlace>* para enviarlo sin guardarlo.';
-const USO_DUENA = `${USO}\nDueña: *!download list*, *!download get <número>*, *!download delete <número>*`;
+const USO = 'Uso: *!download <enlace>* (Facebook, TikTok, X/Twitter, Instagram y más). Alias: *!tt*, *!fb*, *!ig*, *!x*. Sin guardar; la dueña puede usar *!download save <enlace>* para guardarlo.';
+const USO_DUENA = `${USO}\nDueña: *!download save <enlace>*, *!download list*, *!download get <número>*, *!download delete <número>*`;
 const SUBCOMANDOS_DUENA = ['list', 'get', 'delete'];
 const MB = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -18,6 +18,7 @@ async function enviarArchivo(sock, groupJid, msg, { buffer, nombre, mimetype, ti
 
 module.exports = {
   name: 'download',
+  aliases: ['tt', 'fb', 'ig', 'x'],
   run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
     const esDuena = U.esPrincipalReal(senderJid, senderPn);
     const sub = (args[0] || '').toLowerCase();
@@ -44,12 +45,11 @@ module.exports = {
     }
 
     if (!sub) return reply({ text: esDuena ? USO_DUENA : USO });
-    const nosave = sub === 'nosave';
-    const texto = (nosave ? args.slice(1) : args).join(' ').trim();
+    const guardar = esDuena && sub === 'save';
+    const texto = (sub === 'save' ? args.slice(1) : args).join(' ').trim();
     const url = D.validarUrl(texto);
-    if (!url) return reply({ text: nosave ? 'Uso: *!download nosave <enlace>*' : '❌ Ese enlace no es válido. Usa http o https, sin direcciones internas.' });
+    if (!url) return reply({ text: sub === 'save' ? 'Uso: *!download save <enlace>*' : '❌ Ese enlace no es válido. Usa http o https, sin direcciones internas.' });
 
-    const guardar = esDuena && !nosave;
     if (guardar) await reply({ text: '⏳ Descargando…' });
     let temp = null;
     try {

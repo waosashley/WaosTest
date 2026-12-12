@@ -132,7 +132,7 @@ const CATEGORIES = [
     ['!recordar', 'Recordatorio: !recordar 10m <texto> (máx. 7d)'],
   ] },
   { key: 'utilidades', title: '⚙️ Utilidades', items: [
-    ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía. Cualquiera puede usarlo; no se guarda salvo que lo use la dueña. !download nosave <enlace> nunca guarda'],
+    ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). Cualquiera puede usarlo y no se guarda; la dueña puede usar !download save <enlace> para guardarlo'],
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
