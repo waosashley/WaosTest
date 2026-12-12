@@ -12,6 +12,7 @@ const USO = [
   '*!gacha edit <nombre> campo valor* (owner): cambia nombre, fuente, valor, genero o probabilidad',
   '*!gacha ajustar* (owner): pasa a 1/500 las waifus con probabilidad menor a 1/150',
   '*!gacha list*: muestra las waifus registradas con su valor',
+  '*!gacha probs*: muestra el nombre y la probabilidad (1/N) de cada waifu',
 ].join('\n');
 
 const USO_EDIT = `Uso: *!gacha edit (nombre o ID) campo valor*\nCampos: nombre, fuente, valor, genero, probabilidad (1/N; vacío = 1/${G.DEN_PREDETERMINADO})`;
@@ -33,6 +34,13 @@ module.exports = {
       if (!lista.length) return reply({ text: '🎴 Aún no hay waifus registradas en este grupo.' });
       const filas = lista.map((p, i) => `${i + 1}. ${p.nombre} (${p.valor})`);
       return reply({ text: `🎴 *Waifus registradas* (${lista.length})\n\n${filas.join('\n')}` });
+    }
+
+    if (accion === 'probs') {
+      const lista = G.personalizados(groupJid).sort((a, b) => a.creado - b.creado);
+      if (!lista.length) return reply({ text: '🎴 Aún no hay waifus registradas en este grupo.' });
+      const filas = lista.map((p, i) => `${i + 1}. ${p.nombre} (1/${p.denominador || G.DEN_PREDETERMINADO})`);
+      return reply({ text: `🎲 *Probabilidades* (${lista.length})\n\n${filas.join('\n')}` });
     }
 
     if (accion === 'on' || accion === 'off') {
