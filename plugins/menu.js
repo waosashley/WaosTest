@@ -223,6 +223,7 @@ module.exports = {
   name: 'menu',
   aliases: ['help', 'comandos'],
   public: true,
+  categorias: CATEGORIES,
   run: async ({ args, reply, sock, groupJid, senderJid, senderPn }) => {
     const arg = (args[0] || '').toLowerCase();
 
