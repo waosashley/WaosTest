@@ -8,8 +8,8 @@ module.exports = {
 
     await reply({ text: '⏳ Descargando audio, esto puede tardar un poco...' });
     try {
-      await media.procesar(consulta, 'audio', async (archivo, detalles) => {
-        await sock.sendMessage(groupJid, { audio: { url: archivo }, mimetype: 'audio/mpeg' }, { quoted: msg });
+      await media.procesar(consulta, 'audio', async (buffer, mimetype, detalles) => {
+        await sock.sendMessage(groupJid, { audio: buffer, mimetype }, { quoted: msg });
         await sock.sendMessage(groupJid, { text: detalles }, { quoted: msg });
       });
     } catch (e) {
