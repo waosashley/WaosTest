@@ -12,6 +12,7 @@ const FOUNDER = [
   ['.addowner @usuario', 'Da permisos de owner'],
   ['.delowner @usuario', 'Quita permisos de owner'],
   ['!addownertemp @usuario <tiempo>', 'Owner temporal (ej. 60s, 1h, 1d)'],
+  ['!instrumental', 'Separa la voz y devuelve el instrumental (responde a un audio). Solo dueña'],
 ];
 
 // key: argumento de !menu <key>; items: [comando, descripción corta]
@@ -57,7 +58,6 @@ const CATEGORIES = [
     ['!cutaudio', 'Corta un audio: !cutaudio 00:25 01:20 (o !ca / !cut 00:25 para quitar solo el inicio)'],
     ['!cutv', 'Corta un vídeo: !cutv 00:25 01:20 (o !cutv 00:25 para quitar solo el inicio)'],
     ['!loquendo', 'Texto a nota de voz con voz neural en español (!loquendo <texto>)'],
-    ['!instrumental', 'Separa la voz y devuelve el instrumental (responde a un audio)'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
     ['!buscaminas', 'facil / medio / dificil / multi (A1 e · A1 b)'],
