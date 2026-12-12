@@ -26,6 +26,7 @@ module.exports = {
       const entrada = await descargar(imagen);
       const url = await subirArchivo(entrada, 'image/jpeg', 'jpg');
       const resultado = await consultar('/tools/upscale', { url });
+      console.log('[REMINI] respuesta', resultado.mimetype, resultado.buffer?.length, resultado.buffer?.subarray(0, 8).toString('hex'), resultado.json ? JSON.stringify(resultado.json).slice(0, 200) : '');
       const urlResultado = resultado.buffer ? null : buscarUrl(resultado.json);
       if (!resultado.buffer && !urlResultado) throw new Error('la API no devolvió una imagen');
       await reply({
