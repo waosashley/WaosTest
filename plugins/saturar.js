@@ -1,8 +1,10 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
+const AudioSticker = require('../lib/audiosticker');
 
 const USO = 'Uso: responde a un audio o vídeo con *!saturar <número>* (ej. !saturar 50)';
 const LIMITE_VIDEO = 16 * 1024 * 1024;
@@ -50,12 +52,53 @@ async function saturarMedia(media, nivel) {
   }
 }
 
+// Sticker con sonido: satura su audio y lo reenvía con el mismo dibujo (animado o estático)
+async function saturarSticker({ sock, msg, groupJid, sticker, nivel, reply }) {
+  const hash = U.hashToHex(sticker.fileSha256);
+  const guardado = AudioSticker.leerAudioSticker(hash);
+  const audioMessage = sticker.audioMessage;
+  if (!guardado && !audioMessage) return reply({ text: '❌ Ese sticker no tiene audio.' });
+
+  const inPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_sticker_in.ogg`);
+  try {
+    let webp;
+    let ogg;
+    let seconds;
+    const stream = await downloadContentFromMessage(sticker, 'sticker');
+    const chunks = [];
+    for await (const c of stream) chunks.push(c);
+    webp = Buffer.concat(chunks);
+    if (guardado) {
+      fs.writeFileSync(inPath, guardado.ogg);
+      seconds = guardado.seconds;
+    } else {
+      await U.downloadMediaTo(audioMessage, 'audio', inPath);
+      seconds = audioMessage.seconds || 1;
+    }
+    ogg = await ejecutarSaturacion(inPath, nivel);
+    await AudioSticker.enviarStickerConAudio(sock, groupJid, msg, webp, ogg, seconds, AudioSticker.esWebpAnimado(webp));
+    try { AudioSticker.guardarOggPorContenido(U.sha256Hex(webp), ogg, seconds); } catch (e) { console.error('[SATURAR-RESPALDO]', e.message); }
+  } catch (e) {
+    console.error('[SATURAR STICKER]', e);
+    return reply({ text: '❌ No se pudo saturar el sticker. ' + String(e.message || e).slice(0, 120) });
+  } finally {
+    try { fs.unlinkSync(inPath); } catch (e) {}
+  }
+}
+
 module.exports = {
   name: 'saturar',
   public: true,
   run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
     if (!NIVEL_VALIDO.test(args[0] || '')) return reply({ text: USO });
     const nivel = Number(args[0]);
+
+    const citado = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+    const sticker = AudioSticker.obtenerStickerMessage(citado);
+    if (sticker?.fileSha256 && (citado?.stickerMessage || citado?.audioStickerMessage)) {
+      if (!ff.FFMPEG) return reply({ text: '❌ ffmpeg no está instalado en el servidor.' });
+      return saturarSticker({ sock, msg, groupJid, sticker, nivel, reply });
+    }
 
     const q = U.getQuotedMedia(msg);
     if (q?.type !== 'audio' && q?.type !== 'video') return reply({ text: USO });
