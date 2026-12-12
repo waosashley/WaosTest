@@ -1,9 +1,45 @@
 const sharp = require('sharp');
 const AdmZip = require('adm-zip');
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
+const AudioSticker = require('../lib/audiosticker');
 
 const MAX_FOTOGRAMAS = 150;
-const USO = 'Uso: responde a un sticker con *!robarsticker 1* (fotogramas al privado) o *!robarsticker 2* (archivo zip en el chat).';
+const TTL = 10 * 60 * 1000;
+const USO = 'Uso: responde a un sticker con *!robarsticker*. Te dejaré elegir: 1 (fotogramas al privado), 2 (zip aquí) o 3 (cancelar).';
+const MENU = '🧲 *¿Cómo quieres el sticker?*\n' +
+  '1️⃣ Fotogramas al privado\n' +
+  '2️⃣ Zip aquí en el chat\n' +
+  '3️⃣ Cancelar\n' +
+  'Responde con *!robarsticker 1*, *2* o *3* (válido 10 min).';
+
+// Sticker pendiente de elegir opción por "grupo:usuario": { datos, ts }
+const pendientes = new Map();
+
+function pendienteVigente(clave) {
+  const p = pendientes.get(clave);
+  if (p && Date.now() - p.ts < TTL) return p;
+  pendientes.delete(clave);
+  return null;
+}
+
+async function descargar(media, tipo) {
+  const stream = await downloadContentFromMessage(media, tipo);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+// Descarga el webp y, si el sticker tiene sonido, también su audio (caché local o WhatsApp)
+async function cargarSticker(sticker) {
+  const buffer = await descargar(sticker, 'sticker');
+  let ogg = null;
+  if (sticker.audioMessage) {
+    const hash = U.hashToHex(sticker.fileSha256);
+    ogg = AudioSticker.leerAudioSticker(hash)?.ogg || await descargar(sticker.audioMessage, 'audio');
+  }
+  return { buffer, ogg };
+}
 
 // Separa un sticker (estático o animado) en PNG por fotograma
 async function extraerFotogramas(buffer) {
@@ -16,43 +52,76 @@ async function extraerFotogramas(buffer) {
   return { fotogramas, recortado: pages > MAX_FOTOGRAMAS };
 }
 
+// Opción 1: fotogramas y audio (si lo tiene) al privado. Opción 2: todo en un zip en el chat.
+async function entregar({ sock, msg, groupJid, senderJid, reply }, { buffer, ogg }, opcion) {
+  let extraccion;
+  try {
+    extraccion = await extraerFotogramas(buffer);
+  } catch (e) {
+    console.error('[ROBARSTICKER]', e);
+    return reply({ text: '❌ No pude extraer los fotogramas de ese sticker.' });
+  }
+
+  const { fotogramas, recortado } = extraccion;
+  const aviso = `${fotogramas.length} ${fotogramas.length === 1 ? 'fotograma' : 'fotogramas'}${recortado ? ` (máximo ${MAX_FOTOGRAMAS})` : ''}${ogg ? ' + audio' : ''}`;
+
+  if (opcion === '1') {
+    await sock.sendMessage(senderJid, { text: `🖼️ Te envío ${aviso}.` });
+    for (const png of fotogramas) {
+      await sock.sendMessage(senderJid, { image: png });
+    }
+    if (ogg) await sock.sendMessage(senderJid, { audio: ogg, mimetype: 'audio/ogg; codecs=opus', ptt: false });
+    return reply({ text: '📩 Enviado a tu privado.' });
+  }
+
+  const zip = new AdmZip();
+  fotogramas.forEach((png, i) => zip.addFile(`fotograma_${String(i + 1).padStart(3, '0')}.png`, png));
+  if (ogg) zip.addFile('audio.ogg', ogg);
+  await sock.sendMessage(groupJid, {
+    document: zip.toBuffer(),
+    mimetype: 'application/zip',
+    fileName: 'sticker_fotogramas.zip',
+    caption: `🗜️ ${aviso}`,
+  }, { quoted: msg });
+}
+
 module.exports = {
   name: 'robarsticker',
   public: true,
-  run: async ({ sock, msg, groupJid, senderJid, args, reply }) => {
+  run: async (ctx) => {
+    const { sock, msg, groupJid, senderJid, args, reply } = ctx;
     const opcion = (args || [])[0];
-    if (opcion !== '1' && opcion !== '2') return reply({ text: USO });
+    if (opcion !== undefined && !['1', '2', '3'].includes(opcion)) return reply({ text: USO });
+    const clave = `${groupJid}:${senderJid}`;
+    const sticker = AudioSticker.obtenerStickerMessage(msg.message?.extendedTextMessage?.contextInfo?.quotedMessage);
 
-    const q = U.getQuotedMedia(msg);
-    if (q?.type !== 'sticker') return reply({ text: USO });
+    // Sin sticker citado: usa el que quedó pendiente tras el menú
+    if (!sticker?.fileSha256) {
+      const pendiente = pendienteVigente(clave);
+      if (!pendiente || opcion === undefined) return reply({ text: pendiente ? MENU : USO });
+      pendientes.delete(clave);
+      if (opcion === '3') return reply({ text: '🚫 Cancelado.' });
+      return entregar(ctx, pendiente.datos, opcion);
+    }
 
-    let extraccion;
+    if (opcion === '3') {
+      pendientes.delete(clave);
+      return reply({ text: '🚫 Cancelado.' });
+    }
+
+    let datos;
     try {
-      const buffer = await U.downloadStickerBuffer(q.media);
-      extraccion = await extraerFotogramas(buffer);
+      datos = await cargarSticker(sticker);
     } catch (e) {
-      console.error('[ROBARSTICKER]', e);
-      return reply({ text: '❌ No pude extraer los fotogramas de ese sticker.' });
+      console.error('[ROBARSTICKER] descarga', e);
+      return reply({ text: '❌ No pude descargar ese sticker.' });
     }
 
-    const { fotogramas, recortado } = extraccion;
-    const aviso = `${fotogramas.length} ${fotogramas.length === 1 ? 'fotograma' : 'fotogramas'}${recortado ? ` (máximo ${MAX_FOTOGRAMAS})` : ''}`;
-
-    if (opcion === '1') {
-      await sock.sendMessage(senderJid, { text: `🖼️ Te envío ${aviso}.` });
-      for (const png of fotogramas) {
-        await sock.sendMessage(senderJid, { image: png });
-      }
-      return reply({ text: '📩 Fotogramas enviados a tu privado.' });
+    if (opcion === undefined) {
+      pendientes.set(clave, { datos, ts: Date.now() });
+      return reply({ text: MENU });
     }
-
-    const zip = new AdmZip();
-    fotogramas.forEach((png, i) => zip.addFile(`fotograma_${String(i + 1).padStart(3, '0')}.png`, png));
-    await sock.sendMessage(groupJid, {
-      document: zip.toBuffer(),
-      mimetype: 'application/zip',
-      fileName: 'sticker_fotogramas.zip',
-      caption: `🗜️ ${aviso}`,
-    }, { quoted: msg });
+    pendientes.delete(clave);
+    return entregar(ctx, datos, opcion);
   },
 };
