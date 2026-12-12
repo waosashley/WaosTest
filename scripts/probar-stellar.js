@@ -69,6 +69,10 @@ function construir(c) {
   }
   if (c.avatar) params[c.avatar] = IMAGEN;
   if (c.avatares) for (const p of c.avatares) params[p] = IMAGEN;
+  if (c.grupo) {
+    params.guildName = 'Grupo de prueba';
+    params.guildIcon = IMAGEN;
+  }
   return params;
 }
 

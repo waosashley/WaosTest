@@ -35,7 +35,7 @@ function crearComando(c) {
   return {
     name: c.name,
     public: true,
-    run: async ({ sock, msg, senderJid, args, getTarget, reply }) => {
+    run: async ({ sock, msg, senderJid, groupJid, args, getTarget, reply }) => {
       if (c.mantenimiento) return reply({ text: `🛠️ *!${c.name}* está en mantenimiento por ahora.` });
       if (c.nsfw && !nsfwActivo()) return reply({ text: '🔞 Los comandos NSFW están desactivados. La dueña los activa con *!nsfw on*.' });
 
@@ -67,6 +67,13 @@ function crearComando(c) {
         const objetivo = await fotoDePerfil(sock, getTarget() || senderJid);
         params[c.avatares[0]] = propia;
         params[c.avatares[1]] = objetivo;
+      }
+
+      if (c.grupo) {
+        const meta = await sock.groupMetadata(groupJid).catch(() => null);
+        params.guildName = meta?.subject || 'Grupo';
+        params.guildIcon = await sock.profilePictureUrl(groupJid, 'image').catch(() => null);
+        if (!params.guildIcon) return reply({ text: `❌ !${c.name}: no pude obtener la foto del grupo.` });
       }
 
       await reply({ text: '⏳ Procesando...' });
