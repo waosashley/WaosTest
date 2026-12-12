@@ -13,9 +13,11 @@ function crearDescarga(tipo) {
       const video = json?.result;
       if (!video?.dl) throw new Error('la API no devolvió el archivo');
       await reply({ text: `🎬 *${video.title}*\n📺 ${video.channel} · ⏱️ ${video.duration}s · ${video.quality}` });
-      if (tipo === 'mp4') {
-        await reply({ video: { url: video.dl }, mimetype: 'video/mp4', fileName: video.fileName || 'video.mp4' });
+      const esVideo = /\.mp4$/i.test(video.fileName || '');
+      if (esVideo) {
+        await reply({ video: { url: video.dl }, mimetype: 'video/mp4', fileName: video.fileName });
       } else {
+        if (tipo === 'mp4') await reply({ text: '⚠️ La API devolvió audio para este video; lo envío como audio.' });
         await reply({ audio: { url: video.dl }, mimetype: 'audio/mpeg', fileName: video.fileName || 'audio.mp3' });
       }
     } catch (e) {
