@@ -1,12 +1,12 @@
-const fs = require('fs');
 const G = require('../lib/gacha');
 const A = require('../lib/anilist');
+const { enviarFicha } = require('../lib/gachacard');
 
 module.exports = {
   name: 'rw',
   aliases: ['rollwaifu'],
   public: true,
-  run: async ({ sock, msg, groupJid, senderJid, reply }) => {
+  run: async ({ sock, groupJid, senderJid, reply }) => {
     if (!G.puedeUsar(groupJid, senderJid)) return;
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar *${G.formatoExacto(espera)}* para volver a girar la ruleta.` });
@@ -23,11 +23,7 @@ module.exports = {
       }
     }
     const mentions = p.duenoJid ? [p.duenoJid] : [];
-    const enviado = await sock.sendMessage(groupJid, {
-      image: fs.readFileSync(G.rutaImagen(p)),
-      caption: G.textoFicha(p),
-      mentions,
-    }, { quoted: msg });
-    G.registrarRoll(enviado.key.id, { groupJid, personajeId: p.id, autor: senderJid, tipo: 'waifu', creado: Date.now() });
+    const id = await enviarFicha(sock, groupJid, p, mentions);
+    G.registrarRoll(id, { groupJid, personajeId: p.id, autor: senderJid, tipo: 'waifu', creado: Date.now() });
   },
 };
