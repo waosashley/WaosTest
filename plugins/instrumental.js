@@ -1,6 +1,10 @@
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const fs = require('fs');
+const path = require('path');
 const subirArchivo = require('../lib/uploadimage');
 const { consultar } = require('../lib/stellarwa');
+const U = require('../lib/utils');
+const ff = require('../lib/ffmpeg');
 
 async function descargar(mensaje, tipo) {
   const stream = await downloadContentFromMessage(mensaje, tipo);
@@ -29,9 +33,14 @@ module.exports = {
     if (!audio) return reply({ text: 'Uso: responde a un audio con *!instrumental*.' });
 
     await reply({ text: '🎼 Separando la voz del instrumental...' });
+    const base = path.join(U.TMP_DIR, `instrumental-${Date.now()}`);
+    const entrada = `${base}.in`;
+    const salida = `${base}.mp3`;
     try {
-      const mime = (audio.mimetype || 'audio/mpeg').split(';')[0];
-      const enlace = await subirArchivo(await descargar(audio, 'audio'), mime, mime.split('/')[1] || 'mp3');
+      if (!ff.FFMPEG) throw new Error('ffmpeg no está instalado en el servidor');
+      fs.writeFileSync(entrada, await descargar(audio, 'audio'));
+      await ff.runFFmpeg(['-i', entrada, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', salida], '-');
+      const enlace = await subirArchivo(fs.readFileSync(salida), 'audio/mpeg', 'mp3');
       const resultado = await consultar('/tools/vocalremover', { url: enlace });
 
       if (resultado.buffer) return reply({ audio: resultado.buffer, mimetype: 'audio/mpeg' });
@@ -41,6 +50,9 @@ module.exports = {
     } catch (e) {
       console.error('[INSTRUMENTAL]', e.message);
       await reply({ text: `❌ !instrumental falló: ${e.message}` });
+    } finally {
+      fs.rmSync(entrada, { force: true });
+      fs.rmSync(salida, { force: true });
     }
   },
 };
