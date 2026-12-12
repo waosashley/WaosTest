@@ -25,7 +25,7 @@ module.exports = {
     try {
       const entrada = await descargar(imagen);
       const url = await subirArchivo(entrada, 'image/jpeg', 'jpg');
-      const salida = await consultar('/tools/upscale', { url }, { binario: true });
+      const { buffer: salida } = await consultar('/tools/upscale', { url });
       await reply({ image: salida, caption: '✨ ¡Imagen mejorada!' });
     } catch (e) {
       await reply({ text: `❌ No pude mejorar la imagen. (${e.message})` });
