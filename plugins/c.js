@@ -7,7 +7,8 @@ module.exports = {
   public: true,
   run: async ({ msg, groupJid, senderJid, reply }) => {
     if (!G.puedeUsar(groupJid, senderJid)) return;
-    const idRoll = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
+    // Respuesta de texto (!c citando el roll) o toque del botón "Reclamar"
+    const idRoll = msg.message?.extendedTextMessage?.contextInfo?.stanzaId || msg.message?.interactiveResponseMessage?.contextInfo?.stanzaId;
     const roll = idRoll && G.obtenerRoll(idRoll);
     if (!roll || roll.groupJid !== groupJid) return reply({ text: '❌ Responde con *!c* al resultado de *!rw* o *!rg*.' });
 
