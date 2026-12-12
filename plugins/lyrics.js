@@ -1,4 +1,4 @@
-const { consultar, responder } = require('../lib/stellarwa');
+const { consultar } = require('../lib/stellarwa');
 
 module.exports = {
   name: 'lyrics',
@@ -10,7 +10,11 @@ module.exports = {
 
     await reply({ text: '🔎 Buscando la letra...' });
     try {
-      await responder(reply, await consultar('/tools/lyrics', { query: texto }));
+      const { json } = await consultar('/tools/lyrics', { query: texto });
+      const cancion = json?.data?.[0];
+      if (!cancion?.lyrics) throw new Error('no encontré la letra');
+      const cabecera = `🎵 *${cancion.title}* — ${cancion.artist}`;
+      await reply({ text: `${cabecera}\n\n${cancion.lyrics}`.slice(0, 4000) });
     } catch (e) {
       console.error('[LYRICS]', e.message);
       await reply({ text: `❌ !lyrics falló: ${e.message}` });
