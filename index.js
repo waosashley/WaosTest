@@ -293,16 +293,16 @@ async function startBot() {
         if (await AutoRemove.procesar(sock, msg, groupJid)) return;
       } catch (e) { console.error('[AUTOREMOVE]', e.message); }
       let entry = U.stickerCommands[fileSha] || null;
-      if (!entry && ctx?.quotedMessage) {
-        try {
-          const buffer = await U.downloadStickerBuffer(stickerMsg);
-          const ch = U.sha256Hex(buffer);
-          if (U.stickerCommands[ch]) entry = U.stickerCommands[ch];
-          if (StickerBans.entradaEn(groupJid, ch) && !emisorEsOwner) {
-            await eliminarStickerBaneado(sock, msg, groupJid, senderJid, StickerBans.entradaEn(groupJid, ch));
-            return;
-          }
-        } catch (e) {}
+      // El mismo sticker reenviado cambia fileSha; el hash del contenido lo reconoce con o sin cita
+      let contentHash = null;
+      try { contentHash = U.sha256Hex(await U.downloadStickerBuffer(stickerMsg)); } catch (e) {}
+      if (contentHash) {
+        if (!entry && U.stickerCommands[contentHash]) entry = U.stickerCommands[contentHash];
+        const baneoContenido = emisorEsOwner ? null : StickerBans.entradaEn(groupJid, contentHash);
+        if (baneoContenido) {
+          await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoContenido);
+          return;
+        }
       }
       if (entry) {
         commandText = U.getPrefix() + entry.cmd.slice(1);
