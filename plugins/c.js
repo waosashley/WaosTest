@@ -5,10 +5,10 @@ module.exports = {
   name: 'c',
   aliases: ['claim'],
   public: true,
-  run: async ({ msg, groupJid, senderJid, reply }) => {
+  run: async ({ msg, groupJid, senderJid, args, reply }) => {
     if (!G.puedeUsar(groupJid, senderJid)) return;
-    // Respuesta de texto (!c citando el roll) o toque del botón "Reclamar"
-    const idRoll = msg.message?.extendedTextMessage?.contextInfo?.stanzaId || msg.message?.interactiveResponseMessage?.contextInfo?.stanzaId;
+    // Botón "Reclamar": el id del roll viene en args; respuesta citando el roll: en el contextInfo
+    const idRoll = args[0] || msg.message?.extendedTextMessage?.contextInfo?.stanzaId || msg.message?.interactiveResponseMessage?.contextInfo?.stanzaId;
     const roll = idRoll && G.obtenerRoll(idRoll);
     if (!roll || roll.groupJid !== groupJid) return reply({ text: '❌ Responde con *!c* al resultado de *!rw* o *!rg*.' });
 
