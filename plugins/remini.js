@@ -26,9 +26,13 @@ module.exports = {
       const entrada = await descargar(imagen);
       const url = await subirArchivo(entrada, 'image/jpeg', 'jpg');
       const resultado = await consultar('/tools/upscale', { url });
-      const salida = resultado.buffer || (buscarUrl(resultado.json) && { url: buscarUrl(resultado.json) });
-      if (!salida) throw new Error('la API no devolvió una imagen');
-      await reply({ image: salida, caption: '✨ ¡Imagen mejorada!' });
+      const urlResultado = resultado.buffer ? null : buscarUrl(resultado.json);
+      if (!resultado.buffer && !urlResultado) throw new Error('la API no devolvió una imagen');
+      await reply({
+        image: resultado.buffer || { url: urlResultado },
+        mimetype: resultado.buffer ? resultado.mimetype : undefined,
+        caption: '✨ ¡Imagen mejorada!',
+      });
     } catch (e) {
       await reply({ text: `❌ No pude mejorar la imagen. (${e.message})` });
     }
