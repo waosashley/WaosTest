@@ -41,6 +41,7 @@ module.exports = {
       fs.writeFileSync(entrada, await descargar(audio, 'audio'));
       await ff.runFFmpeg(['-i', entrada, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', salida], '-');
       const enlace = await subirArchivo(fs.readFileSync(salida), 'audio/mpeg', 'mp3');
+      const inicio = Date.now();
       const resultado = await consultar('/tools/vocalremover', { url: enlace });
 
       if (resultado.buffer) return reply({ audio: resultado.buffer, mimetype: 'audio/mpeg' });
@@ -48,11 +49,16 @@ module.exports = {
       if (urls.length === 0) throw new Error(`sin archivo en la respuesta: ${JSON.stringify(resultado.json).slice(0, 300)}`);
       for (const url of urls) {
         let res = null;
+        let viejo = false;
         for (let intento = 1; intento <= 12; intento++) {
           res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(90000) });
-          if (res.ok || res.status !== 404) break;
+          const modificado = Date.parse(res.headers.get('last-modified') || '');
+          viejo = res.ok && !Number.isNaN(modificado) && modificado < inicio;
+          if (res.ok && !viejo) break;
+          if (!res.ok && res.status !== 404) break;
           await new Promise(r => setTimeout(r, 8000));
         }
+        if (viejo) throw new Error('el servicio devolvió un resultado de una canción anterior; reintenta más tarde');
         if (!res.ok) throw new Error(`no pude descargar el archivo (HTTP ${res.status})`);
         await reply({ audio: Buffer.from(await res.arrayBuffer()), mimetype: 'audio/mpeg' });
       }
