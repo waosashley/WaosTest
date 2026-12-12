@@ -49,7 +49,8 @@ function crearComando(c) {
         params[c.dosParams[1]] = b;
       } else if (c.param) {
         if (!texto) return reply({ text: `Uso: *!${c.name} <texto>*` });
-        params[c.param] = texto;
+        const clave = c.paramUrl && /^https?:\/\//i.test(texto) ? c.paramUrl : c.param;
+        params[clave] = texto;
       }
 
       if (c.media) {
