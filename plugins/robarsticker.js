@@ -47,7 +47,7 @@ async function extraerFotogramas(buffer) {
   const total = Math.min(pages, MAX_FOTOGRAMAS);
   const fotogramas = [];
   for (let p = 0; p < total; p++) {
-    fotogramas.push(await sharp(buffer, { animated: true, page: p }).png().toBuffer());
+    fotogramas.push(await sharp(buffer, { animated: true, page: p, pages: 1 }).png().toBuffer());
   }
   return { fotogramas, recortado: pages > MAX_FOTOGRAMAS };
 }
@@ -62,16 +62,14 @@ async function entregar({ sock, msg, groupJid, senderJid, reply }, { buffer, ogg
     return reply({ text: '❌ No pude extraer los fotogramas de ese sticker.' });
   }
 
-  const { fotogramas, recortado } = extraccion;
-  const aviso = `${fotogramas.length} ${fotogramas.length === 1 ? 'fotograma' : 'fotogramas'}${recortado ? ` (máximo ${MAX_FOTOGRAMAS})` : ''}${ogg ? ' + audio' : ''}`;
+  const { fotogramas } = extraccion;
 
   if (opcion === '1') {
-    await sock.sendMessage(senderJid, { text: `🖼️ Te envío ${aviso}.` });
     for (const png of fotogramas) {
       await sock.sendMessage(senderJid, { image: png });
     }
     if (ogg) await sock.sendMessage(senderJid, { audio: ogg, mimetype: 'audio/ogg; codecs=opus', ptt: false });
-    return reply({ text: '📩 Enviado a tu privado.' });
+    return;
   }
 
   const zip = new AdmZip();
@@ -81,7 +79,6 @@ async function entregar({ sock, msg, groupJid, senderJid, reply }, { buffer, ogg
     document: zip.toBuffer(),
     mimetype: 'application/zip',
     fileName: 'sticker_fotogramas.zip',
-    caption: `🗜️ ${aviso}`,
   }, { quoted: msg });
 }
 
