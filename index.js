@@ -62,14 +62,22 @@ const pluginsDir = path.join(__dirname, 'plugins');
 for (const file of fs.readdirSync(pluginsDir)) {
   if (!file.endsWith('.js')) continue;
   try {
-    const plugin = require(path.join(pluginsDir, file));
-    if (!plugin.name || typeof plugin.run !== 'function') {
-      console.warn(`[PLUGIN] ${file} sin name/run, ignorado`);
-      continue;
+    // Un archivo puede exportar un plugin o un array de plugins
+    const exportado = require(path.join(pluginsDir, file));
+    for (const plugin of Array.isArray(exportado) ? exportado : [exportado]) {
+      if (!plugin.name || typeof plugin.run !== 'function') {
+        console.warn(`[PLUGIN] ${file} sin name/run, ignorado`);
+        continue;
+      }
+      const names = [plugin.name, ...(plugin.aliases || [])].map(n => n.toLowerCase());
+      const repetidos = names.filter(n => plugins.has(n));
+      if (repetidos.length) {
+        console.warn(`[PLUGIN] ${file}: ${repetidos.join(', ')} ya existe(n), ignorado`);
+        continue;
+      }
+      for (const n of names) plugins.set(n, plugin);
+      console.log(`[PLUGIN] ${file} → ${names.join(', ')}`);
     }
-    const names = [plugin.name, ...(plugin.aliases || [])].map(n => n.toLowerCase());
-    for (const n of names) plugins.set(n, plugin);
-    console.log(`[PLUGIN] ${file} → ${names.join(', ')}`);
   } catch (e) {
     console.error(`[PLUGIN] Error cargando ${file}:`, e.message);
   }
