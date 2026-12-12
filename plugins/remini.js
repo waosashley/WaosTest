@@ -1,6 +1,6 @@
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const subirArchivo = require('../lib/uploadimage');
-const { consultar } = require('../lib/stellarwa');
+const { consultar, buscarUrl } = require('../lib/stellarwa');
 
 async function descargar(imagen) {
   const stream = await downloadContentFromMessage(imagen, 'image');
@@ -25,8 +25,10 @@ module.exports = {
     try {
       const entrada = await descargar(imagen);
       const url = await subirArchivo(entrada, 'image/jpeg', 'jpg');
-      const { buffer: salida } = await consultar('/tools/upscale', { url });
-      await reply({ image: salida, caption: '✨ ¡Imagen mejorada!' });
+      const resultado = await consultar('/tools/upscale', { url });
+      const imagen = resultado.buffer || (buscarUrl(resultado.json) && { url: buscarUrl(resultado.json) });
+      if (!imagen) throw new Error('la API no devolvió una imagen');
+      await reply({ image: imagen, caption: '✨ ¡Imagen mejorada!' });
     } catch (e) {
       await reply({ text: `❌ No pude mejorar la imagen. (${e.message})` });
     }
