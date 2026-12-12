@@ -30,14 +30,12 @@ async function descargar(media, tipo) {
   return Buffer.concat(chunks);
 }
 
-// Descarga el webp y, si el sticker tiene sonido, también su audio (caché local o WhatsApp)
+// Descarga el webp y, si el sticker tiene sonido, también su audio. La copia citada casi nunca trae el audio,
+// así que primero se busca el guardado por fileSha256 (cuando el sticker llegó directo al grupo).
 async function cargarSticker(sticker) {
   const buffer = await descargar(sticker, 'sticker');
-  let ogg = null;
-  if (sticker.audioMessage) {
-    const hash = U.hashToHex(sticker.fileSha256);
-    ogg = AudioSticker.leerAudioSticker(hash)?.ogg || await descargar(sticker.audioMessage, 'audio');
-  }
+  const guardado = AudioSticker.leerAudioSticker(U.hashToHex(sticker.fileSha256))?.ogg;
+  const ogg = guardado || (sticker.audioMessage ? await descargar(sticker.audioMessage, 'audio') : null);
   return { buffer, ogg };
 }
 
