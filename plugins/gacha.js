@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const G = require('../lib/gacha');
 
-const USO_ADD = 'Uso: responde a una imagen con *!gacha add Nombre | Fuente | Valor | Genero | 1/N* (Valor puede ser un número o *random*; 1/N es opcional, por defecto 1/50)';
+const USO_ADD = 'Uso: responde a una imagen con *!gacha add Nombre | Fuente | Valor | Genero | 1/N* (Valor puede ser un número o *random*; 1/N es opcional, por defecto 1/500)';
 const USO = [
   'Uso:',
   '*!gacha on/off* (admins): activa o apaga el gacha en este grupo',
@@ -10,10 +10,11 @@ const USO = [
   '*!gacha add* (owner): registra una waifu respondiendo a una imagen',
   '*!gacha del <nombre>* (owner): borra una waifu personalizada en todos los grupos',
   '*!gacha edit <nombre> campo valor* (owner): cambia nombre, fuente, valor, genero o probabilidad',
+  '*!gacha ajustar* (owner): pasa a 1/500 las waifus con probabilidad menor a 1/150',
   '*!gacha list*: muestra las waifus registradas con su valor',
 ].join('\n');
 
-const USO_EDIT = 'Uso: *!gacha edit (nombre o ID) campo valor*\nCampos: nombre, fuente, valor, genero, probabilidad (1/N; vacío = 1/50)';
+const USO_EDIT = `Uso: *!gacha edit (nombre o ID) campo valor*\nCampos: nombre, fuente, valor, genero, probabilidad (1/N; vacío = 1/${G.DEN_PREDETERMINADO})`;
 
 const onOff = (texto) => {
   const v = texto?.toLowerCase();
@@ -57,6 +58,14 @@ module.exports = {
       return reply({ text: on
         ? '🧪 Modo test activado: la owner no tiene cooldowns y puede usar el gacha.'
         : '✅ Modo test desactivado: la owner ya no puede usar el gacha.' });
+    }
+
+    if (accion === 'ajustar') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede ajustar las probabilidades.' });
+      const cambiados = G.ajustarProbabilidades();
+      return reply({ text: cambiados
+        ? `🎲 ${cambiados} waifu(s) con probabilidad menor a 1/150 pasaron a 1/${G.DEN_PREDETERMINADO}.`
+        : `🎲 Ninguna waifu tiene probabilidad menor a 1/150; no cambió nada.` });
     }
 
     if (accion === 'del') {
@@ -119,7 +128,7 @@ module.exports = {
           if (!valorTexto || !Number.isInteger(nuevo) || nuevo < 0) return reply({ text: '❌ El valor debe ser un entero mayor o igual a 0, o *random*.' });
         }
       } else if (campo === 'probabilidad') {
-        // Vacío → por defecto (1/50)
+        // Vacío → por defecto
         const den = G.parseDenominador(valorTexto);
         if (den === null) return reply({ text: '❌ La probabilidad debe ser 1/N con N entero mayor o igual a 1 (ej. 1/100). Déjala vacía para la de por defecto.' });
         if (!G.probabilidadCabe(den, objetivo.id)) return reply({ text: '❌ Esa probabilidad hace que las personalizadas sumen más del 100 %. Baja el valor de N.' });
