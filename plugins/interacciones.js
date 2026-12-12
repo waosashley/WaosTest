@@ -7,7 +7,7 @@ async function enviarMedia(reply, resultado, caption, mentions) {
   if (resultado.buffer) {
     const mime = resultado.mimetype;
     if (mime === 'image/gif') return reply({ video: resultado.buffer, gifPlayback: true, caption, mentions });
-    if (mime.startsWith('video/')) return reply({ video: resultado.buffer, caption, mentions });
+    if (mime.startsWith('video/')) return reply({ video: resultado.buffer, gifPlayback: true, caption, mentions });
     if (mime.startsWith('image/')) return reply({ image: resultado.buffer, caption, mentions });
     throw new Error(`formato no soportado (${mime})`);
   }
@@ -15,7 +15,7 @@ async function enviarMedia(reply, resultado, caption, mentions) {
   const url = buscarUrl(resultado.json);
   if (!url) throw new Error('la API no devolvió un archivo');
   if (/\.gif(\?|$)/i.test(url)) return reply({ video: { url }, gifPlayback: true, caption, mentions });
-  if (/\.(mp4|webm|mkv)(\?|$)/i.test(url)) return reply({ video: { url }, caption, mentions });
+  if (/\.(mp4|webm|mkv)(\?|$)/i.test(url)) return reply({ video: { url }, gifPlayback: true, caption, mentions });
   return reply({ image: { url }, caption, mentions });
 }
 
