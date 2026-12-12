@@ -32,7 +32,7 @@ module.exports = {
     const audio = (contexto?.quotedMessage || msg.message || {}).audioMessage;
     if (!audio) return reply({ text: 'Uso: responde a un audio con *!instrumental*.' });
 
-    await reply({ text: '🎼 Separando la voz del instrumental...' });
+    await reply({ text: '🎼 Separando la voz del instrumental (puede tardar hasta un minuto)...' });
     const base = path.join(U.TMP_DIR, `instrumental-${Date.now()}`);
     const entrada = `${base}.in`;
     const salida = `${base}.mp3`;
@@ -48,10 +48,10 @@ module.exports = {
       if (urls.length === 0) throw new Error(`sin archivo en la respuesta: ${JSON.stringify(resultado.json).slice(0, 300)}`);
       for (const url of urls) {
         let res = null;
-        for (let intento = 1; intento <= 4; intento++) {
+        for (let intento = 1; intento <= 12; intento++) {
           res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(90000) });
           if (res.ok || res.status !== 404) break;
-          await new Promise(r => setTimeout(r, 5000));
+          await new Promise(r => setTimeout(r, 8000));
         }
         if (!res.ok) throw new Error(`no pude descargar el archivo (HTTP ${res.status})`);
         await reply({ audio: Buffer.from(await res.arrayBuffer()), mimetype: 'audio/mpeg' });
