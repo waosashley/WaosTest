@@ -1,5 +1,6 @@
 const BOT_TITLE = '✨ ASHPPIE_BOT_V1.3 ✨';
 const U = require('../lib/utils');
+const INTERACCIONES = require('../lib/interacciones');
 
 // Comandos ocultos: solo se muestran con !menu founder a la dueña principal. No están en CATEGORIES.
 const FOUNDER = [
@@ -151,6 +152,7 @@ const CATEGORIES = [
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
   ] },
+  { key: 'interacciones', title: '💞 Interacciones', items: INTERACCIONES.map(i => [`!${i.key} @usuario`, `!${i.alias} @usuario · ${i.g}`]) },
 ];
 
 const findCategory = key => CATEGORIES.find(c => c.key === key);
