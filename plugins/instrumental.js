@@ -46,7 +46,11 @@ module.exports = {
       if (resultado.buffer) return reply({ audio: resultado.buffer, mimetype: 'audio/mpeg' });
       const urls = todasLasUrls(resultado.json);
       if (urls.length === 0) throw new Error(`sin archivo en la respuesta: ${JSON.stringify(resultado.json).slice(0, 300)}`);
-      for (const url of urls) await reply({ audio: { url }, mimetype: 'audio/mpeg' });
+      for (const url of urls) {
+        const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(90000) });
+        if (!res.ok) throw new Error(`no pude descargar el archivo (HTTP ${res.status})`);
+        await reply({ audio: Buffer.from(await res.arrayBuffer()), mimetype: 'audio/mpeg' });
+      }
     } catch (e) {
       console.error('[INSTRUMENTAL]', e.message);
       await reply({ text: `❌ !instrumental falló: ${e.message}` });
