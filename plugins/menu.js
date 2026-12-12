@@ -119,6 +119,7 @@ const CATEGORIES = [
     ['!gacha del <nombre>', 'Owner: borra un personaje personalizado del gacha en todos los grupos'],
     ['!gacha edit <nombre> <campo> <valor>', 'Owner: cambia nombre, fuente, valor, genero o probabilidad (1/N) de un personalizado'],
     ['!gacha ajustar', 'Owner: pasa a 1/500 los personajes personalizados con probabilidad menor a 1/150'],
+    ['!gacha reset', 'Owner principal: reinicia el progreso del gacha en este grupo (dueños, valores, cooldowns)'],
     ['!gacha probs', 'Muestra el nombre y la probabilidad (1/N) de cada personaje personalizado'],
     ['!gacha on/off', 'Admins: activa o apaga el gacha en este grupo (apagado por defecto)'],
   ] },

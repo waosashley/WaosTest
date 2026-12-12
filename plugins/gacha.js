@@ -11,6 +11,7 @@ const USO = [
   '*!gacha del <nombre>* (owner): borra una waifu personalizada en todos los grupos',
   '*!gacha edit <nombre> campo valor* (owner): cambia nombre, fuente, valor, genero o probabilidad',
   '*!gacha ajustar* (owner): pasa a 1/500 las waifus con probabilidad menor a 1/150',
+  '*!gacha reset* (owner): reinicia el progreso del gacha en este grupo (dueños, valores, cooldowns)',
   '*!gacha list*: muestra las waifus registradas con su valor',
   '*!gacha probs*: muestra el nombre y la probabilidad (1/N) de cada waifu',
 ].join('\n');
@@ -74,6 +75,12 @@ module.exports = {
       return reply({ text: cambiados
         ? `🎲 ${cambiados} waifu(s) con probabilidad menor a 1/150 pasaron a 1/${G.DEN_PREDETERMINADO}.`
         : `🎲 Ninguna waifu tiene probabilidad menor a 1/150; no cambió nada.` });
+    }
+
+    if (accion === 'reset') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner principal puede reiniciar el gacha del grupo.' });
+      const externos = G.reiniciarGrupo(groupJid);
+      return reply({ text: `♻️ Gacha reiniciado en este grupo: sin personajes reclamados, valores de fábrica y ${externos} personaje(s) de AniList/RAWG borrados.` });
     }
 
     if (accion === 'del') {
