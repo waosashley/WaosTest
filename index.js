@@ -189,6 +189,9 @@ async function startBot() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    for (const m of messages) {
+      if (m.message?.interactiveResponseMessage || m.message?.buttonsResponseMessage) console.log('[DEBUG-BOTON]', type, m.key.remoteJid, Object.keys(m.message));
+    }
     if (type !== 'notify') return;
     const msg = messages[0];
     if (!msg.message || msg.key.fromMe) return;
