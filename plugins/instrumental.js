@@ -47,7 +47,12 @@ module.exports = {
       const urls = todasLasUrls(resultado.json);
       if (urls.length === 0) throw new Error(`sin archivo en la respuesta: ${JSON.stringify(resultado.json).slice(0, 300)}`);
       for (const url of urls) {
-        const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(90000) });
+        let res = null;
+        for (let intento = 1; intento <= 4; intento++) {
+          res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(90000) });
+          if (res.ok || res.status !== 404) break;
+          await new Promise(r => setTimeout(r, 5000));
+        }
         if (!res.ok) throw new Error(`no pude descargar el archivo (HTTP ${res.status})`);
         await reply({ audio: Buffer.from(await res.arrayBuffer()), mimetype: 'audio/mpeg' });
       }
