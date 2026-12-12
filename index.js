@@ -100,8 +100,9 @@ async function respaldarAudioBaneado(stickerMsg, mensaje, groupJid) {
 async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada, plantilla = U.STICKER_WARN_TEMPLATE) {
   try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[STICKER-DELETE]', e.message); }
   const sinAviso = entrada?.nowarn === true || U.stickerWarnsOff[groupJid];
-  if (sinAviso || !plantilla || U.isBotOwner(senderJid, msg.key.participantAlt)) return;
-  if (await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false)) return;
+  if (sinAviso || !plantilla) return;
+  const exentoDeAviso = U.isBotOwner(senderJid, msg.key.participantAlt) || await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false);
+  if (exentoDeAviso && !U.estaSinProteccion(senderJid, msg.key.participantAlt)) return;
   await sock.sendMessage(groupJid, {
     text: plantilla.replaceAll('{user}', U.userNum(senderJid)),
     mentions: [senderJid],
@@ -218,7 +219,7 @@ async function startBot() {
     let mentionOverride = null;
 
     const stickerMsg = AudioSticker.obtenerStickerMessage(msg.message);
-    const emisorEsOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
+    const emisorEsOwner = U.isBotOwner(senderJid, msg.key.participantAlt) && !U.estaSinProteccion(senderJid, msg.key.participantAlt);
     if (stickerMsg?.fileSha256) {
       const fileSha = U.hashToHex(stickerMsg.fileSha256);
       // Sticker con sonido que llega directo: se guarda su audio indexado por fileSha256 (así !tomp3 lo recupera al citarlo)
