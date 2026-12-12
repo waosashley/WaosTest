@@ -11,7 +11,7 @@ const MENU = '🧲 *¿Cómo quieres el sticker?*\n' +
   '1️⃣ Fotogramas al privado\n' +
   '2️⃣ Zip aquí en el chat\n' +
   '3️⃣ Cancelar\n' +
-  'Responde con *!robarsticker 1*, *2* o *3* (válido 10 min).';
+  'Responde *1*, *2* o *3* (válido 10 min).';
 
 // Sticker pendiente de elegir opción por "grupo:usuario": { datos, ts }
 const pendientes = new Map();
@@ -85,6 +85,19 @@ async function entregar({ sock, msg, groupJid, senderJid, reply }, { buffer, ogg
 module.exports = {
   name: 'robarsticker',
   public: true,
+  // Respuesta plana 1/2/3 del usuario que tiene el menú abierto (sin prefijo)
+  checkAnswer: async (sock, groupJid, senderJid, msg, text) => {
+    const opcion = (text || '').trim();
+    if (!['1', '2', '3'].includes(opcion)) return false;
+    const clave = `${groupJid}:${senderJid}`;
+    const pendiente = pendienteVigente(clave);
+    if (!pendiente) return false;
+    pendientes.delete(clave);
+    const ctx = { sock, msg, groupJid, senderJid, reply: c => sock.sendMessage(groupJid, c, { quoted: msg }) };
+    if (opcion === '3') await ctx.reply({ text: '🚫 Cancelado.' });
+    else await entregar(ctx, pendiente.datos, opcion);
+    return true;
+  },
   run: async (ctx) => {
     const { sock, msg, groupJid, senderJid, args, reply } = ctx;
     const opcion = (args || [])[0];

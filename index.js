@@ -29,6 +29,7 @@ const ImageBans = require('./lib/imagebans');
 const ImageHash = require('./lib/imagehash');
 const Trivia = require('./lib/trivia');
 const Minijuegos = require('./lib/minijuegos');
+const Robarsticker = require('./plugins/robarsticker');
 const Roulette = require('./lib/ruleta');
 const Conecta4 = require('./lib/conecta4');
 const Buckshot = require('./lib/buckshot');
@@ -73,6 +74,7 @@ for (const file of fs.readdirSync(pluginsDir)) {
 }
 
 const passiveHandlers = [
+  Robarsticker.checkAnswer,
   Trivia.checkAnswer,
   Minijuegos.checkAnswer,
   Roulette.handleBang,
