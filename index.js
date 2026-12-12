@@ -189,9 +189,6 @@ async function startBot() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    for (const m of messages) {
-      if (!m.message?.conversation && !m.message?.extendedTextMessage) console.log('[DEBUG-BOTON]', type, m.key.remoteJid, m.key.fromMe, Object.keys(m.message || {}));
-    }
     if (type !== 'notify') return;
     const msg = messages[0];
     if (!msg.message || msg.key.fromMe) return;
@@ -397,6 +394,7 @@ async function startBot() {
     // Voto en una encuesta del menú: se ejecuta el comando de la opción elegida
     if (!commandText && msg.message.pollUpdateMessage) commandText = Polls.getVotedCommand(msg);
     if (!commandText && msg.message.listResponseMessage) commandText = msg.message.listResponseMessage.singleSelectReply?.selectedRowId || null;
+    if (!commandText && msg.message.templateButtonReplyMessage) commandText = msg.message.templateButtonReplyMessage.selectedId || null;
     if (!commandText && msg.message.interactiveResponseMessage) {
       try { commandText = JSON.parse(msg.message.interactiveResponseMessage.nativeFlowResponseMessage?.paramsJson || '{}').id || null; } catch { commandText = null; }
     }
