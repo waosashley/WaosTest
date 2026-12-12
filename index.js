@@ -44,6 +44,7 @@ const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
 const Warns = require('./lib/warns');
+const BotBans = require('./lib/botbans');
 const AntiSpam = require('./lib/antispam');
 const StickerBans = require('./lib/stickerbans');
 const AutoRemove = require('./lib/autoremove');
@@ -398,6 +399,7 @@ async function startBot() {
     if (!plugin) return;
 
     const isOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
+    if (!isOwner && BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt)) return;
     if (U.blockedCmds[groupJid]?.includes(plugin.name) && !isOwner) {
       const blockedMsg = U.blockedCmdMsgs[groupJid]?.[plugin.name];
       if (blockedMsg) {
