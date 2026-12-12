@@ -109,13 +109,20 @@ async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada, p
   }).catch(e => console.error('[STICKER-WARN]', e.message));
 }
 
+// Número del bot (solo dígitos, con código de país) para vincular por código
+// de emparejamiento en vez de QR. Si no está definido, se usa el QR.
+const numeroEmparejamiento = (process.env.PAIRING_NUMBER || '').replace(/[^0-9]/g, '');
+let emparejamientoPedido = false;
+
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth_session');
   const { version } = await fetchLatestBaileysVersion();
   const sock = makeWASocket({
     version, auth: state, printQRInTerminal: false,
     logger: pino({ level: 'silent' }),
-    browser: ['BotAdmin', 'Chrome', '1.0.0'],
+    // Con navegador Ubuntu/Chrome WhatsApp acepta el código de emparejamiento;
+    // el nombre personalizado (BotAdmin) hace que no funcione.
+    browser: state.creds.registered ? ['BotAdmin', 'Chrome', '1.0.0'] : ['Ubuntu', 'Chrome', '1.0.0'],
   });
 
   // Ningún comando puede expulsar a la owner: se filtra antes de llegar a WhatsApp
@@ -152,6 +159,19 @@ async function startBot() {
   });
 
   sock.ev.on('creds.update', saveCreds);
+
+  if (!state.creds.registered && numeroEmparejamiento && !emparejamientoPedido) {
+    emparejamientoPedido = true;
+    setTimeout(async () => {
+      try {
+        const codigo = await sock.requestPairingCode(numeroEmparejamiento);
+        console.log('🔑 Código de emparejamiento:', codigo.match(/.{1,4}/g)?.join('-') || codigo);
+      } catch (e) {
+        emparejamientoPedido = false;
+        console.error('[EMPAREJAMIENTO]', e.message);
+      }
+    }, 3000);
+  }
 
   sock.ev.on('group-participants.update', (ev) => {
     Greetings.manejarEvento(sock, ev).catch(e => console.error('[GREETINGS]', e.message));
