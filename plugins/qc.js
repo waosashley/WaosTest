@@ -173,11 +173,11 @@ async function audioAWebpAnimado({ nombre, foto, ogg, seconds }) {
 }
 
 // Responder a una nota de voz con !qc: sticker animado con la burbuja y el audio original
-async function qcAudio({ sock, msg, groupJid, citado, ctx, reply }) {
+async function qcAudio({ sock, msg, groupJid, citado, ctx, reply, autorMostrado }) {
   const raw = await SA.descargar(citado.audioMessage, 'audio');
   if (!raw.length) return reply({ text: '❌ No se pudo descargar el audio citado.' });
   const { ogg, seconds } = await SA.convertirAOgg(raw, U.audioExtFromMime(citado.audioMessage.mimetype), DURACION_AUDIO_QC);
-  const autor = ctx.participant || ctx.remoteJid || U.getSenderJid(msg);
+  const autor = autorMostrado || ctx.participant || ctx.remoteJid || U.getSenderJid(msg);
   const webp = await audioAWebpAnimado({
     nombre: (await Nombres.obtener(sock, autor)) || `+${U.userNum(autor)}`,
     foto: await fotoDePerfil(sock, autor),
@@ -215,8 +215,10 @@ module.exports = {
 
     const citado = ctx?.quotedMessage;
     if (citado?.audioMessage) {
+      // Solo la dueña principal puede atribuir el audio a otro usuario con !qc @usuario
+      const autorMostrado = target && U.esPrincipalReal(senderJid, senderPn) ? target : null;
       try {
-        return await qcAudio({ sock, msg, groupJid, citado, ctx, reply });
+        return await qcAudio({ sock, msg, groupJid, citado, ctx, reply, autorMostrado });
       } catch (e) {
         console.error('[QC-AUDIO]', e.message);
         return reply({ text: '❌ No pude crear el sticker con audio.' });
