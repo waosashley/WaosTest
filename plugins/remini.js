@@ -20,11 +20,14 @@ module.exports = {
     if (!imagen) return reply({ text: 'Uso: responde a una imagen con *!remini* (o envía una imagen con *!remini* en el pie de foto).' });
     if (!/image\/(jpe?g|png)/.test(imagen.mimetype || '')) return reply({ text: '❌ Solo puedo mejorar imágenes JPG o PNG.' });
 
+    const clave = process.env.STELLARWA_KEY;
+    if (!clave) return reply({ text: '❌ !remini no está configurado: falta la variable STELLARWA_KEY en el servidor.' });
+
     await reply({ text: '✨ Mejorando la imagen, esto puede tardar un poco...' });
     try {
       const entrada = await descargar(imagen);
       const url = await subirArchivo(entrada, 'image/jpeg', 'jpg');
-      const res = await fetch(`https://api.stellarwa.xyz/tools/upscale?url=${encodeURIComponent(url)}&key=BrunoSobrino`, {
+      const res = await fetch(`https://api.stellarwa.xyz/tools/upscale?url=${encodeURIComponent(url)}&key=${encodeURIComponent(clave)}`, {
         headers: { accept: 'image/*', 'User-Agent': UA },
         signal: AbortSignal.timeout(90000),
       });
