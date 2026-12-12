@@ -43,6 +43,7 @@ const Scheduler = require('./lib/scheduler');
 const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
+const Warns = require('./lib/warns');
 const AntiSpam = require('./lib/antispam');
 const StickerBans = require('./lib/stickerbans');
 const AutoRemove = require('./lib/autoremove');
@@ -353,6 +354,11 @@ async function startBot() {
         || await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false);
       if (!exento) {
         try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[ANTILINK]', e.message); }
+        const { total } = await Warns.advertir(sock, groupJid, senderJid);
+        await sock.sendMessage(groupJid, {
+          text: `⚠️ @${senderJid.split('@')[0]} enlace no autorizado (advertencia ${total}/${Warns.LIMITE}).\n🤖 Moderación automática`,
+          mentions: [senderJid],
+        }).catch(() => {});
         return;
       }
     }
