@@ -147,11 +147,11 @@ const CATEGORIES = [
     ['!cooldown', 'Quita el cooldown de buscaminas (solo creadora)'],
     ['!ping', 'Comprueba si el bot responde'],
     ['!menu', 'Este menú'],
+    ['!lyrics <canción> <artista>', 'Busca la letra de una canción (alias !letra)'],
   ] },
   { key: 'ia', title: '🧠 IA y HD', items: [
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
-    ['!horny2 @usuario', 'Imagen horny con la foto de perfil (de ti o de @usuario)'],
   ] },
   { key: 'interacciones', title: '💞 Interacciones', items: INTERACCIONES.map(i => [`!${i.key} @usuario`, `!${i.alias} @usuario · ${i.g}`]) },
 ];
