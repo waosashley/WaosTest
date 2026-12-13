@@ -21,6 +21,7 @@ module.exports = {
         : '✅ Modo test del mercado desactivado.' });
     }
     if (!E.activa(groupJid)) return;
+    if ((args[0] || '').toLowerCase() === 'tutorial') return reply({ text: M.tutorial() });
     await M.refrescarMiembros(sock, groupJid);
     return reply({ text: M.resumenGrupo(groupJid) });
   },
