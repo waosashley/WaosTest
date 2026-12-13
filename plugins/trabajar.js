@@ -1,6 +1,5 @@
 const E = require('../lib/economy');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
 
 // {m} = monedas ganadas
 const TRABAJOS = [
@@ -60,7 +59,7 @@ module.exports = {
   public: true,
   aliases: ['trabajar', 'work'],
   run: async ({ groupJid, senderJid, msg, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
     const p = E.perfil(groupJid, senderJid, msg.pushName);
     const espera = E.restante(p.ultimoTrabajo, E.TRABAJO_MS);
     if (espera > 0) return reply({ text: `😴 Estás cansado. Puedes volver a trabajar en ${E.formatoTiempo(espera)}.` });

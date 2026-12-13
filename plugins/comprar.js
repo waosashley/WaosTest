@@ -1,14 +1,13 @@
 const E = require('../lib/economy');
 const M = require('../lib/mercado');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
 
 module.exports = {
   name: 'comprar',
   public: true,
   aliases: [],
   run: async ({ groupJid, senderJid, msg, args, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
     const [clave, cantidad] = args;
     const n = Number(cantidad);
     if (!clave || !Number.isInteger(n) || n <= 0) return reply({ text: 'Uso: *!comprar <empresa> <cantidad>*. Mira las empresas con *!mercado*.' });

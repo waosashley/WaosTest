@@ -1,6 +1,5 @@
 const E = require('../lib/economy');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
 
 // {m} = monedas en juego. Ninguno dice si fue bueno o malo: el número y la frase hablan solos.
 const EXITOS = [
@@ -81,7 +80,7 @@ module.exports = {
   public: true,
   aliases: ['crimen'],
   run: async ({ groupJid, senderJid, msg, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
     const p = E.perfil(groupJid, senderJid, msg.pushName);
     const espera = E.restante(p.ultimoCrimen, E.CRIMEN_MS);
     if (espera > 0) return reply({ text: `🚓 La policía sigue buscándote. Puedes intentarlo otra vez en ${E.formatoTiempo(espera)}.` });

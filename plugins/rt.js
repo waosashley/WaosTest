@@ -1,6 +1,5 @@
 const E = require('../lib/economy');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
 const ROJOS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 const COLORES = {
   black: 'negro', negro: 'negro', red: 'rojo', rojo: 'rojo',
@@ -12,7 +11,7 @@ module.exports = {
   public: true,
   aliases: ['ruleta', 'roulette'],
   run: async ({ groupJid, senderJid, msg, args, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
     const color = COLORES[(args[0] || '').toLowerCase()];
     if (!color || !args[1]) return reply({ text: 'Uso: *!rt black <monedas>* o *!rt red <monedas>*. Acierta el color y duplicas. El 0 verde gana la casa.' });
     E.perfil(groupJid, senderJid, msg.pushName);

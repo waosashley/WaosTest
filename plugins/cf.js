@@ -1,13 +1,12 @@
 const E = require('../lib/economy');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
 
 module.exports = {
   name: 'cf',
   public: true,
   aliases: ['cara', 'coinflip'],
   run: async ({ groupJid, senderJid, msg, args, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
     if (!args[0]) return reply({ text: 'Uso: *!cf <monedas>* o *!cf all*. Cara duplicas la apuesta, cruz lo pierdes.' });
     E.perfil(groupJid, senderJid, msg.pushName);
     const saldo = E.perfil(groupJid, senderJid).saldo;

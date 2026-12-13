@@ -1,13 +1,12 @@
 const E = require('../lib/economy');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
 
 module.exports = {
   name: 'rob',
   public: true,
   aliases: ['robar'],
   run: async ({ groupJid, senderJid, senderPn, msg, getTarget, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
     const victima = getTarget();
     if (!victima) return reply({ text: 'Uso: !rob @usuario (se roba de su cartera, no del banco)' });
     if (victima === senderJid) return reply({ text: '🤨 No puedes robarte a ti mismo.' });

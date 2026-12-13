@@ -1,7 +1,6 @@
 const E = require('../lib/economy');
 const M = require('../lib/mercado');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
 const USO = 'Uso: *!orden comprar <empresa> <cantidad> <precio>* (compra si baja a ese precio)\n*!orden vender <empresa> <cantidad> <precio>* (stop-loss: vende si baja de ese precio)\n*!orden ver* · *!orden cancelar <id>*';
 
 module.exports = {
@@ -9,7 +8,7 @@ module.exports = {
   public: true,
   aliases: ['ordenes'],
   run: async ({ groupJid, senderJid, msg, args, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
     const sub = (args[0] || '').toLowerCase();
     if (sub === 'ver' || sub === '') return reply({ text: M.listarOrdenes(groupJid, senderJid) });
     if (sub === 'cancelar') {
