@@ -33,6 +33,7 @@ const CATEGORIES = [
     ['!banwordgroup', 'Prohíbe una palabra en todo el grupo'],
     ['!unbanwordgroup', 'Quita una palabra prohibida del grupo'],
     ['!listbanwords', 'Lista las palabras prohibidas'],
+    ['!check', 'Responde a un mensaje para ver por qué está baneado'],
   ] },
   { key: 'stickers', title: '🎭 Stickers', items: [
     ['!bansticker', 'Prohíbe un sticker (admins en su grupo; owners en su grupo con "group", o en todos con "community"/"com"; responde al sticker; añade nowarn para no dar #warn)'],
