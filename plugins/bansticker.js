@@ -11,9 +11,10 @@ module.exports = {
   run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const owner = U.isBotOwner(senderJid, senderPn);
     if (!owner && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o owners pueden banear stickers.' });
-    // Owners: "group" = solo este grupo; "community"/"com"/"global" = todos los grupos
+    // Owners: sin ámbito o "group" = este grupo; "comunidad"/"community"/"com" = grupos de esta comunidad; "global" = todos los grupos
     const alcanceArgs = (args || []).map(a => a.toLowerCase());
-    const global = owner && alcanceArgs.some(a => ['global', 'community', 'com'].includes(a));
+    const global = owner && alcanceArgs.includes('global');
+    const comunidadAlcance = owner && !global && alcanceArgs.some(a => ['comunidad', 'community', 'com'].includes(a));
     const nowarn = (args || []).some(a => a.toLowerCase() === 'nowarn');
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const sticker = obtenerStickerMessage(q);
@@ -54,7 +55,11 @@ module.exports = {
       } catch (e) { console.error('[BANSTICKER-HUELLA]', e.message); }
     }
     const hashes = [fileSha, contentHash, audioSha, huellaGuardada ? `fp:${fileSha}` : null].filter(Boolean);
+    let comunidad = null;
+    if (comunidadAlcance) comunidad = await U.comunidadDe(sock, groupJid).catch(() => null);
     if (global) StickerBans.banearGlobal(hashes, entrada);
+    else if (comunidadAlcance && comunidad) StickerBans.banearComunidad(comunidad, hashes, entrada);
+    else if (comunidadAlcance) return reply({ text: '❌ Este grupo no pertenece a una comunidad.' });
     else StickerBans.banearGrupo(groupJid, hashes, entrada);
     const ctx = msg.message?.extendedTextMessage?.contextInfo;
     if (ctx?.stanzaId) {
@@ -63,7 +68,7 @@ module.exports = {
         delete: { remoteJid: groupJid, fromMe: esBot, id: ctx.stanzaId, participant: ctx.participant },
       }).catch(e => console.error('[BANSTICKER-DELETE]', e.message));
     }
-    const alcance = global ? 'en todos los grupos (comunidad)' : 'en este grupo';
+    const alcance = global ? 'en todos los grupos y comunidades' : comunidadAlcance ? 'en la comunidad de este grupo' : 'en este grupo';
     const estado = !contentHash ? 'sin webp (no se pudo descargar)' : audioGuardado ? 'con audio guardado' : 'sin audio detectado';
     return reply({ text: `🚫 Sticker baneado ${alcance} (${estado}).` });
   },
