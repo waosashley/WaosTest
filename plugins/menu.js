@@ -115,6 +115,7 @@ const CATEGORIES = [
     ['!acciones comprar <empresa> <dinero>', 'Compra acciones con dinero (ej: !acciones comprar cyber 5000, o all)'],
     ['!empresa valor <clave>', 'Valor de la empresa en el grupo y precio por acción'],
     ['!empresa add/quitar <clave>', 'Admins: añade o quita una empresa del mercado del grupo'],
+    ['!mercado test on/off', 'Owner: sin esperas al vender ni transferir (modo test)'],
     ['!mercado', 'Precios de hoy, actividad del grupo y % repartido de cada empresa (alias !bolsa)'],
     ['!misacciones', 'Tus acciones: cuántas, % de la empresa, valor, costo, P/L y dividendos'],
     ['!acciones vender <empresa> <cantidad|%|all>', 'Vende acciones al mercado del grupo (comisión 5 %)'],
