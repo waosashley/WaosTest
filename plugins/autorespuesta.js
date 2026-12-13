@@ -1,11 +1,19 @@
 const AR = require('../lib/autoreply');
+const U = require('../lib/utils');
 
-const USO = 'Uso (admins):\n*!autorespuesta palabra | respuesta*\n*!autorespuesta del palabra*\n*!autorespuesta list*';
+const USO = 'Uso (admins):\n*!autorespuesta palabra | respuesta*\n*!autorespuesta @usuario | respuesta*\n*!autorespuesta del palabra*\n*!autorespuesta list*';
+
+// Si la palabra empieza con una mención, la regla se activa al mencionar a ese usuario
+function resolverPalabra(palabra, msg) {
+  const mencionado = U.getMentionedJid(msg);
+  if (mencionado && palabra.trim().startsWith('@')) return `@${U.userNum(mencionado)}`;
+  return palabra.trim();
+}
 
 module.exports = {
   name: 'autorespuesta',
   aliases: ['ar'],
-  run: async ({ groupJid, isAdmin, args, reply }) => {
+  run: async ({ groupJid, isAdmin, args, reply, msg }) => {
     if (!isAdmin) return;
     const sub = (args[0] || '').toLowerCase();
 
@@ -16,17 +24,18 @@ module.exports = {
     }
 
     if (sub === 'del') {
-      const palabra = args.slice(1).join(' ').trim();
+      const palabra = resolverPalabra(args.slice(1).join(' '), msg);
       if (!palabra) return reply({ text: 'Uso: !autorespuesta del <palabra>' });
       if (!AR.quitar(groupJid, palabra)) return reply({ text: `ℹ️ "${palabra}" no está en la lista.` });
       return reply({ text: `✅ Quitada: "${palabra}".` });
     }
 
     const texto = args.join(' ');
-    const [palabra, ...resto] = texto.split('|');
+    const [crudo, ...resto] = texto.split('|');
+    const palabra = resolverPalabra(crudo, msg);
     const respuesta = resto.join('|').trim();
-    if (!palabra?.trim() || !respuesta) return reply({ text: USO });
-    AR.agregar(groupJid, palabra.trim(), respuesta);
-    return reply({ text: `✅ Cuando alguien diga "${palabra.trim()}", responderé.` });
+    if (!palabra || !respuesta) return reply({ text: USO });
+    AR.agregar(groupJid, palabra, respuesta);
+    return reply({ text: `✅ Cuando alguien diga "${palabra}", responderé.` });
   },
 };
