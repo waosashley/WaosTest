@@ -6,7 +6,7 @@ const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la 
 module.exports = {
   name: 'mercado',
   public: true,
-  aliases: ['acciones', 'bolsa'],
+  aliases: ['bolsa'],
   run: async ({ groupJid, reply }) => {
     if (!E.activa(groupJid)) return reply({ text: APAGADA });
     return reply({ text: M.resumenGrupo(groupJid) });
