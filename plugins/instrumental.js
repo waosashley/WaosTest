@@ -41,9 +41,16 @@ module.exports = {
       if (!ff.FFMPEG) throw new Error('ffmpeg no está instalado en el servidor');
       fs.writeFileSync(entrada, await descargar(audio, 'audio'));
       await ff.runFFmpeg(['-i', entrada, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', salida], '-');
-      const enlace = await subirArchivo(fs.readFileSync(salida), 'audio/mpeg', 'mp3');
+      const audioMp3 = fs.readFileSync(salida);
       const inicio = Date.now();
-      const resultado = await consultar('/tools/vocalremover', { url: enlace });
+      let resultado;
+      try {
+        resultado = await consultar('/tools/vocalremover', {}, { buffer: audioMp3, mime: 'audio/mpeg', nombre: 'audio.mp3' });
+      } catch (e) {
+        console.warn('[INSTRUMENTAL] envío directo falló, subiendo por URL:', e.message);
+        const enlace = await subirArchivo(audioMp3, 'audio/mpeg', 'mp3');
+        resultado = await consultar('/tools/vocalremover', { url: enlace });
+      }
 
       if (resultado.buffer) return reply({ audio: resultado.buffer, mimetype: 'audio/mpeg' });
       const urls = todasLasUrls(resultado.json);
