@@ -35,6 +35,9 @@ module.exports = {
     const palabra = resolverPalabra(crudo, msg);
     const respuesta = resto.join('|').trim();
     if (!palabra || !respuesta) return reply({ text: USO });
+    if (!palabra.startsWith('@') && !AR.esPalabraValida(palabra)) {
+      return reply({ text: '⚠️ La palabra debe tener letras o números (no solo emojis o signos).' });
+    }
     // Menciones usadas en la respuesta: WhatsApp las escribe como @número en el texto y necesitan el array mentions para mostrar el nombre
     const mentions = (msg.message?.extendedTextMessage?.contextInfo?.mentionedJid || [])
       .filter(jid => respuesta.includes(`@${U.userNum(jid)}`));
