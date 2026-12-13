@@ -10,8 +10,9 @@ module.exports = {
   name: 'acciones',
   public: true,
   aliases: [],
-  run: async ({ groupJid, senderJid, msg, args, getTarget, reply }) => {
+  run: async ({ sock, groupJid, senderJid, msg, args, getTarget, reply }) => {
     if (!E.activa(groupJid)) return;
+    await M.refrescarMiembros(sock, groupJid);
     const sub = (args[0] || '').toLowerCase();
     E.perfil(groupJid, senderJid, msg.pushName);
 
