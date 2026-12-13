@@ -19,17 +19,17 @@ module.exports = {
       }
     }
 
-    const palabra = args.join(' ').trim();
-    if (!palabra) return reply({ text: 'Uso: !banwordgroup <palabra>  (o !bwg <palabra>)' });
+    const palabra = U.parsearPalabraBaneada(args.join(' '));
+    if (!palabra || palabra === '""') return reply({ text: 'Uso: !banwordgroup <palabra o "frase exacta">  (o !bwg <palabra>)' });
 
     const list = U.groupBannedWords[groupJid] || [];
     const nueva = U.normalizeText(palabra);
     if (list.some(w => U.normalizeText(w) === nueva)) {
-      return reply({ text: `ℹ️ "${palabra}" ya está baneada en este grupo.` });
+      return reply({ text: `ℹ️ ${palabra} ya está baneada en este grupo.` });
     }
 
     U.groupBannedWords[groupJid] = [...list, palabra];
     U.saveJSON('groupBannedWords.json', U.groupBannedWords);
-    return reply({ text: `✅ Palabra baneada en este grupo: "${palabra}"` });
+    return reply({ text: `✅ Palabra baneada en este grupo: ${palabra}` });
   },
 };
