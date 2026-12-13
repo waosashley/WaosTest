@@ -27,6 +27,7 @@ const AudioFp = require('./lib/audiofp');
 const StickerHash = require('./lib/stickerhash');
 const ImageBans = require('./lib/imagebans');
 const ImageHash = require('./lib/imagehash');
+const AudioBans = require('./lib/audiobans');
 const Trivia = require('./lib/trivia');
 const Minijuegos = require('./lib/minijuegos');
 const Robarsticker = require('./plugins/robarsticker');
@@ -318,6 +319,17 @@ async function startBot() {
         commandText = U.getPrefix() + entry.cmd.slice(1);
         if (ctx?.participant) mentionOverride = ctx.participant;
       }
+    }
+
+    // Audio baneado (!banaudio): se borra el mensaje de audio, sin #warn
+    const audioMsg = msg.message.audioMessage;
+    if (audioMsg && !emisorEsOwner) {
+      try {
+        if (await AudioBans.baneoDeAudio(groupJid, audioMsg)) {
+          await sock.sendMessage(groupJid, { delete: msg.key }).catch(e => console.error('[AUDIO-DELETE]', e.message));
+          return;
+        }
+      } catch (e) { console.error('[AUDIO-BANEADO]', e.message); }
     }
 
     const imagenMsg = msg.message.imageMessage;
