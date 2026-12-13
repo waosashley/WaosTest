@@ -1,7 +1,7 @@
 const E = require('../lib/economy');
 const M = require('../lib/mercado');
 
-const USO = 'Uso: *!empresa list* · *!empresa info <clave>* · *!empresa add* (este grupo se registra como empresa; admins) · *!empresa quitar* (este grupo deja de cotizar; admins)';
+const USO = 'Uso: *!empresa list* · *!empresa info <clave>* · *!empresa add <clave>* (ej: !empresa add PClub; admins) · *!empresa quitar* (este grupo deja de cotizar; admins)';
 
 module.exports = {
   name: 'empresa',
@@ -13,9 +13,9 @@ module.exports = {
     // Registrar o dar de baja el grupo funciona aunque la economía esté apagada
     if (sub === 'add' || sub === 'registrar') {
       if (!isAdmin) return reply({ text: '🔒 Solo los admins pueden registrar el grupo como empresa.' });
-      const r = await M.registrar(sock, groupJid);
+      const r = await M.registrar(sock, groupJid, args.slice(1).join(' '));
       if (r.error) return reply({ text: `❌ ${r.error}` });
-      if (r.nueva) return reply({ text: `🏢 *${r.nombre}* (\`${r.clave}\`) ya es una empresa. Su precio sube o baja con los integrantes y la actividad del grupo.` });
+      if (r.nueva) return reply({ text: `🏢 *${r.nombre}* (clave \`${r.clave}\`) ya es una empresa. Su precio sube o baja con los integrantes y la actividad del grupo.` });
       if (r.reactivada) return reply({ text: `✅ *${r.nombre}* vuelve a cotizar.` });
       return reply({ text: `ℹ️ Este grupo ya es la empresa *${r.nombre}*.` });
     }
