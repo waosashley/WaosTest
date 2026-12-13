@@ -1,7 +1,7 @@
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const fs = require('fs');
 const path = require('path');
-const subirArchivo = require('../lib/uploadimage');
+const { exponerBuffer } = require('../lib/tunel');
 const { consultar } = require('../lib/stellarwa');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
@@ -41,9 +41,14 @@ module.exports = {
       if (!ff.FFMPEG) throw new Error('ffmpeg no está instalado en el servidor');
       fs.writeFileSync(entrada, await descargar(audio, 'audio'));
       await ff.runFFmpeg(['-i', entrada, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', salida], '-');
-      const enlace = await subirArchivo(fs.readFileSync(salida), 'audio/mpeg', 'mp3');
+      const tunel = await exponerBuffer(fs.readFileSync(salida), 'audio/mpeg');
       const inicio = Date.now();
-      const resultado = await consultar('/tools/vocalremover', { url: enlace });
+      let resultado;
+      try {
+        resultado = await consultar('/tools/vocalremover', { url: tunel.url });
+      } finally {
+        tunel.cerrar();
+      }
 
       if (resultado.buffer) return reply({ audio: resultado.buffer, mimetype: 'audio/mpeg' });
       const urls = todasLasUrls(resultado.json);
