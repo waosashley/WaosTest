@@ -155,6 +155,7 @@ const CATEGORIES = [
   ] },
   { key: 'ia', title: '🧠 IA y HD', items: [
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
+    ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
   ] },
   { key: 'interacciones', title: '💞 Interacciones', items: INTERACCIONES.map(i => [`!${i.key} @usuario`, `!${i.alias} @usuario · ${i.g}`]) },
