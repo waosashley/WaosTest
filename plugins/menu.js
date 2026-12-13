@@ -108,7 +108,7 @@ const CATEGORIES = [
     ['!pay @usuario <monedas>', 'Transfiere monedas de tu cartera (también !pay <monedas> @usuario)'],
     ['!baltop', 'Top de monedas del grupo (alias !ranking)'],
     ['!dep', 'Mete monedas en el banco: !dep <cantidad> o !dep all (alias !d)'],
-    ['!retirar', 'Saca monedas del banco: !retirar <cantidad> o all (alias !ret)'],
+    ['!retirar', 'Saca monedas del banco: !retirar <cantidad> o all / todo (alias !ret, !with all)'],
     ['!rob', 'Roba monedas de la cartera de @usuario, cada 1 h (alias !robar)'],
   ] },
   { key: 'mercado', title: '📈 Mercado', items: [
