@@ -38,6 +38,8 @@ const CATEGORIES = [
   { key: 'stickers', title: '🎭 Stickers', items: [
     ['!bansticker', 'Prohíbe un sticker (admins en su grupo; owners en su grupo con "group", o en todos con "community"/"com"; responde al sticker; añade nowarn para no dar #warn)'],
     ['!unbansticker', 'Quita la prohibición (solo dueña; responde al sticker)'],
+    ['!banaudio', 'Prohíbe el audio de un sticker o un audio (responde a él; no borra la imagen; owners: "global"/"com" = todos los grupos)'],
+    ['!unbanaudio', 'Quita la prohibición de un audio (responde al sticker o al audio)'],
     ['!banimagen', 'Prohíbe una imagen (responde a la imagen; dueña en todos los grupos, admins en el suyo; nowarn = sin #warn)'],
     ['!unbanimagen', 'Quita la prohibición de una imagen (responde a la imagen)'],
     ['!bannedimages', 'Te envía en privado las imágenes baneadas del grupo (admins)'],
@@ -173,6 +175,8 @@ const PARAMS_TEXT = `*Comandos con parámetros*
 !unbanword @usuario — quita prohibiciones
 !bansticker (responder sticker) — prohíbe sticker (owners: "group" = este grupo; "community"/"com" = todos los grupos; "nowarn" = sin #warn)
 !unbansticker (responder sticker) — lo quita (solo dueña)
+!banaudio (responder sticker o audio) — prohíbe solo el audio ("global" = todos los grupos)
+!unbanaudio (responder sticker o audio) — quita el baneo de audio
 !stickerwarns on|off — activa/desactiva los #warn por stickers baneados en el grupo
 !addcmd !comando (responder sticker) — registra sticker
 !delcmd (responder sticker) — elimina comando
