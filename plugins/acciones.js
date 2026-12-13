@@ -1,7 +1,6 @@
 const E = require('../lib/economy');
 const M = require('../lib/mercado');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
 const USO = 'Uso:\n*!acciones comprar <empresa> <dinero|all>* (ej: !acciones comprar cyber 5000)\n*!acciones vender <empresa> <cantidad|%|all>* (ej: !acciones vender cyber 100)\n*!acciones transferir <empresa> <cantidad|%> @usuario* (ej: 0.002%)';
 const TRANSFERIR = ['transferir', 'transfer', 'trans'];
 const COMPRAR = ['comprar', 'buy'];
@@ -12,7 +11,7 @@ module.exports = {
   public: true,
   aliases: [],
   run: async ({ groupJid, senderJid, msg, args, getTarget, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
     const sub = (args[0] || '').toLowerCase();
     E.perfil(groupJid, senderJid, msg.pushName);
 
