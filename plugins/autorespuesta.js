@@ -35,7 +35,10 @@ module.exports = {
     const palabra = resolverPalabra(crudo, msg);
     const respuesta = resto.join('|').trim();
     if (!palabra || !respuesta) return reply({ text: USO });
-    AR.agregar(groupJid, palabra, respuesta);
+    // Menciones usadas en la respuesta: WhatsApp las escribe como @número en el texto y necesitan el array mentions para mostrar el nombre
+    const mentions = (msg.message?.extendedTextMessage?.contextInfo?.mentionedJid || [])
+      .filter(jid => respuesta.includes(`@${U.userNum(jid)}`));
+    AR.agregar(groupJid, palabra, respuesta, mentions);
     return reply({ text: `✅ Cuando alguien diga "${palabra}", responderé.` });
   },
 };
