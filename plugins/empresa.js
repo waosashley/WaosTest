@@ -14,8 +14,8 @@ module.exports = {
     if (sub === 'valor' || sub === 'info') {
       const r = M.valorEmpresa(groupJid, args[1]);
       if (r.error) return reply({ text: `❌ ${r.error}` });
-      if (r.imagen) return reply({ image: r.imagen, caption: r.texto });
-      return reply({ text: r.texto });
+      if (r.imagen) return reply({ image: r.imagen, caption: r.texto, mentions: r.mentions });
+      return reply({ text: r.texto, mentions: r.mentions });
     }
     if (sub !== 'add' && sub !== 'quitar') return reply({ text: USO });
     if (!isAdmin) return reply({ text: '🔒 Solo los admins pueden cambiar las empresas del grupo.' });
