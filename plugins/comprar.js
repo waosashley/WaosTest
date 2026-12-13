@@ -6,8 +6,9 @@ module.exports = {
   name: 'comprar',
   public: true,
   aliases: [],
-  run: async ({ groupJid, senderJid, msg, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, msg, args, reply }) => {
     if (!E.activa(groupJid)) return;
+    await M.refrescarMiembros(sock, groupJid);
     const [clave, cantidad] = args;
     const n = Number(cantidad);
     if (!clave || !Number.isInteger(n) || n <= 0) return reply({ text: 'Uso: *!comprar <empresa> <cantidad>*. Mira las empresas con *!mercado*.' });
