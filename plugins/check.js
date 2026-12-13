@@ -3,6 +3,8 @@ const StickerBans = require('../lib/stickerbans');
 const StickerHash = require('../lib/stickerhash');
 const ImageBans = require('../lib/imagebans');
 const ImageHash = require('../lib/imagehash');
+const AudioBans = require('../lib/audiobans');
+const { obtenerStickerMessage, obtenerAudioSticker } = require('../lib/audiosticker');
 
 // Replica las mismas comprobaciones que index.js aplica antes de borrar un mensaje
 module.exports = {
@@ -30,10 +32,18 @@ module.exports = {
     }
 
     try {
-      if (q.stickerMessage?.fileSha256) {
-        const buffer = await U.downloadStickerBuffer(q.stickerMessage);
+      const audio = obtenerAudioSticker(q) || q.audioMessage || null;
+      if (await AudioBans.baneoDeAudio(groupJid, audio)) {
+        motivos.push('Audio baneado (comando !banaudio) → quítalo con !unbanaudio respondiendo al sticker o al audio. Si está baneado globalmente, solo la dueña lo quita en todos los grupos');
+      }
+    } catch (e) { console.error('[CHECK-AUDIO]', e.message); }
+
+    const sticker = obtenerStickerMessage(q);
+    try {
+      if (sticker?.fileSha256) {
+        const buffer = await U.downloadStickerBuffer(sticker);
         const hashes = [
-          U.hashToHex(q.stickerMessage.fileSha256),
+          U.hashToHex(sticker.fileSha256),
           U.sha256Hex(buffer),
           ...(await StickerHash.esBaneadoVisual(buffer)),
         ];
