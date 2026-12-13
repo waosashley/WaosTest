@@ -1,7 +1,7 @@
 const E = require('../lib/economy');
 const M = require('../lib/mercado');
 
-const USO = 'Uso: *!empresa list* · *!empresa info <clave>* · *!empresa add <clave>* · *!empresa quitar <clave>* (admins)';
+const USO = 'Uso: *!empresa list* · *!empresa info <clave>* · *!empresa add <clave o nombre>* (la crea si no existe) · *!empresa quitar <clave>* (admins)';
 
 module.exports = {
   name: 'empresa',
@@ -21,7 +21,12 @@ module.exports = {
     if (!isAdmin) return reply({ text: '🔒 Solo los admins pueden cambiar las empresas del grupo.' });
     if (!E.activa(groupJid)) return;
 
-    const clave = M.claveDe(args[1]);
+    let clave = M.claveDe(args.slice(1).join(' '));
+    if (!clave && sub === 'add') {
+      const nueva = M.crearEmpresa(args.slice(1).join(' '));
+      if (nueva.error) return reply({ text: `❌ ${nueva.error}` });
+      clave = nueva.clave;
+    }
     if (!clave) return reply({ text: `❌ No existe esa empresa. ${USO}` });
     if (sub === 'add') {
       const meta = await sock.groupMetadata(groupJid).catch(() => null);
