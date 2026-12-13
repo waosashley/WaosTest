@@ -1,4 +1,4 @@
-// Vuelca en los logs la estructura del mensaje citado (tipo, autor, ids y contenido) para entender cómo viene en Baileys
+// Genera un txt con la estructura del mensaje citado y lo envía al privado de quien usa el comando
 function replacer(_, valor) {
   if (Buffer.isBuffer(valor) || valor instanceof Uint8Array) return `<bytes ${valor.length}>`;
   if (typeof valor === 'bigint') return valor.toString();
@@ -7,22 +7,42 @@ function replacer(_, valor) {
 
 module.exports = {
   name: 'this',
-  run: async ({ msg, groupJid, senderJid, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, reply }) => {
     const ctx = msg.message?.extendedTextMessage?.contextInfo
       || msg.message?.interactiveResponseMessage?.contextInfo;
     const q = ctx?.quotedMessage;
     if (!q) return reply({ text: 'Uso: responde a un mensaje con !this' });
 
     const tipo = Object.keys(q).find(k => k !== 'messageContextInfo') || 'desconocido';
-    console.log('[THIS] ─── Mensaje citado ───');
-    console.log(`[THIS] Grupo: ${groupJid} | Quien usa !this: ${senderJid}`);
-    console.log(`[THIS] Tipo: ${tipo}`);
-    console.log(`[THIS] Autor citado (participant): ${ctx.participant}`);
-    console.log(`[THIS] stanzaId: ${ctx.stanzaId}`);
-    console.log(`[THIS] Mencionados: ${JSON.stringify(ctx.mentionedJid || [])}`);
-    console.log(`[THIS] Contenido: ${JSON.stringify(q[tipo], replacer, 2)}`);
-    console.log('[THIS] Estructura completa de quotedMessage:');
-    console.log(JSON.stringify(q, replacer, 2));
-    console.log('[THIS] ───────────────────────');
+    const lineas = [
+      '=== Mensaje citado ===',
+      `Grupo: ${groupJid}`,
+      `Quien usa !this: ${senderJid}`,
+      `Tipo: ${tipo}`,
+      `Autor citado (participant): ${ctx.participant}`,
+      `stanzaId: ${ctx.stanzaId}`,
+      `Mencionados: ${JSON.stringify(ctx.mentionedJid || [])}`,
+      '',
+      '--- Contenido ---',
+      JSON.stringify(q[tipo], replacer, 2),
+      '',
+      '--- Estructura completa de quotedMessage ---',
+      JSON.stringify(q, replacer, 2),
+    ];
+    const buffer = Buffer.from(lineas.join('\n'), 'utf8');
+
+    try {
+      await sock.sendMessage(senderJid, {
+        document: buffer,
+        mimetype: 'text/plain',
+        fileName: `this-${Date.now()}.txt`,
+        caption: '📄 Detalles del mensaje citado',
+      });
+    } catch (e) {
+      console.error('[THIS] No pude enviar el txt al privado:', e.message);
+      return reply({ text: '❌ No pude enviarte el txt al privado. Escríbeme primero por privado y vuelve a intentarlo.' });
+    }
+    console.log(`[THIS] Txt enviado a ${senderJid} (tipo: ${tipo}, stanzaId: ${ctx.stanzaId})`);
+    return reply({ text: '📄 Te envié los detalles por privado.' });
   },
 };
