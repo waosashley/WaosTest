@@ -10,7 +10,7 @@ module.exports = {
   name: 'mercado',
   public: true,
   aliases: ['bolsa'],
-  run: async ({ groupJid, senderJid, isOwner, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, isOwner, args, reply }) => {
     if ((args[0] || '').toLowerCase() === 'test') {
       if (!isOwner) return reply({ text: '🔒 Solo la owner puede usar el modo test del mercado.' });
       const on = onOff(args[1]);
@@ -21,6 +21,7 @@ module.exports = {
         : '✅ Modo test del mercado desactivado.' });
     }
     if (!E.activa(groupJid)) return;
+    await M.refrescarMiembros(sock, groupJid);
     return reply({ text: M.resumenGrupo(groupJid) });
   },
 };
