@@ -113,8 +113,10 @@ const CATEGORIES = [
   ] },
   { key: 'mercado', title: '📈 Mercado', items: [
     ['!acciones comprar <empresa> <dinero>', 'Compra acciones con dinero (ej: !acciones comprar cyber 5000, o all)'],
-    ['!empresa valor <clave>', 'Valor de la empresa en el grupo y precio por acción'],
-    ['!empresa add/quitar <clave>', 'Admins: añade o quita una empresa del mercado del grupo'],
+    ['!empresa add', 'Admins: registra este grupo como empresa (aunque la economía esté apagada)'],
+    ['!empresa quitar', 'Admins: este grupo deja de cotizar como empresa'],
+    ['!empresa list', 'Lista de empresas (cada grupo registrado)'],
+    ['!empresa valor <clave>', 'Valor de la empresa, precio por acción, dueños y foto del grupo'],
     ['!mercado test on/off', 'Owner: sin esperas al vender ni transferir (modo test)'],
     ['!mercado', 'Precios de hoy, actividad del grupo y % repartido de cada empresa (alias !bolsa)'],
     ['!misacciones', 'Tus acciones: cuántas, % de la empresa, valor, costo, P/L y dividendos'],
