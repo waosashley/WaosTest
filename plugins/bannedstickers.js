@@ -1,19 +1,65 @@
 const U = require('../lib/utils');
 const StickerBans = require('../lib/stickerbans');
 const { leerAudioSticker, enviarStickerConAudio, esWebpAnimado } = require('../lib/audiosticker');
+const { sendMenu } = require('./menu');
 const path = require('path');
 const fs = require('fs');
+
+// Ámbitos: grupo (cualquier admin), comunidad y global (solo owners)
+const AMBITOS = {
+  grupo: ['grupo', 'group'],
+  comunidad: ['comunidad', 'community', 'com'],
+  global: ['global'],
+};
+
+function ambitoDe(args) {
+  const a = (args || [])[0];
+  if (!a) return null;
+  return Object.keys(AMBITOS).find(k => AMBITOS[k].includes(a.toLowerCase())) || null;
+}
+
 module.exports = {
   name: 'bannedstickers',
   aliases: ['stickersbans', 'stickerbans'],
-  // Sin argumento o "group": baneos de este grupo. "community"/"com" (solo owners): baneos globales.
   run: async ({ senderJid, senderPn, groupJid, sock, args, reply }) => {
-    const comunidad = (args || []).some(a => ['community', 'com'].includes(a.toLowerCase()));
-    if (comunidad && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden ver los baneos de comunidad.' });
-    const hashes = comunidad ? StickerBans.listarGlobales() : StickerBans.listarEn(groupJid);
-    const ambito = comunidad ? 'en la comunidad' : 'en este grupo';
-    if (!hashes.length) return reply({ text: `No hay stickers baneados ${ambito}.` });
-    await sock.sendMessage(senderJid, { text: `Stickers baneados ${ambito}: ${hashes.length}` });
+    const owner = U.isBotOwner(senderJid, senderPn);
+    const ambito = ambitoDe(args);
+
+    if (!ambito) {
+      const filas = [{ title: 'Este grupo', description: 'Stickers baneados en este grupo', id: '!bannedstickers grupo' }];
+      if (owner) {
+        filas.unshift(
+          { title: 'Global', description: 'Stickers baneados en todos los grupos y comunidades', id: '!bannedstickers global' },
+          { title: 'Comunidad', description: 'Stickers baneados en la comunidad de este grupo', id: '!bannedstickers comunidad' },
+        );
+      }
+      return sendMenu({
+        sock, groupJid,
+        body: '🚫 *Stickers baneados*\n\n¿Qué stickers baneados quieres ver?',
+        buttonTitle: 'Elegir ámbito',
+        sections: [{ title: 'Ámbito', rows: filas }],
+      });
+    }
+
+    if (ambito !== 'grupo' && !owner) return reply({ text: '🔒 Solo owners pueden ver los baneos de comunidad o globales.' });
+
+    let hashes;
+    let etiqueta;
+    if (ambito === 'global') {
+      hashes = StickerBans.listarGlobales();
+      etiqueta = 'globales';
+    } else if (ambito === 'comunidad') {
+      const comunidad = await U.comunidadDe(sock, groupJid).catch(() => null);
+      if (!comunidad) return reply({ text: '❌ Este grupo no pertenece a una comunidad.' });
+      hashes = [...new Set([...StickerBans.listarComunidad(comunidad)])];
+      etiqueta = 'en la comunidad';
+    } else {
+      hashes = StickerBans.listarEn(groupJid);
+      etiqueta = 'en este grupo';
+    }
+
+    if (!hashes.length) return reply({ text: `No hay stickers baneados ${etiqueta}.` });
+    await sock.sendMessage(senderJid, { text: `Stickers baneados ${etiqueta}: ${hashes.length}` });
     for (const h of hashes) {
       const fp = path.join(U.STICKERS_DIR, `${h}.webp`);
       if (!fs.existsSync(fp)) continue;
