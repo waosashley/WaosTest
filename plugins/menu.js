@@ -117,7 +117,7 @@ const CATEGORIES = [
     ['!empresa add/quitar <clave>', 'Admins: añade o quita una empresa del mercado del grupo'],
     ['!mercado', 'Precios de hoy, actividad del grupo y % repartido de cada empresa (alias !bolsa)'],
     ['!misacciones', 'Tus acciones: cuántas, % de la empresa, valor, costo, P/L y dividendos'],
-    ['!acciones transferir <empresa> <cantidad|%> @usuario', 'Envía acciones a otra persona (ej: 0.002%). Máx. 5 % por persona'],
+    ['!acciones transferir <empresa> <cantidad|%> @usuario', 'Envía acciones a otra persona (ej: 0.002%)'],
     ['!comprar <empresa> <cantidad>', 'Compra acciones con tu cartera'],
     ['!vender <empresa> <cantidad|all>', 'Vende acciones (comisión 5 %, espera 5 min tras comprar)'],
     ['!cartera', 'Tus acciones, valor y ganancia (alias !portafolio)'],
