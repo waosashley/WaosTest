@@ -54,6 +54,7 @@ const Greetings = require('./lib/greetings');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
 const Nombres = require('./lib/nombres');
+const NoViewOnce = require('./lib/noviewonce');
 const ComunidadBaneados = require('./lib/comunidadbaneados');
 
 // ---------- Plugins ----------
@@ -197,6 +198,10 @@ async function startBot() {
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
     Nombres.registrar([msg.key.participant, msg.key.participantAlt], msg.pushName);
+    if (groupJid?.endsWith('@g.us')) {
+      try { if (await NoViewOnce.procesar(sock, msg, groupJid, text)) return; }
+      catch (e) { console.error('[NOVIEWONCE]', e.message); }
+    }
 
     // Chat privado: envío solo-para-una-persona (!only) y colocación de barcos de la batalla naval
     if (!groupJid?.endsWith('@g.us')) {
