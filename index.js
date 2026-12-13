@@ -41,6 +41,7 @@ const Battleship = require('./lib/battleship');
 const Akinator = require('./lib/akinator');
 const Puertas = require('./lib/puertas');
 const Scheduler = require('./lib/scheduler');
+const Mercado = require('./lib/mercado');
 const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
@@ -159,10 +160,12 @@ async function startBot() {
     if (connection === 'open') {
       console.log('✅ Conectado como', sock.user?.id);
       Scheduler.attach(sock);
+      Mercado.attach(sock);
       Recordatorios.arrancar(sock);
     }
     if (connection === 'close') {
       Scheduler.detach();
+      Mercado.detach();
       const codigo = lastDisconnect?.error?.output?.statusCode;
       console.error('[CONEXIÓN] cerrada, statusCode:', codigo, lastDisconnect?.error?.message);
       const rc = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
