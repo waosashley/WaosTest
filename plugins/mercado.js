@@ -19,13 +19,6 @@ module.exports = {
       if (r.error) return reply({ text: `❌ ${r.error}` });
       return reply({ text: `🗑️ Empresa *${r.nombre}* eliminada a la fuerza. Se devolvieron ${r.devueltas} monedas a ${r.personas} persona(s) por sus acciones.` });
     }
-    if (sub === 'realadd') {
-      if (!U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede añadir acciones reales.' });
-      const [, clave, simbolo] = args;
-      const r = await M.registrarReal(clave, simbolo);
-      if (r.error) return reply({ text: `❌ ${r.error}` });
-      return reply({ text: `📈 Acción real *${r.nombre}* (\`${r.clave}\`, ${r.simbolo}) añadida. Precio actual: ${r.precio} monedas. Se actualiza cada 30 min.` });
-    }
     if (sub === 'test') {
       if (!isOwner) return reply({ text: '🔒 Solo la owner puede usar el modo test del mercado.' });
       const on = onOff(args[1]);
