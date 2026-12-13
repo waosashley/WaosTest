@@ -27,7 +27,7 @@ module.exports = {
   name: 'instrumental',
   aliases: ['instrument'],
   public: false,
-  run: async ({ msg, senderJid, senderPn, reply }) => {
+  run: async ({ msg, groupJid, senderJid, senderPn, reply }) => {
     if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña del bot puede usar este comando.' });
     const contexto = msg.message?.extendedTextMessage?.contextInfo;
     const audio = (contexto?.quotedMessage || msg.message || {}).audioMessage;
@@ -53,7 +53,8 @@ module.exports = {
       if (resultado.buffer) return reply({ audio: resultado.buffer, mimetype: 'audio/mpeg' });
       const urls = todasLasUrls(resultado.json);
       if (urls.length === 0) throw new Error(`sin archivo en la respuesta: ${JSON.stringify(resultado.json).slice(0, 300)}`);
-      for (const url of urls) {
+      const etiquetas = ['Vocales', 'Instrumental'];
+      for (const [indice, url] of urls.entries()) {
         let res = null;
         let viejo = false;
         for (let intento = 1; intento <= 12; intento++) {
@@ -66,7 +67,12 @@ module.exports = {
         }
         if (viejo) console.warn('[INSTRUMENTAL] archivo anterior a la petición');
         if (!res.ok) throw new Error(`no pude descargar el archivo (HTTP ${res.status})`);
-        await reply({ audio: Buffer.from(await res.arrayBuffer()), mimetype: 'audio/mpeg' });
+        const etiqueta = etiquetas[indice] || `Audio ${indice + 1}`;
+        const citado = {
+          key: { remoteJid: groupJid, fromMe: false, id: `FAKE${Date.now().toString(16).toUpperCase()}${indice}`, participant: senderJid },
+          message: { conversation: etiqueta },
+        };
+        await reply({ audio: Buffer.from(await res.arrayBuffer()), mimetype: 'audio/mpeg' }, { quoted: citado });
       }
     } catch (e) {
       console.error('[INSTRUMENTAL]', e.message);
