@@ -1,24 +1,25 @@
 const E = require('../lib/economy');
 const M = require('../lib/mercado');
 
-const APAGADA = '💤 La economía está desactivada en este grupo. Un admin la activa con *!economy on*.';
-const USO = 'Uso: *!empresa list* · *!empresa valor <clave>* · *!empresa add <clave>* · *!empresa quitar <clave>* (admins)';
+const USO = 'Uso: *!empresa list* · *!empresa info <clave>* · *!empresa add <clave>* · *!empresa quitar <clave>* (admins)';
 
 module.exports = {
   name: 'empresa',
   public: true,
   aliases: ['empresas'],
   run: async ({ sock, groupJid, isAdmin, args, reply }) => {
+    if (!E.activa(groupJid)) return;
     const sub = (args[0] || '').toLowerCase();
     if (!sub || sub === 'list' || sub === 'lista') return reply({ text: M.listaGlobal() });
-    if (sub === 'valor') {
-      if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (sub === 'valor' || sub === 'info') {
       const r = M.valorEmpresa(groupJid, args[1]);
-      return reply({ text: r.error ? `❌ ${r.error}` : r.texto });
+      if (r.error) return reply({ text: `❌ ${r.error}` });
+      if (r.imagen) return reply({ image: r.imagen, caption: r.texto });
+      return reply({ text: r.texto });
     }
     if (sub !== 'add' && sub !== 'quitar') return reply({ text: USO });
     if (!isAdmin) return reply({ text: '🔒 Solo los admins pueden cambiar las empresas del grupo.' });
-    if (!E.activa(groupJid)) return reply({ text: APAGADA });
+    if (!E.activa(groupJid)) return;
 
     const clave = M.claveDe(args[1]);
     if (!clave) return reply({ text: `❌ No existe esa empresa. ${USO}` });

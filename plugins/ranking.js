@@ -7,7 +7,7 @@ module.exports = {
   public: true,
   aliases: ['ranking'],
   run: async ({ groupJid, reply }) => {
-    if (!E.activa(groupJid)) return reply({ text: '💤 La economía está desactivada en este grupo.' });
+    if (!E.activa(groupJid)) return;
     const top = E.ranking(groupJid);
     if (!top.length) return reply({ text: 'ℹ️ Nadie tiene monedas todavía. Usa !diario o !trabajar.' });
     const lineas = top.map((u, i) => `${MEDALLAS[i] || `${i + 1}.`} ${u.nombre} — ${u.saldo}`);
