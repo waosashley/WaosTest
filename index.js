@@ -200,6 +200,7 @@ async function startBot() {
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
+    if (groupJid?.endsWith('@g.us')) Mercado.registrarActividad(groupJid);
     Nombres.registrar([msg.key.participant, msg.key.participantAlt], msg.pushName);
     if (groupJid?.endsWith('@g.us')) {
       try { if (await NoViewOnce.procesar(sock, msg, groupJid, text)) return; }
