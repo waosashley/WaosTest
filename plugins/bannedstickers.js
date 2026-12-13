@@ -21,18 +21,22 @@ function ambitoDe(args) {
 module.exports = {
   name: 'bannedstickers',
   aliases: ['stickersbans', 'stickerbans'],
-  run: async ({ senderJid, senderPn, groupJid, sock, args, reply }) => {
+  public: true,
+  run: async ({ senderJid, senderPn, groupJid, sock, args, isAdmin, reply }) => {
     const owner = U.isBotOwner(senderJid, senderPn);
+    const puedeVerGrupo = owner || isAdmin;
     const ambito = ambitoDe(args);
 
     if (!ambito) {
-      const filas = [{ title: 'Este grupo', description: 'Stickers baneados en este grupo', id: '!bannedstickers grupo' }];
+      const filas = [];
+      if (puedeVerGrupo) filas.push({ title: 'Este grupo', description: 'Stickers baneados en este grupo', id: '!bannedstickers grupo' });
       if (owner) {
         filas.unshift(
           { title: 'Global', description: 'Stickers baneados en todos los grupos y comunidades', id: '!bannedstickers global' },
           { title: 'Comunidad', description: 'Stickers baneados en la comunidad de este grupo', id: '!bannedstickers comunidad' },
         );
       }
+      if (!filas.length) return reply({ text: '🔒 Solo admins pueden ver los stickers baneados de este grupo.' });
       return sendMenu({
         sock, groupJid,
         body: '🚫 *Stickers baneados*\n\n¿Qué stickers baneados quieres ver?',
@@ -42,6 +46,7 @@ module.exports = {
     }
 
     if (ambito !== 'grupo' && !owner) return reply({ text: '🔒 Solo owners pueden ver los baneos de comunidad o globales.' });
+    if (ambito === 'grupo' && !puedeVerGrupo) return reply({ text: '🔒 Solo admins pueden ver los baneos de este grupo.' });
 
     let hashes;
     let etiqueta;
