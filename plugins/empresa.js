@@ -1,5 +1,6 @@
 const E = require('../lib/economy');
 const M = require('../lib/mercado');
+const U = require('../lib/utils');
 
 const USO = 'Uso: *!empresa list* · *!empresa info <clave>* · *!empresa add <clave>* (ej: !empresa add PClub; admins) · *!empresa quitar* (este grupo deja de cotizar; admins)';
 
@@ -7,8 +8,14 @@ module.exports = {
   name: 'empresa',
   public: true,
   aliases: ['empresas'],
-  run: async ({ sock, groupJid, isAdmin, args, reply }) => {
+  run: async ({ sock, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const sub = (args[0] || '').toLowerCase();
+    if (sub === 'forcedelete') {
+      if (!U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede borrar empresas a la fuerza.' });
+      const r = M.forzarBorrado(args.slice(1).join(' '));
+      if (r.error) return reply({ text: `❌ ${r.error}` });
+      return reply({ text: `🗑️ Empresa *${r.nombre}* eliminada a la fuerza. Se devolvieron ${r.devueltas} monedas a ${r.personas} persona(s) por sus acciones.` });
+    }
 
     // Registrar o dar de baja el grupo funciona aunque la economía esté apagada
     if (sub === 'add' || sub === 'registrar') {
