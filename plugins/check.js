@@ -23,10 +23,10 @@ module.exports = {
     if (texto) {
       const propias = (autor && U.bannedWords[`${groupJid}:${autor}`]) || [];
       const palabraUsuario = propias.find(w => U.normalizeText(texto).includes(U.normalizeText(w)));
-      if (palabraUsuario) motivos.push(`Palabra baneada para este usuario: "${palabraUsuario}"`);
+      if (palabraUsuario) motivos.push(`Palabra baneada para este usuario: "${palabraUsuario}" → quítala con !unbanword @usuario (quita todas sus palabras)`);
 
       const palabraGrupo = (U.groupBannedWords[groupJid] || []).find(w => U.contieneBaneada(texto, w));
-      if (palabraGrupo) motivos.push(`Palabra baneada en el grupo: "${palabraGrupo}"`);
+      if (palabraGrupo) motivos.push(`Palabra baneada en el grupo (comando !banwordgroup): "${palabraGrupo}" → quítala con !unbanwordgroup ${palabraGrupo}`);
     }
 
     try {
@@ -37,7 +37,9 @@ module.exports = {
           U.sha256Hex(buffer),
           ...(await StickerHash.esBaneadoVisual(buffer)),
         ];
-        if (hashes.some(h => StickerBans.entradaEn(groupJid, h))) motivos.push('Sticker baneado');
+        if (hashes.some(h => StickerBans.entradaEn(groupJid, h))) {
+          motivos.push('Sticker baneado (comando !bansticker) → quítalo con !unbansticker respondiendo al sticker. Si está baneado globalmente, solo la dueña lo quita en todos los grupos');
+        }
       }
     } catch (e) { console.error('[CHECK-STICKER]', e.message); }
 
@@ -45,7 +47,9 @@ module.exports = {
       if (q.imageMessage && ImageBans.hayBaneos()) {
         const buffer = await U.downloadImageBuffer(q.imageMessage);
         const hashes = [U.sha256Hex(buffer), ...(await ImageHash.esBaneadoVisual(buffer))];
-        if (hashes.some(h => ImageBans.entradaEn(groupJid, h))) motivos.push('Imagen baneada');
+        if (hashes.some(h => ImageBans.entradaEn(groupJid, h))) {
+          motivos.push('Imagen baneada (comando !banimagen) → quítala con !unbanimagen respondiendo a la imagen. Si está baneada globalmente, solo la dueña la quita en todos los grupos');
+        }
       }
     } catch (e) { console.error('[CHECK-IMAGEN]', e.message); }
 
