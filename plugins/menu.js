@@ -119,6 +119,7 @@ const CATEGORIES = [
     ['!empresa quitar', 'Admins: este grupo deja de cotizar como empresa'],
     ['!empresa list', 'Lista de empresas (cada grupo registrado)'],
     ['!empresa valor <clave>', 'Valor de la empresa, precio por acción, dueños y foto del grupo'],
+    ['!mercado forcedelete <clave>', 'Dueña principal: borra una empresa y devuelve el valor de sus acciones'],
     ['!mercado test on/off', 'Owner: sin esperas al vender ni transferir (modo test)'],
     ['!mercado', 'Precios de hoy, actividad del grupo y % repartido de cada empresa (alias !bolsa)'],
     ['!misacciones', 'Tus acciones: cuántas, % de la empresa, valor, costo, P/L y dividendos'],
