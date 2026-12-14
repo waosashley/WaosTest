@@ -22,10 +22,17 @@ module.exports = {
   name: 'bannedstickers',
   aliases: ['stickersbans', 'stickerbans'],
   public: true,
+  privado: true,
   run: async ({ senderJid, senderPn, groupJid, sock, args, isAdmin, reply }) => {
     const owner = U.isBotOwner(senderJid, senderPn);
-    const puedeVerGrupo = owner || isAdmin;
-    const ambito = ambitoDe(args);
+    const enPrivado = !groupJid.endsWith('@g.us');
+    const puedeVerGrupo = !enPrivado && (owner || isAdmin);
+    let ambito = ambitoDe(args);
+    if (enPrivado) {
+      if (!owner) return reply({ text: '🔒 Solo la dueña, owners y VIP pueden usar esto en privado.' });
+      if (!ambito) ambito = 'global';
+      if (ambito !== 'global') return reply({ text: 'En privado solo puedo mostrar los stickers globales: usa *!bannedstickers global*.' });
+    }
 
     if (!ambito) {
       const filas = [];
