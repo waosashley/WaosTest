@@ -1,27 +1,23 @@
 const U = require('../lib/utils');
 
 const ROLES = ['owner', 'vip'];
+const DUENA = ['dueña', 'duena'];
 
-// La dueña principal ejecuta un comando como si fuera owner o VIP (ej: !profile vip say hola).
+// La dueña principal se hace pasar por owner o VIP hasta que escribe !profile dueña (se pierde al reiniciar el bot).
 module.exports = {
   name: 'profile',
   privado: true,
-  run: async (ctx) => {
-    const { senderJid, senderPn, args, plugins, reply } = ctx;
-    if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar esto.' });
+  run: async ({ senderJid, senderPn, args, reply }) => {
+    if (!U.esPrincipalVerdadera(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar esto.' });
 
-    const rol = (args[0] || '').toLowerCase();
-    const nombre = (args[1] || '').toLowerCase().replace(/^!/, '');
-    if (!ROLES.includes(rol) || !nombre) return reply({ text: 'Uso: *!profile owner|vip <comando>* (ej: !profile vip say hola)' });
-    const plugin = plugins.get(nombre);
-    if (!plugin || nombre === 'profile') return reply({ text: `❌ No existe el comando ${nombre}.` });
-
-    const resto = args.slice(2);
-    U.simularRol(rol, senderJid, senderPn);
-    try {
-      await plugin.run({ ...ctx, args: resto, command: nombre, commandText: `!${nombre} ${resto.join(' ')}`.trim() });
-    } finally {
+    const modo = (args[0] || '').toLowerCase();
+    if (DUENA.includes(modo)) {
       U.quitarSimulacion(senderJid, senderPn);
+      return reply({ text: '👑 Volviste a tu modo dueña.' });
     }
+    if (!ROLES.includes(modo)) return reply({ text: 'Uso: *!profile owner|vip* para actuar como owner o VIP, y *!profile dueña* para volver.' });
+    U.simularRol(modo, senderJid, senderPn);
+    return reply({ text: `🎭 Ahora actúas como *${modo}*. Escribe *!profile dueña* para volver.` });
   },
 };
+
