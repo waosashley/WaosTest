@@ -2,7 +2,7 @@ const U = require('../lib/utils');
 
 module.exports = {
   name: 'admins',
-  aliases: ['staff'],
+  aliases: [],
   run: async ({ sock, groupJid, args, reply }) => {
     const meta = await sock.groupMetadata(groupJid);
     const admins = meta.participants.filter(p => p.admin);

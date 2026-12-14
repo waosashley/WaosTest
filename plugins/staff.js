@@ -3,7 +3,7 @@ const Mutes = require('../lib/mutes');
 const Nombres = require('../lib/nombres');
 
 module.exports = {
-  name: 'listowners',
+  name: 'staff',
   run: async ({ sock, senderJid, senderPn, reply }) => {
     if (!U.isBotOwner(senderJid, senderPn)) {
       return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
