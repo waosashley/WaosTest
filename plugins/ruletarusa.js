@@ -4,7 +4,6 @@ const R = require('../lib/ruleta');
 module.exports = {
   name: 'ruletarusa',
   public: true,
-  aliases: ['ruleta'],
   run: async ({ sock, msg, groupJid, senderJid, isAdmin, isOwner, args: argsOriginales, reply }) => {
     const { args, sinTiempo } = U.extraerNotime(argsOriginales);
     if (sinTiempo && !isOwner) return reply({ text: '🔒 Solo la dueña y las VIP pueden usar *notime*.' });
