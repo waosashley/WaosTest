@@ -7,13 +7,15 @@ const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const AudioSticker = require('../lib/audiosticker');
 
-const USO = 'Uso: responde a una imagen, vídeo o sticker con *!distorsion <1-10>* (10 = peor calidad, audio más saturado)';
+const USO = 'Uso: responde a una imagen, vídeo o sticker con *!distorsion <1-999999>* (a partir de 10 la imagen ya no empeora, pero el audio sigue saturándose)';
 const LIMITE_VIDEO = 16 * 1024 * 1024;
-const NIVEL_VALIDO = /^(10|[1-9])$/;
+// Se limitan los dígitos para que la ganancia de audio nunca se desborde a Infinity (igual que !saturar).
+const NIVEL_VALIDO = /^[1-9]\d{0,5}$/;
 
-// Nivel 1-10 → factor de reducción (2x a 11x) y calidad JPEG/WebP (90 a 10)
-const factorDe = nivel => nivel + 1;
-const calidadDe = nivel => 100 - nivel * 9;
+// Nivel visual 1-10 → factor de reducción (2x a 11x) y calidad JPEG/WebP (90 a 10); por encima de 10 no empeora más
+const nivelVisual = nivel => Math.min(nivel, 10);
+const factorDe = nivel => nivelVisual(nivel) + 1;
+const calidadDe = nivel => 100 - nivelVisual(nivel) * 9;
 // Igual que !saturar: 3 dB por nivel y recorte suave
 const volumenDe = nivel => `volume=${nivel * 3}dB,asoftclip=type=tanh,alimiter=limit=0.99`;
 
@@ -76,7 +78,7 @@ async function distorsionarVideo({ sock, msg, groupJid, senderJid, senderPn, med
     await ff.runFFmpeg([
       '-i', inPath, '-map', '0:v:0', '-map', '0:a?',
       '-vf', `scale=trunc(iw/${f}/2)*2:trunc(ih/${f}/2)*2:flags=neighbor,scale=trunc(iw*${f}/2)*2:trunc(ih*${f}/2)*2:flags=neighbor`,
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(51 - nivel * 4), '-pix_fmt', 'yuv420p',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(51 - nivelVisual(nivel) * 4), '-pix_fmt', 'yuv420p',
       '-af', volumenDe(nivel), '-c:a', 'aac', '-b:a', '64k',
       '-movflags', '+faststart', '-f', 'mp4', outPath,
     ], '-');
