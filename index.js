@@ -47,6 +47,7 @@ const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
 const Warns = require('./lib/warns');
 const BotBans = require('./lib/botbans');
+const MensajesDia = require('./lib/mensajesdia');
 const AntiSpam = require('./lib/antispam');
 const StickerBans = require('./lib/stickerbans');
 const AutoRemove = require('./lib/autoremove');
@@ -201,6 +202,7 @@ async function startBot() {
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
     if (groupJid?.endsWith('@g.us')) Mercado.registrarActividad(groupJid);
+    if (groupJid?.endsWith('@g.us')) MensajesDia.registrar(groupJid);
     Nombres.registrar([msg.key.participant, msg.key.participantAlt], msg.pushName);
     if (groupJid?.endsWith('@g.us')) {
       try { if (await NoViewOnce.procesar(sock, msg, groupJid, text)) return; }
