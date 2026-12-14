@@ -204,6 +204,13 @@ async function startBot() {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     for (const m of messages) {
       if (!m.message) console.log('[UPSERT-DIAG] sin contenido', type, m.key.remoteJid, 'stub:', m.messageStubType, JSON.stringify(m.messageStubParameters || []));
+      const txt = (m.message?.conversation || m.message?.extendedTextMessage?.text || '').trim();
+      if (/^!view\b/i.test(txt)) {
+        const ctx = m.message.extendedTextMessage?.contextInfo;
+        const citado = Object.keys(ctx?.quotedMessage || {}).join(',') || '(nada)';
+        const enCache = !!(ctx?.stanzaId && NoViewOnce.obtenerViewOnce(m.key.remoteJid, ctx.stanzaId));
+        console.log('[VIEW-DIAG] !view de', m.key.participantAlt || m.key.participant || m.key.remoteJid, 'fromMe:', m.key.fromMe, 'chat:', m.key.remoteJid, 'stanzaId:', ctx?.stanzaId, 'cita:', citado, 'enCache:', enCache);
+      }
     }
     if (type !== 'notify') return;
     const msg = messages[0];

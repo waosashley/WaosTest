@@ -11,6 +11,7 @@ module.exports = {
     if (!ctx?.quotedMessage) return reply({ text: USO });
 
     const guardado = ctx.stanzaId ? NoViewOnce.obtenerViewOnce(groupJid, ctx.stanzaId) : null;
+    console.log('[VIEW-DIAG] resultado', groupJid, 'stanzaId:', ctx.stanzaId, guardado ? `enviando ${guardado.tipo}` : 'sin copia');
     if (!guardado) return reply({ text: NO_CAPTURADO });
 
     try {
