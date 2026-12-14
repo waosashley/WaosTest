@@ -1,4 +1,7 @@
 const E = require('../lib/economy');
+const F = require('../lib/frases');
+
+const ALMACEN = F.crearAlmacen('crime', ['exito', 'fallo']);
 
 
 // {m} = monedas en juego. Ninguno dice si fue bueno o malo: el número y la frase hablan solos.
@@ -79,7 +82,8 @@ module.exports = {
   name: 'crime',
   public: true,
   aliases: [],
-  run: async ({ groupJid, senderJid, msg, reply }) => {
+  run: async ({ groupJid, senderJid, senderPn, msg, args, reply }) => {
+    if (await F.gestionar(ALMACEN, args, senderJid, senderPn, reply)) return;
     if (!E.activa(groupJid)) return;
     const p = E.perfil(groupJid, senderJid, msg.pushName);
     const espera = E.restante(p.ultimoCrimen, E.CRIMEN_MS);
@@ -89,7 +93,7 @@ module.exports = {
     if (Math.random() < 0.7) {
       const ganancia = E.aleatorio(E.RIESGO_MIN, E.RIESGO_MAX);
       E.guardarPerfil(groupJid, senderJid, { ...ahora, wallet: p.wallet + ganancia });
-      return reply({ text: `🥷 ${plantilla(EXITOS).replace('{m}', ganancia)}` });
+      return reply({ text: `🥷 ${F.conMonedas(ALMACEN.elegir('exito', EXITOS), ganancia)}` });
     }
     if (p.wallet <= 0) {
       E.guardarPerfil(groupJid, senderJid, ahora);
@@ -97,6 +101,6 @@ module.exports = {
     }
     const perdida = Math.min(p.wallet, E.aleatorio(E.RIESGO_MIN, E.RIESGO_MAX));
     E.guardarPerfil(groupJid, senderJid, { ...ahora, wallet: p.wallet - perdida });
-    return reply({ text: `🚨 ${plantilla(FALLOS).replace('{m}', perdida)}` });
+    return reply({ text: `🚨 ${F.conMonedas(ALMACEN.elegir('fallo', FALLOS), perdida)}` });
   },
 };
