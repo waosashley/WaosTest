@@ -20,7 +20,9 @@ module.exports = {
     const pnRaw = senderPn || participantAlt || remoteJidAlt || (jidPlano?.endsWith('@s.whatsapp.net') ? jidPlano : null);
     const lid = jidPlano?.endsWith('@lid') ? jidPlano : (participantAlt?.endsWith('@lid') ? participantAlt : null);
     const numero = pnRaw ? pnRaw.split('@')[0].split(':')[0] : null;
-    const dispositivo = (jidPlano || '').includes(':') ? jidPlano.split(':')[1].split('@')[0] : '0 (principal)';
+    // Baileys solo añade ":N" al JID si N > 0; sin sufijo es el teléfono principal, o no se puede saber si el JID vino normalizado
+    const sufijo = (jidPlano || '').match(/:(\d+)@/);
+    const dispositivo = sufijo ? `vinculado (dispositivo ${sufijo[1]}, p. ej. WhatsApp Web/Desktop)` : 'teléfono principal (probable, sin sufijo)';
 
     const foto = await intentar(() => sock.profilePictureUrl(senderJid, 'image'));
     const estado = await intentar(() => sock.fetchStatus(senderJid));
