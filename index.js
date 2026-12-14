@@ -23,6 +23,7 @@ async function esOwnerEnGrupo(sock, groupJid, jid) {
   }
 }
 const AudioSticker = require('./lib/audiosticker');
+const Subbot = require('./lib/subbot');
 const AudioFp = require('./lib/audiofp');
 const StickerHash = require('./lib/stickerhash');
 const ImageBans = require('./lib/imagebans');
@@ -471,5 +472,6 @@ async function startBot() {
 }
 
 startBot().catch(e => console.error('Error fatal:', e));
+Subbot.iniciar(plugins).catch(e => console.error('[SUBBOT]', e.message));
 StickerHash.sincronizar().catch(e => console.error('[STICKER-VISUAL]', e.message));
 ImageHash.sincronizar().catch(e => console.error('[IMAGEN-VISUAL]', e.message));
