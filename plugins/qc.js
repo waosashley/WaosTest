@@ -174,13 +174,13 @@ async function audioAWebpAnimado({ nombre, foto, ogg, seconds }) {
 }
 
 // Responder a una nota de voz con !qc: sticker animado con la burbuja y el audio original
-async function qcAudio({ sock, msg, groupJid, citado, ctx, reply, autorMostrado }) {
+async function qcAudio({ sock, msg, groupJid, citado, ctx, reply, autorMostrado, nombreFijo }) {
   const raw = await SA.descargar(citado.audioMessage, 'audio');
   if (!raw.length) return reply({ text: '❌ No se pudo descargar el audio citado.' });
   const { ogg, seconds } = await SA.convertirAOgg(raw, U.audioExtFromMime(citado.audioMessage.mimetype), DURACION_AUDIO_QC);
   const autor = autorMostrado || ctx.participant || ctx.remoteJid || U.getSenderJid(msg);
   const webp = await audioAWebpAnimado({
-    nombre: (await Nombres.obtener(sock, autor)) || `+${U.userNum(autor)}`,
+    nombre: nombreFijo || (await Nombres.obtener(sock, autor)) || `+${U.userNum(autor)}`,
     foto: await fotoDePerfil(sock, autor),
     ogg,
     seconds,
@@ -198,24 +198,36 @@ module.exports = {
     const ctx = msg.message?.extendedTextMessage?.contextInfo;
     const esPrincipal = U.esPrincipalReal(senderJid, senderPn);
 
-    // Destino por número (aunque no esté en el grupo): !qc +59174579279 mensaje
+    // Destino por número (aunque no esté en el grupo): !qc +59174579279 "alias" mensaje
     const numeroArg = args[0] && esPrincipal && NUMERO_ARG.test(args[0]) ? args[0] : null;
     let target = getTarget();
+    let alias = null;
+    let restoArgs = args;
     if (numeroArg) {
       const jid = `${numeroArg.replace(/\D/g, '')}@s.whatsapp.net`;
       const [registro] = await sock.onWhatsApp(jid).catch(() => []);
       if (!registro?.exists) return reply({ text: '❌ Ese número no está registrado en WhatsApp.' });
       target = registro.jid;
+      // El alias entre comillas sustituye al número visible; sin alias se usa el nombre guardado
+      const m = args.slice(1).join(' ').match(/^["“«]([^"”»]+)["”»]\s*([\s\S]*)$/);
+      if (m) {
+        alias = m[1].trim() || null;
+        restoArgs = m[2].split(/\s+/).filter(Boolean);
+      } else {
+        restoArgs = args.slice(1);
+      }
     }
-    const restoArgs = numeroArg ? args.slice(1) : args;
     const textoArgs = restoArgs.filter(a => !a.startsWith('@')).join(' ').trim();
+    const citado = ctx?.quotedMessage;
+    const textoCitado = citado?.conversation || citado?.extendedTextMessage?.text || '';
+    const textoNumero = numeroArg ? (textoArgs || (citado?.audioMessage ? '' : textoCitado)) : textoArgs;
 
-    // Solo la dueña principal puede crear uno personalizado: !qc @usuario mensaje / !qc +número mensaje
-    if (target && textoArgs && esPrincipal) {
+    // Solo la dueña principal puede crear uno personalizado: !qc @usuario mensaje / !qc +número "alias" mensaje
+    if (target && textoNumero && esPrincipal && !(numeroArg && citado?.audioMessage)) {
       try {
         const webp = await tarjeta({
-          nombre: (await Nombres.obtener(sock, target)) || `+${U.userNum(target)}`,
-          texto: textoArgs,
+          nombre: alias || (await Nombres.obtener(sock, target)) || `+${U.userNum(target)}`,
+          texto: textoNumero,
           foto: await fotoDePerfil(sock, target),
         });
         return await reply({ sticker: webp });
@@ -225,12 +237,11 @@ module.exports = {
       }
     }
 
-    const citado = ctx?.quotedMessage;
     if (citado?.audioMessage) {
       // Solo la dueña principal puede atribuir el audio a otro usuario con !qc @usuario
       const autorMostrado = target && esPrincipal ? target : null;
       try {
-        return await qcAudio({ sock, msg, groupJid, citado, ctx, reply, autorMostrado });
+        return await qcAudio({ sock, msg, groupJid, citado, ctx, reply, autorMostrado, nombreFijo: alias });
       } catch (e) {
         console.error('[QC-AUDIO]', e.message);
         return reply({ text: '❌ No pude crear el sticker con audio.' });

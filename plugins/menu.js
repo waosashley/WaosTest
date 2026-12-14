@@ -85,7 +85,7 @@ const CATEGORIES = [
     ['!pixel', 'Pixela tu foto de perfil (!pixel comentario)'],
     ['!ytcomment', 'Comentario falso de YouTube (!ytcomment texto)'],
     ['!txt', 'Escribe texto en un cristal empañado (!txt texto o responde a un mensaje)'],
-    ['!qc', 'Convierte un mensaje citado en sticker tipo chat (con foto de perfil); si citas un audio, sticker animado con sonido. Dueña: !qc +número mensaje para cualquier número'],
+    ['!qc', 'Convierte un mensaje citado en sticker tipo chat (con foto de perfil); si citas un audio, sticker animado con sonido. Dueña: !qc +número "alias" mensaje (o responder a audio) para cualquier número'],
   ] },
   { key: 'grupo', title: '👥 Grupo (admins)', items: [
     ['!tagall', 'Menciona a todos (con texto opcional)'],
