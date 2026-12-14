@@ -15,8 +15,8 @@ const COMANDOS_OWNER = [
   ['!setppbot', 'Cambia la foto de perfil del bot (responde a una imagen)'],
   ['!cleartmp', 'Borra los archivos temporales'],
   ['!triviamath rank / stop', 'Gestiona la trivia matemática'],
-  ['!vip list', 'Lista las VIP'],
-  ['!listowners', 'Lista dueña principal, VIP, owners y owners temporales'],
+  ['!owner list', 'Lista los owner'],
+  ['!listowners', 'Lista dueña principal, owners, VIP y VIP temporales'],
   ['!ping', 'Comprueba si el bot responde'],
 ];
 
