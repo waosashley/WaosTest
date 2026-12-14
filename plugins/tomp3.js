@@ -44,6 +44,7 @@ function buscarStickerProfundo(obj, profundidad = 0) {
 module.exports = {
   name: 'tomp3',
   public: true,
+  privado: true,
   run: async ({ sock, msg, groupJid, reply }) => {
     const ctx = msg.message?.extendedTextMessage?.contextInfo || msg.message?.stickerMessage?.contextInfo;
     const quoted = ctx?.quotedMessage;
