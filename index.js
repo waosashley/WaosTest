@@ -194,29 +194,10 @@ async function startBot() {
     ComunidadBaneados.manejarEvento(sock, ev).catch(e => console.error('[COMUNIDAD-BANEADO]', e.message));
   });
 
-  sock.ev.on('messages.update', (updates) => {
-    for (const u of updates) {
-      if (!u.update?.message) continue;
-      NoViewOnce.recordarViewOnce({ key: u.key, message: u.update.message }).catch(e => console.error('[VIEWONCE]', e.message));
-    }
-  });
-
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    for (const m of messages) {
-      if (!m.message) console.log('[UPSERT-DIAG] sin contenido', type, m.key.remoteJid, 'stub:', m.messageStubType, JSON.stringify(m.messageStubParameters || []));
-      const txt = (m.message?.conversation || m.message?.extendedTextMessage?.text || '').trim();
-      if (/^!view\b/i.test(txt)) {
-        const ctx = m.message.extendedTextMessage?.contextInfo;
-        const citado = Object.keys(ctx?.quotedMessage || {}).join(',') || '(nada)';
-        const enCache = !!(ctx?.stanzaId && NoViewOnce.obtenerViewOnce(m.key.remoteJid, ctx.stanzaId));
-        console.log('[VIEW-DIAG] !view de', m.key.participantAlt || m.key.participant || m.key.remoteJid, 'fromMe:', m.key.fromMe, 'chat:', m.key.remoteJid, 'stanzaId:', ctx?.stanzaId, 'cita:', citado, 'enCache:', enCache);
-      }
-    }
     if (type !== 'notify') return;
     const msg = messages[0];
-    if (!msg.message) return;
-    NoViewOnce.recordarViewOnce(msg).catch(e => console.error('[VIEWONCE]', e.message));
-    if (msg.key.fromMe) return;
+    if (!msg.message || msg.key.fromMe) return;
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
