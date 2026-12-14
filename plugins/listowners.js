@@ -27,9 +27,9 @@ module.exports = {
     const bloque = (titulo, filas) => `${titulo}\n${filas.length ? enumerar(filas).join('\n') : '(ninguno)'}`;
     const secciones = [
       bloque('👑 *Dueña principal:*', principal ? await agrupar([principal]) : []),
-      bloque('⭐ *VIP:*', await agrupar(vips)),
-      bloque('🛡️ *Owners:*', await agrupar(owners)),
-      bloque('⏳ *Owners temporales:*', await Promise.all(temporales.map(async t => {
+      bloque('⭐ *Owners:*', await agrupar(vips)),
+      bloque('🛡️ *VIP:*', await agrupar(owners)),
+      bloque('⏳ *VIP temporales:*', await Promise.all(temporales.map(async t => {
         const [nombre] = await agrupar([t.num]);
         return `${nombre} — ${Mutes.formatoRestante(t.restanteMs)}`;
       }))),

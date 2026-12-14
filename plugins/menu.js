@@ -9,9 +9,9 @@ const FOUNDER = [
   ['!update', 'Descarga los cambios de GitHub, instala dependencias y reinicia el bot'],
   ['!sh <comando>', 'Ejecuta un comando en el servidor (también por privado)'],
   ['!setprefix <símbolo>', 'Cambia el prefijo de los comandos (ej. !setprefix #)'],
-  ['.addowner @usuario', 'Da permisos de owner'],
-  ['.delowner @usuario', 'Quita permisos de owner'],
-  ['!addownertemp @usuario <tiempo>', 'Owner temporal (ej. 60s, 1h, 1d)'],
+  ['!addvip @usuario', 'Da permisos de owner (VIP)'],
+  ['!delvip @usuario', 'Quita permisos de owner (VIP)'],
+  ['!addviptemp @usuario <tiempo>', 'Owner temporal (VIP temporal) (ej. 60s, 1h, 1d)'],
   ['!instrumental', 'Separa la voz y devuelve el instrumental (responde a un audio). Solo dueña'],
 ];
 
@@ -170,7 +170,7 @@ const CATEGORIES = [
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
-    ['!listowners', 'Lista dueña principal, VIP, owners y owners temporales con tiempo restante (solo creadora)'],
+    ['!listowners', 'Lista dueña principal, owners, VIP y VIP temporales con tiempo restante (solo creadora)'],
     ['!cowners', 'Lista los comandos exclusivos de owner (owners)'],
     ['!programar', 'Programa apertura/cierre del grupo'],
     ['!delprogramar', 'Elimina una programación'],
