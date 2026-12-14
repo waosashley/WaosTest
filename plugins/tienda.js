@@ -40,7 +40,7 @@ module.exports = [
         .filter(a => p.inv[a.clave] > 0)
         .map(a => `• ${a.nombre}: *${p.inv[a.clave]}*`);
       const estados = [];
-      if (p.escudoHasta > Date.now()) estados.push(`🛡️ Escudo activo por ${E.formatoTiempo(p.escudoHasta - Date.now())}`);
+      if (p.escudoActivo) estados.push('🛡️ Escudo activo: bloqueará el próximo robo exitoso');
       if (p.ganzuaActiva) estados.push('🔓 Ganzúa lista para tu próximo robo');
       const cuerpo = filas.length ? filas.join('\n') : 'Tu inventario está vacío. Mira !shop.';
       return reply({ text: `🎒 *Inventario*\n${cuerpo}${estados.length ? `\n\n${estados.join('\n')}` : ''}` });
