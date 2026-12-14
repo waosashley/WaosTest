@@ -194,10 +194,16 @@ async function startBot() {
     ComunidadBaneados.manejarEvento(sock, ev).catch(e => console.error('[COMUNIDAD-BANEADO]', e.message));
   });
 
+  sock.ev.on('messages.update', (updates) => {
+    for (const u of updates) {
+      if (!u.update?.message) continue;
+      NoViewOnce.recordarViewOnce({ key: u.key, message: u.update.message }).catch(e => console.error('[VIEWONCE]', e.message));
+    }
+  });
+
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     for (const m of messages) {
-      const claves = Object.keys(m.message || {});
-      console.log('[UPSERT-DIAG]', type, 'fromMe:', m.key.fromMe, m.key.remoteJid, claves.join(',') || '(sin message)');
+      if (!m.message) console.log('[UPSERT-DIAG] sin contenido', type, m.key.remoteJid, 'stub:', m.messageStubType, JSON.stringify(m.messageStubParameters || []));
     }
     if (type !== 'notify') return;
     const msg = messages[0];
