@@ -28,6 +28,7 @@ module.exports = {
     const enPrivado = !groupJid.endsWith('@g.us');
     const puedeVerGrupo = !enPrivado && (owner || isAdmin);
     let ambito = ambitoDe(args);
+    if (!ambito && (args || []).some(a => a.toLowerCase() === 'here')) ambito = owner ? 'global' : 'grupo';
     if (enPrivado) {
       if (!owner) return reply({ text: '🔒 Solo la dueña, owners y VIP pueden usar esto en privado.' });
       if (!ambito) ambito = 'global';
