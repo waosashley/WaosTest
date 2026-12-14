@@ -200,7 +200,8 @@ async function startBot() {
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
     if (groupJid?.endsWith('@g.us')) MensajesDia.registrar(groupJid);
-    Nombres.registrar([msg.key.participant, msg.key.participantAlt], msg.pushName);
+    const esGrupo = groupJid?.endsWith('@g.us');
+    Nombres.registrar([msg.key.participant, msg.key.participantAlt, !esGrupo && groupJid, msg.key.remoteJidAlt], msg.pushName);
     if (groupJid?.endsWith('@g.us')) {
       try { if (await NoViewOnce.procesar(sock, msg, groupJid, text)) return; }
       catch (e) { console.error('[NOVIEWONCE]', e.message); }
