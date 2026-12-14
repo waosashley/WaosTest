@@ -41,7 +41,6 @@ const Battleship = require('./lib/battleship');
 const Akinator = require('./lib/akinator');
 const Puertas = require('./lib/puertas');
 const Scheduler = require('./lib/scheduler');
-const Mercado = require('./lib/mercado');
 const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
@@ -161,12 +160,10 @@ async function startBot() {
     if (connection === 'open') {
       console.log('✅ Conectado como', sock.user?.id);
       Scheduler.attach(sock);
-      Mercado.attach(sock);
       Recordatorios.arrancar(sock);
     }
     if (connection === 'close') {
       Scheduler.detach();
-      Mercado.detach();
       const codigo = lastDisconnect?.error?.output?.statusCode;
       console.error('[CONEXIÓN] cerrada, statusCode:', codigo, lastDisconnect?.error?.message);
       const rc = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
@@ -201,7 +198,6 @@ async function startBot() {
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
-    if (groupJid?.endsWith('@g.us')) Mercado.registrarActividad(groupJid);
     if (groupJid?.endsWith('@g.us')) MensajesDia.registrar(groupJid);
     Nombres.registrar([msg.key.participant, msg.key.participantAlt], msg.pushName);
     if (groupJid?.endsWith('@g.us')) {

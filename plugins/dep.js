@@ -1,19 +1,16 @@
 const E = require('../lib/economy');
 
-
 module.exports = {
   name: 'dep',
   public: true,
-  aliases: ['d'],
+  aliases: ['deposit'],
   run: async ({ groupJid, senderJid, msg, args, reply }) => {
     if (!E.activa(groupJid)) return;
-    const arg = (args[0] || '').toLowerCase();
-    if (!arg) return reply({ text: 'Uso: !dep <cantidad> o !dep all' });
-    const cantidad = arg === 'all' ? 'all' : Number(arg);
+    if (!args[0]) return reply({ text: 'Uso: *!dep <cantidad>* o *!dep all*. Mueve dinero de la cartera al banco.' });
     E.perfil(groupJid, senderJid, msg.pushName);
-    const movida = E.depositar(groupJid, senderJid, cantidad);
-    if (movida === null) return reply({ text: '❌ Cantidad inválida o no tienes tantas monedas en la cartera.' });
+    const n = E.depositar(groupJid, senderJid, args[0]);
+    if (n === null) return reply({ text: '❌ Cantidad inválida o no tienes tantas monedas en la cartera.' });
     const p = E.perfil(groupJid, senderJid);
-    return reply({ text: `🏦 Depositaste *${movida}* monedas. Cartera: ${p.saldo} · Banco: ${p.banco}` });
+    return reply({ text: `🏦 Depositaste *${n}* monedas. Cartera: ${p.wallet} · Banco: ${p.bank}.` });
   },
 };
