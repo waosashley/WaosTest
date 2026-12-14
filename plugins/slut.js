@@ -26,7 +26,7 @@ module.exports = {
 
     const ahora = { ultimoArriesgado: Date.now() };
     if (Math.random() < 0.5) {
-      const ganancia = E.aleatorio(300, 900);
+      const ganancia = E.aleatorio(E.RIESGO_MIN, E.RIESGO_MAX);
       E.guardarPerfil(groupJid, senderJid, { ...ahora, wallet: p.wallet + ganancia });
       return reply({ text: `⚠️ ${plantilla(EXITOS).replace('{m}', ganancia)}` });
     }
@@ -34,7 +34,7 @@ module.exports = {
       E.guardarPerfil(groupJid, senderJid, ahora);
       return reply({ text: `⚠️ ${SIN_DINERO}` });
     }
-    const perdida = Math.min(p.wallet, E.aleatorio(100, 400));
+    const perdida = Math.min(p.wallet, E.aleatorio(E.RIESGO_MIN, E.RIESGO_MAX));
     E.guardarPerfil(groupJid, senderJid, { ...ahora, wallet: p.wallet - perdida });
     return reply({ text: `⚠️ ${plantilla(FALLOS).replace('{m}', perdida)}` });
   },
