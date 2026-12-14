@@ -21,17 +21,17 @@ module.exports = {
         if (!grupos.has(clave)) grupos.set(clave, { nombre, nums: [] });
         grupos.get(clave).nums.push(num);
       }
-      return [...grupos.values()].map(({ nombre, nums: ns }) =>
-        nombre ? `▸ ${nombre} (${ns.join(', ')})` : `▸ ${ns.join(', ')}`);
+      return [...grupos.values()].map(({ nombre, nums: ns }) => nombre || ns[0]);
     };
-    const bloque = (titulo, filas) => `${titulo}\n${filas.length ? filas.join('\n') : '▸ (ninguno)'}`;
+    const enumerar = filas => filas.map((f, i) => `${i + 1}. ${f}`);
+    const bloque = (titulo, filas) => `${titulo}\n${filas.length ? enumerar(filas).join('\n') : '(ninguno)'}`;
     const secciones = [
       bloque('👑 *Dueña principal:*', principal ? await agrupar([principal]) : []),
       bloque('⭐ *VIP:*', await agrupar(vips)),
       bloque('🛡️ *Owners:*', await agrupar(owners)),
       bloque('⏳ *Owners temporales:*', await Promise.all(temporales.map(async t => {
-        const [linea] = await agrupar([t.num]);
-        return `${linea} — ${Mutes.formatoRestante(t.restanteMs)}`;
+        const [nombre] = await agrupar([t.num]);
+        return `${nombre} — ${Mutes.formatoRestante(t.restanteMs)}`;
       }))),
     ];
     return reply({ text: `📋 *Lista de dueños del bot*\n\n${secciones.join('\n\n')}` });
