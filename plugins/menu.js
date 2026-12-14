@@ -171,6 +171,7 @@ const CATEGORIES = [
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
     ['!listowners', 'Lista dueña principal, VIP, owners y owners temporales con tiempo restante (solo creadora)'],
+    ['!cowners', 'Lista los comandos exclusivos de owner (owners)'],
     ['!programar', 'Programa apertura/cierre del grupo'],
     ['!delprogramar', 'Elimina una programación'],
     ['!cooldown', 'Quita el cooldown de buscaminas (solo creadora)'],
