@@ -6,6 +6,26 @@ async function intentar(fn) {
   try { return await fn(); } catch (e) { return null; }
 }
 
+// Suscribe a la presencia del JID y espera su primera actualización (si WhatsApp la envía)
+function presenciaDe(sock, jid) {
+  return new Promise((resolve) => {
+    let listo = false;
+    const fin = (valor) => {
+      if (listo) return;
+      listo = true;
+      sock.ev.off('presence.update', manejar);
+      resolve(valor);
+    };
+    const manejar = ({ presences }) => {
+      const p = presences?.[jid] ?? Object.values(presences || {})[0];
+      if (p) fin(p);
+    };
+    sock.ev.on('presence.update', manejar);
+    sock.presenceSubscribe(jid).catch(() => fin(null));
+    setTimeout(() => fin(null), 4000);
+  });
+}
+
 module.exports = {
   name: 'tu',
   aliases: ['misdatos'],
@@ -27,6 +47,14 @@ module.exports = {
     const foto = await intentar(() => sock.profilePictureUrl(senderJid, 'image'));
     const estado = await intentar(() => sock.fetchStatus(senderJid));
     const estadoTexto = Array.isArray(estado) ? estado[0]?.status?.status : estado?.status;
+    const negocio = await intentar(() => sock.getBusinessProfile(senderJid));
+    const presencia = await presenciaDe(sock, senderJid);
+
+    const ids = new Set([senderJid, jidPlano, lid, pnRaw, participantAlt].filter(Boolean));
+    const todosGrupos = await intentar(() => sock.groupFetchAllParticipating());
+    const gruposComunes = todosGrupos
+      ? Object.values(todosGrupos).filter(g => g.participants?.some(x => ids.has(x.id) || ids.has(x.lid))).map(g => g.subject)
+      : null;
 
     let grupo = null;
     if (esGrupo) {
@@ -53,6 +81,14 @@ module.exports = {
       '🖼️ *Perfil público*',
       `▸ Foto de perfil: ${foto ? 'visible públicamente' : 'no disponible / privada'}`,
       `▸ Estado ("info"): ${estadoTexto ? estadoTexto : 'no disponible / privado'}`,
+      negocio ? `▸ Perfil de empresa: ${[negocio.category, negocio.description, negocio.website?.[0], negocio.email].filter(Boolean).join(' | ') || 'sí, sin datos'}` : null,
+      '',
+      '🟢 *Actividad*',
+      `▸ Presencia: ${presencia?.lastKnownPresence || 'no disponible (privada o sin suscripción)'}`,
+      presencia?.lastSeen ? `▸ Última conexión: ${new Date(presencia.lastSeen * 1000).toLocaleString('es-ES')}` : null,
+      '',
+      '👥 *Grupos donde te ve el bot*',
+      gruposComunes ? `▸ ${gruposComunes.length} grupo(s)${gruposComunes.length ? ': ' + gruposComunes.slice(0, 15).join(', ') : ''}` : '▸ no disponible',
       '',
       '💬 *Chat*',
       `▸ Tipo: ${esGrupo ? 'grupo' : 'privado'}`,
