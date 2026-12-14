@@ -7,6 +7,7 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const AudioSticker = require('../lib/audiosticker');
+const SA = require('./sa');
 
 const execFileAsync = promisify(execFile);
 
@@ -84,7 +85,8 @@ async function saturarSticker({ sock, msg, groupJid, sticker, nivel, reply }) {
     const stream = await downloadContentFromMessage(sticker, 'sticker');
     const chunks = [];
     for await (const c of stream) chunks.push(c);
-    const webp = Buffer.concat(chunks);
+    // Mismo EXIF que !sa (pack y autor por defecto): el sticker original con EXIF ajeno no se reproduce bien en todos los clientes.
+    const webp = SA.reemplazarExifEnWebp(Buffer.concat(chunks), 'Sticker con audio', msg.pushName || 'User');
     if (guardado) {
       fs.writeFileSync(inPath, guardado.ogg);
     } else {
