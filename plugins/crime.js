@@ -78,7 +78,7 @@ const plantilla = lista => lista[E.aleatorio(0, lista.length - 1)];
 module.exports = {
   name: 'crime',
   public: true,
-  aliases: ['crimen'],
+  aliases: [],
   run: async ({ groupJid, senderJid, msg, reply }) => {
     if (!E.activa(groupJid)) return;
     const p = E.perfil(groupJid, senderJid, msg.pushName);
@@ -88,15 +88,15 @@ module.exports = {
     const ahora = { ultimoCrimen: Date.now() };
     if (Math.random() < 0.7) {
       const ganancia = E.aleatorio(150, 600);
-      E.guardarPerfil(groupJid, senderJid, { ...ahora, saldo: p.saldo + ganancia });
+      E.guardarPerfil(groupJid, senderJid, { ...ahora, wallet: p.wallet + ganancia });
       return reply({ text: `🥷 ${plantilla(EXITOS).replace('{m}', ganancia)}` });
     }
-    if (p.saldo <= 0) {
+    if (p.wallet <= 0) {
       E.guardarPerfil(groupJid, senderJid, ahora);
       return reply({ text: `🚨 ${plantilla(SIN_DINERO)}` });
     }
-    const perdida = Math.min(p.saldo, E.aleatorio(100, 400));
-    E.guardarPerfil(groupJid, senderJid, { ...ahora, saldo: p.saldo - perdida });
+    const perdida = Math.min(p.wallet, E.aleatorio(100, 400));
+    E.guardarPerfil(groupJid, senderJid, { ...ahora, wallet: p.wallet - perdida });
     return reply({ text: `🚨 ${plantilla(FALLOS).replace('{m}', perdida)}` });
   },
 };
