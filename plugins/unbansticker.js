@@ -5,9 +5,11 @@ const StickerBans = require('../lib/stickerbans');
 // La dueña principal (y VIP) quita el baneo global; los admins solo lo levantan en su grupo.
 module.exports = {
   name: 'unbansticker',
+  privado: true,
   run: async ({ msg, groupJid, senderJid, senderPn, isAdmin, reply }) => {
     const global = U.esDuenaPrincipal(senderJid, senderPn);
     if (!global && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o la creadora pueden desbanear stickers.' });
+    if (!groupJid.endsWith('@g.us') && !global) return reply({ text: '🔒 En privado solo puede usarlo la creadora.' });
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const sticker = obtenerStickerMessage(q);
     if (!sticker?.fileSha256) return reply({ text: 'Responde al sticker con !unbansticker' });

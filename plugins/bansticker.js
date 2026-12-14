@@ -8,12 +8,14 @@ const fs = require('fs');
 // Los owners banean en este grupo; con "global" lo banean en todos (nowarn es opcional). Los admins solo en su grupo.
 module.exports = {
   name: 'bansticker',
+  privado: true,
   run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const owner = U.isBotOwner(senderJid, senderPn);
     if (!owner && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o owners pueden banear stickers.' });
     // Owners: sin ámbito o "group" = este grupo; "comunidad"/"community"/"com" = grupos de esta comunidad; "global" = todos los grupos
     const alcanceArgs = (args || []).map(a => a.toLowerCase());
     const global = owner && alcanceArgs.includes('global');
+    if (!groupJid.endsWith('@g.us') && !global) return reply({ text: 'En privado solo puedes banear globalmente: usa *!bansticker global*.' });
     const comunidadAlcance = owner && !global && alcanceArgs.some(a => ['comunidad', 'community', 'com'].includes(a));
     const nowarn = (args || []).some(a => a.toLowerCase() === 'nowarn');
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;

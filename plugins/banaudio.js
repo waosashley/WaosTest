@@ -6,10 +6,12 @@ const AudioFp = require('../lib/audiofp');
 // Banea solo el audio (no la imagen/video del sticker). Responde a un sticker con sonido o a un audio.
 module.exports = {
   name: 'banaudio',
+  privado: true,
   run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const owner = U.isBotOwner(senderJid, senderPn);
     if (!owner && !isAdmin) return reply({ text: '🔒 Solo admins del grupo o owners pueden banear audios.' });
     const global = owner && (args || []).some(a => ['global', 'community', 'com'].includes(a.toLowerCase()));
+    if (!groupJid.endsWith('@g.us') && !global) return reply({ text: 'En privado solo puedes banear globalmente: usa *!banaudio global*.' });
     const q = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
 
     let audioSha = null;
