@@ -7,8 +7,9 @@ module.exports = {
     if (!U.isBotOwner(senderJid, senderPn)) {
       return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     }
-    const [principal, ...owners] = U.listBotOwners();
-    const vips = U.listVips();
+    const [principal, ...resto] = U.listBotOwners();
+    const vips = [...new Set(U.listVips())].filter(n => n !== principal);
+    const owners = [...new Set(resto)].filter(n => n !== principal && !vips.includes(n));
     const temporales = U.listTempOwners();
 
     const bloque = (titulo, filas) => `${titulo}\n${filas.length ? filas.join('\n') : '▸ (ninguno)'}`;
