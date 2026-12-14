@@ -1,4 +1,7 @@
 const E = require('../lib/economy');
+const F = require('../lib/frases');
+
+const ALMACEN = F.crearAlmacen('work', ['trabajo']);
 
 // {m} = monedas ganadas
 const TRABAJOS = [
@@ -28,14 +31,15 @@ module.exports = {
   name: 'work',
   public: true,
   aliases: ['trabajar'],
-  run: async ({ groupJid, senderJid, msg, reply }) => {
+  run: async ({ groupJid, senderJid, senderPn, msg, args, reply }) => {
+    if (await F.gestionar(ALMACEN, args, senderJid, senderPn, reply)) return;
     if (!E.activa(groupJid)) return;
     const p = E.perfil(groupJid, senderJid, msg.pushName);
     const espera = E.restante(p.ultimoTrabajo, E.TRABAJO_MS);
     if (espera > 0) return reply({ text: `😴 Estás cansado. Puedes volver a trabajar en ${E.formatoTiempo(espera)}.` });
     const ganancia = E.aleatorio(E.TRABAJO_MIN, E.TRABAJO_MAX);
-    const plantilla = TRABAJOS[E.aleatorio(0, TRABAJOS.length - 1)];
+    const texto = ALMACEN.elegir('trabajo', TRABAJOS);
     E.guardarPerfil(groupJid, senderJid, { wallet: p.wallet + ganancia, ultimoTrabajo: Date.now() });
-    return reply({ text: `💼 ${plantilla.replace('{m}', ganancia)}` });
+    return reply({ text: `💼 ${F.conMonedas(texto, ganancia)}` });
   },
 };
