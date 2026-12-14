@@ -1,10 +1,14 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const AudioSticker = require('../lib/audiosticker');
+
+const execFileAsync = promisify(execFile);
 
 const USO = 'Uso: responde a un audio o vídeo con *!saturar <número>* (ej. !saturar 50)';
 const LIMITE_VIDEO = 16 * 1024 * 1024;
@@ -12,19 +16,35 @@ const LIMITE_VIDEO = 16 * 1024 * 1024;
 // Se limitan los dígitos para que la ganancia nunca se desborde a Infinity.
 const NIVEL_VALIDO = /^[1-9]\d{0,5}$/;
 
-async function ejecutarSaturacion(inPath, nivel) {
+// Cada nivel sube 3 dB la ganancia y luego la recorta suavemente: a más nivel, más distorsión.
+// Los stickers usan los mismos parámetros de codificación que !sa (que sí se reproducen en todos los clientes).
+async function ejecutarSaturacion(inPath, nivel, { sticker = false } = {}) {
   const outPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_out.ogg`);
+  const codec = sticker
+    ? ['-c:a', 'libopus', '-b:a', '64k', '-vbr', 'on', '-application', 'audio', '-ar', '48000', '-ac', '1']
+    : ['-c:a', 'libopus', '-b:a', '48k', '-ar', '48000', '-ac', '1'];
   try {
-    // Cada nivel sube 3 dB la ganancia y luego la recorta suavemente: a más nivel, más distorsión.
     await ff.runFFmpeg([
       '-i', inPath, '-vn',
       '-af', `volume=${nivel * 3}dB,asoftclip=type=tanh`,
-      '-c:a', 'libopus', '-b:a', '48k', '-ar', '48000', '-ac', '1',
+      ...codec,
       '-f', 'ogg', outPath,
     ], '-');
     return fs.readFileSync(outPath);
   } finally {
     try { fs.unlinkSync(outPath); } catch (e) {}
+  }
+}
+
+// Duración real del OGG en segundos (mínimo 1), igual que hace !sa.
+async function duracionOgg(oggBuffer) {
+  const tmp = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_probe.ogg`);
+  try {
+    fs.writeFileSync(tmp, oggBuffer);
+    const { stdout } = await execFileAsync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', tmp]);
+    return Math.max(1, Math.round(parseFloat(stdout) || 1));
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (e) {}
   }
 }
 
@@ -61,21 +81,17 @@ async function saturarSticker({ sock, msg, groupJid, sticker, nivel, reply }) {
 
   const inPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_sticker_in.ogg`);
   try {
-    let webp;
-    let ogg;
-    let seconds;
     const stream = await downloadContentFromMessage(sticker, 'sticker');
     const chunks = [];
     for await (const c of stream) chunks.push(c);
-    webp = Buffer.concat(chunks);
+    const webp = Buffer.concat(chunks);
     if (guardado) {
       fs.writeFileSync(inPath, guardado.ogg);
-      seconds = guardado.seconds;
     } else {
       await U.downloadMediaTo(audioMessage, 'audio', inPath);
-      seconds = audioMessage.seconds || 1;
     }
-    ogg = await ejecutarSaturacion(inPath, nivel);
+    const ogg = await ejecutarSaturacion(inPath, nivel, { sticker: true });
+    const seconds = await duracionOgg(ogg);
     await AudioSticker.enviarStickerConAudio(sock, groupJid, msg, webp, ogg, seconds, AudioSticker.esWebpAnimado(webp));
     try { AudioSticker.guardarOggPorContenido(U.sha256Hex(webp), ogg, seconds); } catch (e) { console.error('[SATURAR-RESPALDO]', e.message); }
   } catch (e) {
