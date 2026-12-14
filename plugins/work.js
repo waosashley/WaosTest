@@ -37,7 +37,7 @@ module.exports = {
     const p = E.perfil(groupJid, senderJid, msg.pushName);
     const espera = E.restante(p.ultimoTrabajo, E.TRABAJO_MS);
     if (espera > 0) return reply({ text: `😴 Estás cansado. Puedes volver a trabajar en ${E.formatoTiempo(espera)}.` });
-    const ganancia = E.aleatorio(E.TRABAJO_MIN, E.TRABAJO_MAX);
+    const ganancia = E.montoRiesgo();
     const texto = ALMACEN.elegir('trabajo', TRABAJOS);
     E.guardarPerfil(groupJid, senderJid, { wallet: p.wallet + ganancia, ultimoTrabajo: Date.now() });
     return reply({ text: `💼 ${F.conMonedas(texto, ganancia)}` });
