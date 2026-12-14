@@ -80,7 +80,7 @@ module.exports = {
       try {
         const webp = fs.readFileSync(fp);
         const audio = leerAudioSticker(h);
-        if (audio) await enviarStickerConAudio(sock, senderJid, undefined, webp, audio.ogg, audio.seconds, esWebpAnimado(webp));
+        if (audio) await enviarStickerConAudio(sock, destino, undefined, webp, audio.ogg, audio.seconds, esWebpAnimado(webp));
         else await sock.sendMessage(destino, { sticker: webp });
       } catch (e) {}
     }
