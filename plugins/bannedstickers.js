@@ -13,7 +13,7 @@ const AMBITOS = {
 };
 
 function ambitoDe(args) {
-  const a = (args || [])[0];
+  const a = (args || []).find(x => x.toLowerCase() !== 'here');
   if (!a) return null;
   return Object.keys(AMBITOS).find(k => AMBITOS[k].includes(a.toLowerCase())) || null;
 }
@@ -71,7 +71,8 @@ module.exports = {
     }
 
     if (!hashes.length) return reply({ text: `No hay stickers baneados ${etiqueta}.` });
-    await sock.sendMessage(senderJid, { text: `Stickers baneados ${etiqueta}: ${hashes.length}` });
+    const destino = (args || []).some(a => a.toLowerCase() === 'here') ? groupJid : senderJid;
+    await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${hashes.length}` });
     for (const h of hashes) {
       const fp = path.join(U.STICKERS_DIR, `${h}.webp`);
       if (!fs.existsSync(fp)) continue;
@@ -79,9 +80,9 @@ module.exports = {
         const webp = fs.readFileSync(fp);
         const audio = leerAudioSticker(h);
         if (audio) await enviarStickerConAudio(sock, senderJid, undefined, webp, audio.ogg, audio.seconds, esWebpAnimado(webp));
-        else await sock.sendMessage(senderJid, { sticker: webp });
+        else await sock.sendMessage(destino, { sticker: webp });
       } catch (e) {}
     }
-    await reply({ text: '📩 Te envié los stickers baneados por privado.' });
+    await reply({ text: destino === senderJid ? '📩 Te envié los stickers baneados por privado.' : '📩 Envié los stickers baneados aquí.' });
   },
 };
