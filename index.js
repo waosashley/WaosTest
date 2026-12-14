@@ -220,6 +220,15 @@ async function startBot() {
           return;
         }
       }
+      // Sticker con sonido enviado por privado: se guarda igual que en grupos para que !tomp3 lo encuentre
+      const stickerDm = AudioSticker.obtenerStickerMessage(msg.message);
+      if (stickerDm?.fileSha256 && U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt)) {
+        const fileShaDm = U.hashToHex(stickerDm.fileSha256);
+        const audioDm = AudioSticker.obtenerAudioSticker(msg.message);
+        if (audioDm && !AudioSticker.leerAudioSha(fileShaDm)) {
+          AudioSticker.guardarAudioSticker(fileShaDm, audioDm).catch(e => console.error('[STICKER-AUDIO-PRIVADO]', e.message));
+        }
+      }
       // Solo la owner puede enviar comandos por privado. Battleship sigue aceptando sus palabras sin prefijo.
       if (U.esComando(text) && !U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt)) return;
       try {
