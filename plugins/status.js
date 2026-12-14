@@ -24,7 +24,7 @@ function medirCpuProceso() {
 }
 
 module.exports = {
-  name: 'status',
+  name: 'serverstatus',
   aliases: ['estado'],
   run: async ({ senderJid, senderPn, reply }) => {
     if (!U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal (o una VIP) puede usar este comando.' });

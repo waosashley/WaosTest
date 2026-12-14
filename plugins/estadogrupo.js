@@ -3,8 +3,8 @@ const BotBans = require('../lib/botbans');
 const MensajesDia = require('../lib/mensajesdia');
 
 module.exports = {
-  name: 'estadogrupo',
-  aliases: ['statusgrupo'],
+  name: 'status',
+  aliases: ['estadogrupo', 'statusgrupo'],
   run: async ({ sock, groupJid, reply }) => {
     if (!groupJid?.endsWith('@g.us')) return reply({ text: 'Este comando solo funciona en grupos.' });
     const meta = await sock.groupMetadata(groupJid).catch(() => null);
