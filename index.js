@@ -195,10 +195,15 @@ async function startBot() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    for (const m of messages) {
+      const claves = Object.keys(m.message || {});
+      if (claves.some(k => /viewonce|ephemeral/i.test(k))) console.log('[VIEWONCE-DIAG]', type, 'fromMe:', m.key.fromMe, claves.join(','));
+    }
     if (type !== 'notify') return;
     const msg = messages[0];
-    if (!msg.message || msg.key.fromMe) return;
+    if (!msg.message) return;
     NoViewOnce.recordarViewOnce(msg).catch(e => console.error('[VIEWONCE]', e.message));
+    if (msg.key.fromMe) return;
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
