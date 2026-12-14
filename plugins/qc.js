@@ -22,7 +22,8 @@ async function nombreDe(sock, groupJid, jid) {
   return `+${num}`;
 }
 const TAM = 512;
-const CHARS_LINEA = 26;
+// Ancho útil de la burbuja (352px menos margen) en unidades de anchoCaracter
+const ANCHO_LINEA = 21;
 const LINEA_PX = 34;
 const BARRAS_ONDA = 28;
 const FPS_AUDIO = 10;
@@ -40,23 +41,45 @@ function escXml(texto) {
   return texto.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 }
 
-// Parte el texto en líneas de CHARS_LINEA caracteres, respetando saltos de línea y palabras.
+// Ancho aproximado de un carácter en unidades de una letra minúscula normal (las mayúsculas y letras anchas ocupan más)
+function anchoCaracter(c) {
+  if (/[il.,:;'!|\s]/.test(c)) return 0.5;
+  if (/[WMmw@%]/.test(c)) return 1.8;
+  if (/\p{Lu}/u.test(c)) return 1.2;
+  if (c.codePointAt(0) > 0x2000) return 2;
+  return 1;
+}
+
+function anchoTexto(texto) {
+  return Array.from(texto).reduce((suma, c) => suma + anchoCaracter(c), 0);
+}
+
+// Parte una palabra demasiado ancha en trozos que quepan en una línea (por code points, para no partir emojis)
+function partirPalabra(palabra) {
+  const trozos = [];
+  let actual = '';
+  for (const c of Array.from(palabra)) {
+    if (actual && anchoTexto(actual + c) > ANCHO_LINEA) { trozos.push(actual); actual = ''; }
+    actual += c;
+  }
+  if (actual) trozos.push(actual);
+  return trozos;
+}
+
+// Parte el texto en líneas que quepan en la burbuja, respetando saltos de línea y palabras.
 function envolver(texto) {
   const lineas = [];
   for (const parrafo of texto.split('\n')) {
     let actual = '';
     for (const palabra of parrafo.split(/\s+/).filter(Boolean)) {
-      // Se cuenta por code points (Array.from) para no partir emojis ni letras astrales.
-      let trozo = Array.from(palabra);
-      while (trozo.length > CHARS_LINEA) {
+      const trozos = anchoTexto(palabra) > ANCHO_LINEA ? partirPalabra(palabra) : [palabra];
+      if (trozos.length > 1) {
         if (actual) { lineas.push(actual); actual = ''; }
-        lineas.push(trozo.slice(0, CHARS_LINEA).join(''));
-        trozo = trozo.slice(CHARS_LINEA);
-      }
-      const texto = trozo.join('');
-      if (!actual) actual = texto;
-      else if (Array.from(actual + ' ' + texto).length <= CHARS_LINEA) actual += ' ' + texto;
-      else { lineas.push(actual); actual = texto; }
+        lineas.push(...trozos.slice(0, -1));
+        actual = trozos[trozos.length - 1];
+      } else if (!actual) actual = palabra;
+      else if (anchoTexto(actual + ' ' + palabra) <= ANCHO_LINEA) actual += ' ' + palabra;
+      else { lineas.push(actual); actual = palabra; }
     }
     lineas.push(actual);
   }
