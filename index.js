@@ -197,7 +197,7 @@ async function startBot() {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     for (const m of messages) {
       const claves = Object.keys(m.message || {});
-      if (claves.some(k => /viewonce|ephemeral/i.test(k))) console.log('[VIEWONCE-DIAG]', type, 'fromMe:', m.key.fromMe, claves.join(','));
+      console.log('[UPSERT-DIAG]', type, 'fromMe:', m.key.fromMe, m.key.remoteJid, claves.join(',') || '(sin message)');
     }
     if (type !== 'notify') return;
     const msg = messages[0];
