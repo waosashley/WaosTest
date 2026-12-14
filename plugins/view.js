@@ -1,4 +1,5 @@
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const NoViewOnce = require('../lib/noviewonce');
 
 const USO = 'Uso: responde a una imagen o vídeo de ver una vez con *!view* para reenviarlo normal.';
 
@@ -19,8 +20,11 @@ async function descargar(media, tipo) {
 
 module.exports = {
   name: 'view',
-  run: async ({ msg, reply }) => {
-    const citado = desenvolver(msg.message?.extendedTextMessage?.contextInfo?.quotedMessage);
+  run: async ({ msg, groupJid, reply }) => {
+    const ctx = msg.message?.extendedTextMessage?.contextInfo;
+    // Preferimos la copia que llegó al bot: la cita no siempre trae el medio descargable
+    const guardado = ctx?.stanzaId ? desenvolver(NoViewOnce.obtenerViewOnce(groupJid, ctx.stanzaId)) : null;
+    const citado = guardado || desenvolver(ctx?.quotedMessage);
     const tipo = citado?.imageMessage ? 'image' : citado?.videoMessage ? 'video' : null;
     if (!tipo) return reply({ text: USO });
 
