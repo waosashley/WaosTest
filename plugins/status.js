@@ -26,7 +26,9 @@ function medirCpuProceso() {
 module.exports = {
   name: 'serverstatus',
   run: async ({ senderJid, senderPn, reply }) => {
-    if (!U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal (o una VIP) puede usar este comando.' });
+    if (!U.esDuenaPrincipal(senderJid, senderPn)) {
+      return reply({ text: '🔒 Solo la dueña principal (o un owner) puede usar este comando.' });
+    }
 
     const cpuBot = await medirCpuProceso();
     const mem = process.memoryUsage();
