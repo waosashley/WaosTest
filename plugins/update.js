@@ -10,6 +10,7 @@ let ocupado = false;
 // Solo la dueña principal. Descarga los cambios y reinicia el bot con pm2.
 module.exports = {
   name: 'update',
+  privado: true,
   run: async ({ senderJid, senderPn, reply }) => {
     if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
     if (ocupado) return;
