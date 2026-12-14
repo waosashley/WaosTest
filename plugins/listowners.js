@@ -13,16 +13,26 @@ module.exports = {
     const owners = [...new Set(resto)].filter(n => n !== principal && !vips.includes(n));
     const temporales = U.listTempOwners();
 
-    const etiqueta = async num => {
-      const nombre = await Nombres.obtener(sock, `${num}@s.whatsapp.net`);
-      return nombre ? `▸ ${nombre} (${num})` : `▸ ${num}`;
+    const agrupar = async nums => {
+      const grupos = new Map();
+      for (const num of nums) {
+        const nombre = await Nombres.obtener(sock, `${num}@s.whatsapp.net`);
+        const clave = nombre || `num:${num}`;
+        if (!grupos.has(clave)) grupos.set(clave, { nombre, nums: [] });
+        grupos.get(clave).nums.push(num);
+      }
+      return [...grupos.values()].map(({ nombre, nums: ns }) =>
+        nombre ? `▸ ${nombre} (${ns.join(', ')})` : `▸ ${ns.join(', ')}`);
     };
     const bloque = (titulo, filas) => `${titulo}\n${filas.length ? filas.join('\n') : '▸ (ninguno)'}`;
     const secciones = [
-      bloque('👑 *Dueña principal:*', principal ? [await etiqueta(principal)] : []),
-      bloque('⭐ *VIP:*', await Promise.all(vips.map(etiqueta))),
-      bloque('🛡️ *Owners:*', await Promise.all(owners.map(etiqueta))),
-      bloque('⏳ *Owners temporales:*', await Promise.all(temporales.map(async t => `${await etiqueta(t.num)} — ${Mutes.formatoRestante(t.restanteMs)}`))),
+      bloque('👑 *Dueña principal:*', principal ? await agrupar([principal]) : []),
+      bloque('⭐ *VIP:*', await agrupar(vips)),
+      bloque('🛡️ *Owners:*', await agrupar(owners)),
+      bloque('⏳ *Owners temporales:*', await Promise.all(temporales.map(async t => {
+        const [linea] = await agrupar([t.num]);
+        return `${linea} — ${Mutes.formatoRestante(t.restanteMs)}`;
+      }))),
     ];
     return reply({ text: `📋 *Lista de dueños del bot*\n\n${secciones.join('\n\n')}` });
   },
