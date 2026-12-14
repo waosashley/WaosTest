@@ -6,10 +6,21 @@ const { promisify } = require('util');
 const sharp = require('sharp');
 const U = require('../lib/utils');
 const Nombres = require('../lib/nombres');
+const E = require('../lib/economy');
 const AudioSticker = require('../lib/audiosticker');
 const SA = require('./sa');
 
 const execFileAsync = promisify(execFile);
+
+// Nombre a mostrar: primero el pushName guardado; si no, el nombre del perfil del grupo; si no, el número.
+async function nombreDe(sock, groupJid, jid) {
+  const guardado = await Nombres.obtener(sock, jid);
+  if (guardado) return guardado;
+  const num = U.userNum(jid);
+  const enGrupo = groupJid ? E.nombreEnGrupo(groupJid, jid) : null;
+  if (enGrupo && enGrupo !== num) return enGrupo;
+  return `+${num}`;
+}
 const TAM = 512;
 const CHARS_LINEA = 26;
 const LINEA_PX = 34;
@@ -180,7 +191,7 @@ async function qcAudio({ sock, msg, groupJid, citado, ctx, reply, autorMostrado,
   const { ogg, seconds } = await SA.convertirAOgg(raw, U.audioExtFromMime(citado.audioMessage.mimetype), DURACION_AUDIO_QC);
   const autor = autorMostrado || ctx.participant || ctx.remoteJid || U.getSenderJid(msg);
   const webp = await audioAWebpAnimado({
-    nombre: nombreFijo || (await Nombres.obtener(sock, autor)) || `+${U.userNum(autor)}`,
+    nombre: nombreFijo || await nombreDe(sock, groupJid, autor),
     foto: await fotoDePerfil(sock, autor),
     ogg,
     seconds,
@@ -226,7 +237,7 @@ module.exports = {
     if (target && textoNumero && esPrincipal && !(numeroArg && citado?.audioMessage)) {
       try {
         const webp = await tarjeta({
-          nombre: alias || (await Nombres.obtener(sock, target)) || `+${U.userNum(target)}`,
+          nombre: alias || await nombreDe(sock, groupJid, target),
           texto: textoNumero,
           foto: await fotoDePerfil(sock, target),
         });
@@ -253,7 +264,7 @@ module.exports = {
     const autor = ctx.participant || ctx.remoteJid || U.getSenderJid(msg);
     try {
       const webp = await tarjeta({
-        nombre: (await Nombres.obtener(sock, autor)) || `+${U.userNum(autor)}`,
+        nombre: await nombreDe(sock, groupJid, autor),
         texto,
         foto: await fotoDePerfil(sock, autor),
       });
