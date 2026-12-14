@@ -54,6 +54,7 @@ const Recordatorios = require('./lib/recordatorios');
 const Greetings = require('./lib/greetings');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
+const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
 const ComunidadBaneados = require('./lib/comunidadbaneados');
@@ -277,6 +278,7 @@ async function startBot() {
       const ctx = stickerMsg.contextInfo;
       // Baneo de audio: cualquier sticker con el mismo archivo de sonido se borra, aunque la imagen sea distinta
       const audioSha = audioDirecto?.fileSha256 ? U.hashToHex(audioDirecto.fileSha256) : null;
+      StickerTrack.registrar(groupJid, msg.key, fileSha, audioSha);
       const baneoAudio = emisorEsOwner || !audioSha ? null : StickerBans.entradaEn(groupJid, audioSha);
       if (baneoAudio) {
         await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoAudio);
