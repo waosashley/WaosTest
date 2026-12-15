@@ -2,55 +2,54 @@ const path = require('path');
 const sharp = require('sharp');
 const { aSticker } = require('../lib/sticker');
 
-const IMAGEN = path.join(__dirname, '..', 'data', 'saori.png');
-const LIENZO = 900;
-const ALTO_PERSONAJE = 780;
-// Punto relativo al personaje (ancho, alto) donde apunta la cola: cara de la chica
-const CARA = { x: 0.27, y: 0.25 };
-const GLOBO = { x: 20, y: 40, w: 330, h: LIENZO - 80 };
-const FUENTE = 36;
-const INTERLINEA = 48;
-const MARGEN = 22;
-const MAX_CARACTERES = 13;
-const MAX_LINEAS = 15;
+// Plantilla completa: globo y personaje ya dibujados; el texto va dentro del globo
+const PLANTILLA = path.join(__dirname, '..', 'data', 'saoriglobo.png');
+// Área blanca interior del globo, en proporción al tamaño de la plantilla
+const INTERIOR = { x: 0.07, y: 0.07, w: 0.42, h: 0.84 };
+const PADDING = 24;
+const MAX_LINEAS = 12;
 
 function escapar(texto) {
   return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-// Parte el texto en líneas cortas; si no cabe en MAX_LINEAS, termina la última con "…"
-function envolver(texto) {
+// Parte el texto en líneas de hasta maxCaracteres; si no caben en maxLineas, termina la última con "…"
+function envolver(texto, maxCaracteres, maxLineas) {
   const lineas = [];
   let actual = '';
   for (const palabra of texto.split(/\s+/)) {
     const candidata = actual ? `${actual} ${palabra}` : palabra;
-    if (candidata.length <= MAX_CARACTERES) {
+    if (candidata.length <= maxCaracteres) {
       actual = candidata;
     } else {
       if (actual) lineas.push(actual);
-      actual = palabra.slice(0, MAX_CARACTERES);
+      actual = palabra.slice(0, maxCaracteres);
     }
   }
   if (actual) lineas.push(actual);
-  if (lineas.length > MAX_LINEAS) {
-    lineas.length = MAX_LINEAS;
-    lineas[MAX_LINEAS - 1] = lineas[MAX_LINEAS - 1].slice(0, MAX_CARACTERES - 1) + '…';
+  if (lineas.length > maxLineas) {
+    lineas.length = maxLineas;
+    lineas[maxLineas - 1] = lineas[maxLineas - 1].slice(0, maxCaracteres - 1) + '…';
   }
   return lineas;
 }
 
-// Globo alto a la izquierda; la cola sale de su borde derecho y apunta a la cara
-function globo(texto, cara) {
-  const textos = envolver(texto).map((linea, i) =>
-    `<text x="${GLOBO.x + MARGEN}" y="${GLOBO.y + MARGEN + FUENTE + i * INTERLINEA}" font-family="sans-serif" font-size="${FUENTE}" font-weight="bold" fill="black">${escapar(linea)}</text>`
+// SVG con el texto centrado en vertical dentro del globo
+function textoEnGlobo(texto, ancho, alto) {
+  const x0 = Math.round(ancho * INTERIOR.x);
+  const y0 = Math.round(alto * INTERIOR.y);
+  const w = Math.round(ancho * INTERIOR.w);
+  const h = Math.round(alto * INTERIOR.h);
+  const fuente = Math.round(alto * 0.065);
+  const interlinea = Math.round(fuente * 1.2);
+  const maxCaracteres = Math.floor((w - PADDING * 2) / (fuente * 0.6));
+  const lineas = envolver(texto, maxCaracteres, MAX_LINEAS);
+  const altoTexto = (lineas.length - 1) * interlinea + fuente;
+  const inicioY = y0 + PADDING + Math.max(0, (h - PADDING * 2 - altoTexto) / 2) + fuente;
+  const textos = lineas.map((linea, i) =>
+    `<text x="${x0 + w / 2}" y="${Math.round(inicioY + i * interlinea)}" text-anchor="middle" font-family="sans-serif" font-size="${fuente}" font-weight="bold" fill="black">${escapar(linea)}</text>`
   ).join('');
-  const bordeX = GLOBO.x + GLOBO.w - 2;
-  const cola = `<polygon points="${bordeX},${GLOBO.y + 70} ${cara.x},${cara.y} ${bordeX},${GLOBO.y + 210}" fill="white" stroke="black" stroke-width="6" stroke-linejoin="round"/>`;
-  return `<svg width="${LIENZO}" height="${LIENZO}" xmlns="http://www.w3.org/2000/svg">
-    ${cola}
-    <rect x="${GLOBO.x}" y="${GLOBO.y}" width="${GLOBO.w}" height="${GLOBO.h}" rx="40" fill="white" stroke="black" stroke-width="6"/>
-    ${textos}
-  </svg>`;
+  return `<svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">${textos}</svg>`;
 }
 
 module.exports = {
@@ -61,19 +60,9 @@ module.exports = {
     if (!texto) return reply({ text: 'Uso: *!saori <texto>*' });
 
     try {
-      const { data, info } = await sharp(IMAGEN)
-        .trim()
-        .resize({ height: ALTO_PERSONAJE })
-        .png()
-        .toBuffer({ resolveWithObject: true });
-      const left = LIENZO - info.width;
-      const top = LIENZO - info.height;
-      const cara = { x: left + info.width * CARA.x, y: top + info.height * CARA.y };
-      const png = await sharp({ create: { width: LIENZO, height: LIENZO, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } })
-        .composite([
-          { input: Buffer.from(globo(texto, cara)), top: 0, left: 0 },
-          { input: data, top, left },
-        ])
+      const { width, height } = await sharp(PLANTILLA).metadata();
+      const png = await sharp(PLANTILLA)
+        .composite([{ input: Buffer.from(textoEnGlobo(texto, width, height)), top: 0, left: 0 }])
         .png()
         .toBuffer();
       return reply({ sticker: await aSticker(png) });
