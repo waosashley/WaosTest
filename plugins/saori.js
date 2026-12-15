@@ -34,16 +34,26 @@ function envolver(texto, maxCaracteres, maxLineas) {
   return lineas;
 }
 
+// Busca el tamaño de letra más grande que quepa en el globo (ancho y alto disponibles)
+function ajustarTexto(texto, anchoDisponible, altoDisponible) {
+  for (let fuente = 110; fuente >= 24; fuente -= 2) {
+    const interlinea = Math.round(fuente * 1.2);
+    const lineas = envolver(texto, Math.floor(anchoDisponible / (fuente * 0.6)), Infinity);
+    const alto = (lineas.length - 1) * interlinea + fuente;
+    if (lineas.length <= MAX_LINEAS && alto <= altoDisponible) return { fuente, interlinea, lineas };
+  }
+  const fuente = 24;
+  const interlinea = Math.round(fuente * 1.2);
+  return { fuente, interlinea, lineas: envolver(texto, Math.floor(anchoDisponible / (fuente * 0.6)), MAX_LINEAS) };
+}
+
 // SVG con el texto centrado en vertical dentro del globo
 function textoEnGlobo(texto, ancho, alto) {
   const x0 = Math.round(ancho * INTERIOR.x);
   const y0 = Math.round(alto * INTERIOR.y);
   const w = Math.round(ancho * INTERIOR.w);
   const h = Math.round(alto * INTERIOR.h);
-  const fuente = Math.round(alto * 0.065);
-  const interlinea = Math.round(fuente * 1.2);
-  const maxCaracteres = Math.floor((w - PADDING * 2) / (fuente * 0.6));
-  const lineas = envolver(texto, maxCaracteres, MAX_LINEAS);
+  const { fuente, interlinea, lineas } = ajustarTexto(texto, w - PADDING * 2, h - PADDING * 2);
   const altoTexto = (lineas.length - 1) * interlinea + fuente;
   const inicioY = y0 + PADDING + Math.max(0, (h - PADDING * 2 - altoTexto) / 2) + fuente;
   const textos = lineas.map((linea, i) =>
