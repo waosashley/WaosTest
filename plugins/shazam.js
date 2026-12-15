@@ -13,11 +13,23 @@ async function descargar(mensaje, tipo) {
   return Buffer.concat(partes);
 }
 
-// Quita los campos de cabecera de la API y deja el resultado para mostrarlo como texto
+const MAX_RESULTADOS = 3;
+const dato = (valor, etiqueta) => (valor && valor !== '-' ? `\n${etiqueta}: ${valor}` : '');
+
+// Lista de coincidencias: { data: [{ title, artist, genres, duration, release_date, url: [] }] }
 function formatear(json) {
-  const { status, creator, ...datos } = json;
-  const texto = typeof datos.result === 'string' ? datos.result : JSON.stringify(datos.result ?? datos, null, 2);
-  return texto.slice(0, 3000);
+  if (!Array.isArray(json.data) || json.data.length === 0) {
+    return `No encontré coincidencias.`;
+  }
+  return json.data.slice(0, MAX_RESULTADOS).map(c => {
+    const enlaces = (c.url || []).map(u => `🔗 ${u}`).join('\n');
+    return `*${c.title}* — ${c.artist}` +
+      dato(c.album !== c.title ? c.album : null, 'Álbum') +
+      dato(c.genres, 'Género') +
+      dato(c.duration, 'Duración') +
+      dato(c.release_date, 'Lanzamiento') +
+      (enlaces ? `\n${enlaces}` : '');
+  }).join('\n\n').slice(0, 3000);
 }
 
 module.exports = {
