@@ -32,6 +32,7 @@ const AudioBans = require('./lib/audiobans');
 const Trivia = require('./lib/trivia');
 const Minijuegos = require('./lib/minijuegos');
 const Robarsticker = require('./plugins/robarsticker');
+const StickerCustom = require('./lib/stickercustom');
 const Roulette = require('./lib/ruleta');
 const Conecta4 = require('./lib/conecta4');
 const Buckshot = require('./lib/buckshot');
@@ -455,7 +456,7 @@ async function startBot() {
 
     const command = commandText.slice(1).split(' ')[0].toLowerCase();
     const args = commandText.slice(1).split(' ').slice(1);
-    const plugin = plugins.get(command);
+    const plugin = plugins.get(command) || StickerCustom.buscar(command);
     if (!plugin) return;
 
     const isOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
