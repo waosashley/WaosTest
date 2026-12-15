@@ -22,13 +22,16 @@ module.exports = {
   aliases: ['scustom'],
   public: true,
   run: async ({ sock, msg, groupJid, args, reply, plugins, senderJid, senderPn }) => {
-    // !scustom @usuario: sticker en caliente con su foto de perfil y nombre (no se guarda)
-    const mencion = U.getMentionedJid(msg);
+    // !scustom @usuario o !scustom yo: sticker en caliente con la foto de perfil y nombre (no se guarda).
+    // WhatsApp no permite automencionarse, así que "yo" usa al remitente.
+    const quiereYo = args[0]?.toLowerCase() === 'yo';
+    const mencion = U.getMentionedJid(msg) || (quiereYo ? senderJid : null);
     if (mencion) {
       const enCaliente = crearComandoGlobo('scustom', 'plantilla-base.png', {
         prepararPlantilla: ({ sock: s }) => SC.personajeDe(s, mencion),
       });
-      return enCaliente.run({ sock, msg, groupJid, args: args.filter(a => !a.startsWith('@')), reply });
+      const resto = quiereYo ? args.slice(1) : args;
+      return enCaliente.run({ sock, msg, groupJid, args: resto.filter(a => !a.startsWith('@')), reply });
     }
 
     const [sub, ...resto] = args;
