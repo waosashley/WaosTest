@@ -4,13 +4,15 @@ const { aSticker } = require('../lib/sticker');
 
 const IMAGEN = path.join(__dirname, '..', 'data', 'saori.png');
 const LIENZO = 900;
-const PERSONAJE = 340;
-const PERSONAJE_X = LIENZO - PERSONAJE;
-const PERSONAJE_Y = LIENZO - PERSONAJE;
-// Punto de la cabeza dentro del lienzo: la cola del globo apunta aquí
-const CABEZA = { x: PERSONAJE_X + 155, y: PERSONAJE_Y + 4 };
-const MAX_CARACTERES = 17;
-const MAX_LINEAS = 6;
+const ALTO_PERSONAJE = 780;
+// Punto relativo al personaje (ancho, alto) donde apunta la cola: cara de la chica
+const CARA = { x: 0.27, y: 0.25 };
+const GLOBO = { x: 20, y: 40, w: 330, h: LIENZO - 80 };
+const FUENTE = 36;
+const INTERLINEA = 48;
+const MARGEN = 22;
+const MAX_CARACTERES = 13;
+const MAX_LINEAS = 15;
 
 function escapar(texto) {
   return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -37,24 +39,16 @@ function envolver(texto) {
   return lineas;
 }
 
-// Globo a la izquierda de la chica; la cola sale de su parte inferior derecha y apunta a su cabeza
-function globo(texto) {
-  const lineas = envolver(texto);
-  const fuente = 40;
-  const interlinea = 54;
-  const margen = 24;
-  const x = 30;
-  const w = 470;
-  const h = lineas.length * interlinea + margen * 2;
-  const y = Math.max(20, CABEZA.y - 70 - h);
-  const textos = lineas.map((linea, i) =>
-    `<text x="${x + margen}" y="${y + margen + fuente + i * interlinea}" font-family="sans-serif" font-size="${fuente}" font-weight="bold" fill="black">${escapar(linea)}</text>`
+// Globo alto a la izquierda; la cola sale de su borde derecho y apunta a la cara
+function globo(texto, cara) {
+  const textos = envolver(texto).map((linea, i) =>
+    `<text x="${GLOBO.x + MARGEN}" y="${GLOBO.y + MARGEN + FUENTE + i * INTERLINEA}" font-family="sans-serif" font-size="${FUENTE}" font-weight="bold" fill="black">${escapar(linea)}</text>`
   ).join('');
-  const baseY = y + h - 4;
-  const cola = `<polygon points="${x + w - 160},${baseY} ${CABEZA.x},${CABEZA.y} ${x + w - 50},${baseY}" fill="white" stroke="black" stroke-width="6" stroke-linejoin="round"/>`;
+  const bordeX = GLOBO.x + GLOBO.w - 2;
+  const cola = `<polygon points="${bordeX},${GLOBO.y + 70} ${cara.x},${cara.y} ${bordeX},${GLOBO.y + 210}" fill="white" stroke="black" stroke-width="6" stroke-linejoin="round"/>`;
   return `<svg width="${LIENZO}" height="${LIENZO}" xmlns="http://www.w3.org/2000/svg">
     ${cola}
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="40" fill="white" stroke="black" stroke-width="6"/>
+    <rect x="${GLOBO.x}" y="${GLOBO.y}" width="${GLOBO.w}" height="${GLOBO.h}" rx="40" fill="white" stroke="black" stroke-width="6"/>
     ${textos}
   </svg>`;
 }
@@ -67,11 +61,18 @@ module.exports = {
     if (!texto) return reply({ text: 'Uso: *!saori <texto>*' });
 
     try {
-      const personaje = await sharp(IMAGEN).resize(PERSONAJE, PERSONAJE, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } }).png().toBuffer();
+      const { data, info } = await sharp(IMAGEN)
+        .trim()
+        .resize({ height: ALTO_PERSONAJE })
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      const left = LIENZO - info.width;
+      const top = LIENZO - info.height;
+      const cara = { x: left + info.width * CARA.x, y: top + info.height * CARA.y };
       const png = await sharp({ create: { width: LIENZO, height: LIENZO, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } })
         .composite([
-          { input: Buffer.from(globo(texto)), top: 0, left: 0 },
-          { input: personaje, top: PERSONAJE_Y, left: PERSONAJE_X },
+          { input: Buffer.from(globo(texto, cara)), top: 0, left: 0 },
+          { input: data, top, left },
         ])
         .png()
         .toBuffer();
