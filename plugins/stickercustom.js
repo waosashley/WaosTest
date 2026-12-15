@@ -24,10 +24,15 @@ module.exports = {
       if (media?.tipo !== 'imagen') return reply({ text: 'Responde a una imagen para ver el área del texto.' });
       try {
         const buffer = await descargar(sock, msg, media);
-        const analisis = await SC.analizarPlantilla(buffer);
-        if (!analisis) return reply({ text: '❌ No encontré un globo cerrado de fondo blanco ni un rectángulo rojo en esa imagen.' });
-        const area = analisis.interior;
-        const normalizada = analisis.png;
+        if (!(await SC.esPlantillaBase(buffer))) {
+          return reply({
+            image: SC.leerBase(),
+            caption: '❌ Esa no es la plantilla oficial. Usa esta: pon tu personaje fuera del globo y responde con la imagen a *!stickercustom add "!nombre"*',
+          });
+        }
+        // El área del texto es siempre la del globo oficial, no la de la imagen del usuario
+        const area = await SC.detectarGlobo(SC.leerBase());
+        const normalizada = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).png().toBuffer();
         const { width: W, height: H } = await sharp(normalizada).metadata();
         const x = Math.round(area.x * W);
         const y = Math.round(area.y * H);
@@ -36,7 +41,7 @@ module.exports = {
         const grosor = Math.max(4, Math.round(W / 150));
         const marco = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="red" stroke-width="${grosor}"/></svg>`);
         const imagen = await sharp(normalizada).composite([{ input: marco, top: 0, left: 0 }]).png().toBuffer();
-        return reply({ image: imagen, caption: `🔍 Límite del texto (rojo): ${analisis.origen === 'rojo' ? 'usé el rectángulo rojo de tu imagen' : 'detecté el área blanca del globo'}. El texto no sale de este marco.\n` +
+        return reply({ image: imagen, caption: '🔍 Límite del texto (rojo): área del globo de la plantilla oficial. El texto no sale de este marco.\n' +
           `• Posición: ${pct(area.x)} desde la izquierda, ${pct(area.y)} desde arriba\n` +
           `• Tamaño: ${pct(area.w)} × ${pct(area.h)} · x ${x}, y ${y}, ${w}×${h} px (imagen ${W}×${H})` });
       } catch (e) {
