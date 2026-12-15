@@ -4,7 +4,7 @@ const sharp = require('sharp');
 const SC = require('../lib/stickercustom');
 const { detectarMedia, descargar } = require('../lib/globo');
 
-const USO = 'Uso: responde a una imagen hecha con la plantilla oficial con *!stickercustom add "!nombre"* (solo letras, máximo 10), *!stickercustom check* (responde a una imagen para ver el área del texto), *!stickercustom list* o *!stickercustom del <número>*';
+const USO = 'Uso: *!stickercustom plantilla* (recibe la plantilla oficial), responde a una imagen hecha con ella con *!stickercustom add "!nombre"* (solo letras, máximo 10), *!stickercustom check* (responde a una imagen para ver el área del texto), *!stickercustom list* o *!stickercustom del <número>*';
 
 const pct = v => `${Math.round(v * 100)}%`;
 
@@ -42,6 +42,10 @@ module.exports = {
         console.error('[STICKERCUSTOM]', e.message);
         return reply({ text: `❌ No pude revisar la imagen: ${e.message}` });
       }
+    }
+
+    if (sub === 'plantilla') {
+      return reply({ image: SC.leerBase(), caption: '🖼️ Plantilla oficial. Pon tu personaje fuera del globo y responde con la imagen a *!stickercustom add "!nombre"*' });
     }
 
     if (sub === 'list') {
