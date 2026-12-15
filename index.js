@@ -132,6 +132,7 @@ async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada, p
 // de emparejamiento en vez de QR. Si no está definido, se usa el QR.
 const numeroEmparejamiento = (process.env.PAIRING_NUMBER || '').replace(/[^0-9]/g, '');
 let emparejamientoPedido = false;
+let socketPrincipal = null;
 
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth_session');
@@ -143,6 +144,7 @@ async function startBot() {
     // el nombre personalizado (BotAdmin) hace que no funcione.
     browser: state.creds.registered ? ['BotAdmin', 'Chrome', '1.0.0'] : ['Ubuntu', 'Chrome', '1.0.0'],
   });
+  socketPrincipal = sock;
 
   // Ningún comando puede expulsar a la owner: se filtra antes de llegar a WhatsApp
   const expulsarOriginal = sock.groupParticipantsUpdate.bind(sock);
@@ -492,6 +494,6 @@ async function startBot() {
 }
 
 startBot().catch(e => console.error('Error fatal:', e));
-Subbot.iniciar(plugins).catch(e => console.error('[SUBBOT]', e.message));
+Subbot.iniciar(plugins, () => socketPrincipal).catch(e => console.error('[SUBBOT]', e.message));
 StickerHash.sincronizar().catch(e => console.error('[STICKER-VISUAL]', e.message));
 ImageHash.sincronizar().catch(e => console.error('[IMAGEN-VISUAL]', e.message));
