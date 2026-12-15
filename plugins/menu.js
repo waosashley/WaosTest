@@ -63,6 +63,7 @@ const CATEGORIES = [
     ['!stickercustom add waos', 'Guarda tu personaje en la plantilla oficial como comando !s<nombre> (responde a la imagen; máx. 10 letras; dueña y owners: sin la s)'],
     ['!stickercustom check', 'Responde a una imagen para ver el área donde iría el texto del sticker custom'],
     ['!stickercustom plantilla', 'Envía la plantilla oficial para dibujar tu personaje'],
+    ['!scustom @usuario texto', 'Sticker en caliente con la foto de perfil y el nombre del usuario (no se guarda; responde a un medio si quieres)'],
     ['!stickercustom list', 'Lista los stickers custom'],
     ['!stickercustom del <número>', 'Borra un sticker custom (número de !stickercustom list)'],
   ] },
