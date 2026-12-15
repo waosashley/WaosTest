@@ -52,6 +52,15 @@ const CATEGORIES = [
     ['!sa', 'Sticker con sonido (audio + foto/video/sticker)'],
     ['!sav', 'Sticker con el audio de un video'],
   ] },
+  { key: 'stickerscustom', title: '🖼️ Stickers Custom', items: [
+    ['!saori <texto>', 'Texto dentro del globo de Saori; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
+    ['!ashppie <texto>', 'Texto dentro del globo de Ashppie; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
+    ['!cloe <texto>', 'Texto dentro del globo de Cloe; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
+    ['!kenia <texto>', 'Texto dentro del globo de Kenia; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
+    ['!mkenia <texto>', 'Texto dentro del globo de Mkenia; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
+    ['!punky <texto>', 'Texto dentro del globo de Punky; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
+    ['!veronica <texto>', 'Texto dentro del globo de Verónica; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
+  ] },
   { key: 'audio', title: '🎵 Audio', items: [
     ['!playaudio', 'Descarga audio: !playaudio <canción o link>'],
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
