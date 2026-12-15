@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const { parseTiempo } = require('./cutaudio');
+const AudioSticker = require('../lib/audiosticker');
 
 const usoDe = comoSticker => {
   const c = comoSticker ? 'scutv' : 'cutv';
@@ -22,16 +23,28 @@ const LIMITE_STICKER = 500 * 1024;
 const DURACION_STICKER = 8;
 const FILTRO_STICKER = 'fps=15,format=rgba,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000';
 
+// Audio del recorte en Opus; null si el vídeo no tiene pista de audio
+async function extraerAudio(inPath, recorte, oggPath) {
+  try {
+    await ff.runFFmpeg(['-i', inPath, ...recorte, '-vn', '-map', '0:a:0?', '-c:a', 'libopus', '-b:a', '64k', '-f', 'ogg', oggPath], '-', { prioridadBaja: true });
+  } catch (e) {
+    return null;
+  }
+  return fs.existsSync(oggPath) && fs.statSync(oggPath).size > 0 ? fs.readFileSync(oggPath) : null;
+}
+
 async function procesar({ sock, msg, groupJid, q, inicio, fin, reply, exento, comoSticker }) {
   const id = crypto.randomBytes(6).toString('hex');
   const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
   const outPath = path.join(U.TMP_DIR, `${id}_out.${comoSticker ? 'webp' : 'mp4'}`);
+  const oggPath = path.join(U.TMP_DIR, `${id}_audio.ogg`);
   await reply({ text: '🎬 Recortando...' });
   try {
     await U.downloadMediaTo(q.media, 'video', inPath);
     const recorte = ['-ss', String(inicio)];
     if (comoSticker) {
-      recorte.push('-t', String(Math.min(fin !== null ? fin - inicio : DURACION_STICKER, DURACION_STICKER)));
+      const duracion = Math.min(fin !== null ? fin - inicio : DURACION_STICKER, DURACION_STICKER);
+      recorte.push('-t', String(duracion));
       await ff.runFFmpeg([
         '-i', inPath, ...recorte,
         '-vf', FILTRO_STICKER, '-an',
@@ -42,7 +55,10 @@ async function procesar({ sock, msg, groupJid, q, inicio, fin, reply, exento, co
       if (!exento && sticker.length > LIMITE_STICKER) {
         return reply({ text: '⚠️ El sticker supera 500 KB. Usa un tramo más corto.' });
       }
-      return reply({ sticker });
+      const ogg = await extraerAudio(inPath, recorte, oggPath);
+      if (!ogg) return reply({ sticker });
+      await AudioSticker.enviarStickerConAudio(sock, groupJid, msg, sticker, ogg, duracion, true);
+      return;
     }
     if (fin !== null) recorte.push('-t', String(fin - inicio));
     await ff.runFFmpeg([
@@ -60,7 +76,7 @@ async function procesar({ sock, msg, groupJid, q, inicio, fin, reply, exento, co
     console.error('[CUTV]', e);
     return reply({ text: '❌ No se pudo cortar el vídeo. ' + String(e.message || e).slice(0, 120) });
   } finally {
-    for (const f of [inPath, outPath]) { try { fs.unlinkSync(f); } catch (e) {} }
+    for (const f of [inPath, outPath, oggPath]) { try { fs.unlinkSync(f); } catch (e) {} }
   }
 }
 
