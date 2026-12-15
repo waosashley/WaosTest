@@ -62,7 +62,6 @@ const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
 const OnlyViewOnce = require('./lib/onlyviewonce');
 const OnlyAdmin = require('./lib/onlyadmin');
-const ComunidadBaneados = require('./lib/comunidadbaneados');
 
 // ---------- Plugins ----------
 AudioSticker.parchearProto();
@@ -196,7 +195,6 @@ async function startBot() {
 
   sock.ev.on('group-participants.update', (ev) => {
     Greetings.manejarEvento(sock, ev).catch(e => console.error('[GREETINGS]', e.message));
-    ComunidadBaneados.manejarEvento(sock, ev).catch(e => console.error('[COMUNIDAD-BANEADO]', e.message));
   });
 
   // Cambios del grupo (promover, degradar, ajustes...) llegan como stubs; !alerts avisa quién los hizo
