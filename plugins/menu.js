@@ -60,6 +60,9 @@ const CATEGORIES = [
     ['!mkenia <texto>', 'Texto dentro del globo de Mkenia; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!punky <texto>', 'Texto dentro del globo de Punky; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!veronica <texto>', 'Texto dentro del globo de Verónica; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
+    ['!stickercustom add "!nombre"', 'Guarda un globo como comando !s<nombre> (responde a una imagen; máx. 10 letras)'],
+    ['!stickercustom list', 'Lista los stickers custom'],
+    ['!stickercustom del <número>', 'Borra un sticker custom (número de !stickercustom list)'],
   ] },
   { key: 'audio', title: '🎵 Audio', items: [
     ['!playaudio', 'Descarga audio: !playaudio <canción o link>'],
