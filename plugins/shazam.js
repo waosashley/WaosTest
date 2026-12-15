@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { exponerBuffer } = require('../lib/tunel');
 const { consultar } = require('../lib/stellarwa');
+const { oggDeStickerCitado } = require('../lib/audiosticker');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 
@@ -37,9 +38,11 @@ module.exports = {
   public: true,
   run: async ({ msg, args, reply }) => {
     const url = args.find(a => /^https?:\/\//.test(a));
-    const contexto = msg.message?.extendedTextMessage?.contextInfo;
-    const audio = (contexto?.quotedMessage || msg.message || {}).audioMessage;
-    if (!url && !audio) return reply({ text: 'Uso: responde a un audio con *!shazam* o usa *!shazam <url>*.' });
+    const contexto = msg.message?.extendedTextMessage?.contextInfo || msg.message?.stickerMessage?.contextInfo;
+    const quoted = contexto?.quotedMessage;
+    const audio = (quoted || msg.message || {}).audioMessage;
+    const esSticker = !!quoted && !audio;
+    if (!url && !audio && !esSticker) return reply({ text: 'Uso: responde a un audio o sticker con sonido con *!shazam*, o usa *!shazam <url>*.' });
 
     const base = path.join(U.TMP_DIR, `shazam-${Date.now()}`);
     const entrada = `${base}.in`;
@@ -49,7 +52,11 @@ module.exports = {
       let fuente = url;
       if (!url) {
         if (!ff.FFMPEG) throw new Error('ffmpeg no está instalado en el servidor');
-        fs.writeFileSync(entrada, await descargar(audio, 'audio'));
+        let ogg;
+        if (audio) ogg = await descargar(audio, 'audio');
+        else ogg = (await oggDeStickerCitado(quoted))?.ogg;
+        if (!ogg) throw new Error('ese sticker no tiene audio guardado (los stickers con sonido se guardan al llegar directos al grupo)');
+        fs.writeFileSync(entrada, ogg);
         await ff.runFFmpeg(['-i', entrada, '-vn', '-c:a', 'libmp3lame', '-b:a', '128k', '-f', 'mp3', salida], '-');
         tunel = await exponerBuffer(fs.readFileSync(salida), 'audio/mpeg');
         fuente = tunel.url;
