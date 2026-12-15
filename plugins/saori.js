@@ -3,7 +3,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const sharp = require('sharp');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const { aSticker } = require('../lib/sticker');
@@ -202,11 +202,15 @@ function necesitaEspera(media, quoted) {
   return !!(hash && AudioSticker.leerAudioSticker(hash));
 }
 
-async function descargar(mensaje, tipo) {
-  const stream = await downloadContentFromMessage(mensaje, tipo);
-  const partes = [];
-  for await (const chunk of stream) partes.push(chunk);
-  return Buffer.concat(partes);
+// Descarga el medio citado con su clave original; si WhatsApp pide re-subirlo, Baileys lo pide por sock.updateMediaMessage
+async function descargar(sock, msg, media) {
+  const ctx = msg.message?.extendedTextMessage?.contextInfo;
+  const campo = { sticker: 'stickerMessage', imagen: 'imageMessage', video: 'videoMessage' }[media.tipo];
+  const citado = {
+    key: { remoteJid: msg.key.remoteJid, id: ctx?.stanzaId, participant: ctx?.participant, fromMe: false },
+    message: { [campo]: media.mensaje },
+  };
+  return downloadMediaMessage(citado, 'buffer', {}, { reuploadRequest: sock.updateMediaMessage, logger: sock.logger });
 }
 
 // Duración en segundos del audio del sticker (guardada, embebida o 1 por defecto)
@@ -286,7 +290,7 @@ module.exports = {
       }
 
       if (necesitaEspera(media, quoted)) await reply({ text: '⏳ Es un sticker animado o con audio, puede demorar un poco. Espera...' });
-      const buffer = await descargar(media.mensaje, media.tipo);
+      const buffer = await descargar(sock, msg, media);
       const { bloques, media: caja } = calcularDisposicion(W, H, texto, true);
       const base = await construirBase(W, H, bloques);
       const { salida, esVideo, animado } = await superponerMedia(media, buffer, base, caja, tmp);
