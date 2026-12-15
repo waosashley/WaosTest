@@ -1,17 +1,40 @@
 const fs = require('fs');
 const path = require('path');
+const sharp = require('sharp');
 const SC = require('../lib/stickercustom');
 const { detectarMedia, descargar } = require('../lib/globo');
 
-const USO = 'Uso: responde a una imagen con *!stickercustom add "!nombre"* (solo letras, máximo 10), *!stickercustom list* o *!stickercustom del <número>*';
+const USO = 'Uso: responde a una imagen con *!stickercustom add "!nombre"* (solo letras, máximo 10), *!stickercustom check* (responde a una imagen para ver el área del texto), *!stickercustom list* o *!stickercustom del <número>*';
+
+const pct = v => `${Math.round(v * 100)}%`;
 
 module.exports = {
   name: 'stickercustom',
+  aliases: ['scustom'],
   public: true,
   run: async ({ sock, msg, args, reply, plugins }) => {
     const [sub, ...resto] = args;
     const registro = SC.leerRegistro();
     const lista = Object.keys(registro);
+
+    if (sub === 'check') {
+      const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+      const media = detectarMedia(quoted);
+      if (media?.tipo !== 'imagen') return reply({ text: 'Responde a una imagen para ver el área del texto.' });
+      try {
+        const buffer = await descargar(sock, msg, media);
+        const area = await SC.detectarGlobo(buffer);
+        if (!area) return reply({ text: '❌ No encontré un globo cerrado de fondo blanco en esa imagen.' });
+        const { width: W, height: H } = await sharp(await sharp(buffer).rotate().png().toBuffer()).metadata();
+        return reply({ text: '🔍 *Área del texto si creas el sticker*\n' +
+          `• Posición: ${pct(area.x)} desde la izquierda, ${pct(area.y)} desde arriba\n` +
+          `• Tamaño: ${pct(area.w)} de ancho × ${pct(area.h)} de alto\n` +
+          `• En píxeles: x ${Math.round(area.x * W)}, y ${Math.round(area.y * H)}, ${Math.round(area.w * W)}×${Math.round(area.h * H)} (imagen ${W}×${H})` });
+      } catch (e) {
+        console.error('[STICKERCUSTOM]', e.message);
+        return reply({ text: `❌ No pude revisar la imagen: ${e.message}` });
+      }
+    }
 
     if (sub === 'list') {
       if (!lista.length) return reply({ text: 'No hay stickers custom todavía.' });
