@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const SC = require('../lib/stickercustom');
+const U = require('../lib/utils');
 const { detectarMedia, descargar } = require('../lib/globo');
 
 const USO = 'Uso: *!stickercustom plantilla* (recibe la plantilla oficial), responde a una imagen hecha con ella con *!stickercustom add "!nombre"* (solo letras, máximo 10), *!stickercustom check* (responde a una imagen para ver el área del texto), *!stickercustom list* o *!stickercustom del <número>*';
@@ -12,7 +13,7 @@ module.exports = {
   name: 'stickercustom',
   aliases: ['scustom'],
   public: true,
-  run: async ({ sock, msg, args, reply, plugins }) => {
+  run: async ({ sock, msg, args, reply, plugins, senderJid, senderPn }) => {
     const [sub, ...resto] = args;
     const registro = SC.leerRegistro();
     const lista = Object.keys(registro);
@@ -68,7 +69,8 @@ module.exports = {
     if (sub === 'add') {
       const m = resto.join(' ').trim().match(/^"?!?(\p{L}+)"?$/u);
       if (!m || m[1].length > 10) return reply({ text: USO });
-      const cmd = ('s' + m[1]).toLowerCase();
+      // Dueña y owners registran el comando sin la "s"; el resto siempre con "s" para no chocar con comandos del bot
+      const cmd = (U.isBotOwner(senderJid, senderPn) ? m[1] : 's' + m[1]).toLowerCase();
       if (plugins?.has(cmd) || registro[cmd]) return reply({ text: `❌ !${cmd} ya existe. Elige otro nombre.` });
 
       const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
