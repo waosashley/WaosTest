@@ -193,6 +193,15 @@ function detectarMedia(quoted) {
   return null;
 }
 
+// Stickers animados o con audio tardan más; avisamos antes de procesarlos
+function necesitaEspera(media, quoted) {
+  if (media.tipo !== 'sticker') return false;
+  const sticker = media.mensaje;
+  if (sticker.isAnimated || AudioSticker.obtenerAudioSticker(quoted)) return true;
+  const hash = sticker.fileSha256 ? U.hashToHex(sticker.fileSha256) : null;
+  return !!(hash && AudioSticker.leerAudioSticker(hash));
+}
+
 async function descargar(mensaje, tipo) {
   const stream = await downloadContentFromMessage(mensaje, tipo);
   const partes = [];
@@ -266,6 +275,7 @@ module.exports = {
         return reply({ sticker: await aSticker(base) });
       }
 
+      if (necesitaEspera(media, quoted)) await reply({ text: '⏳ Es un sticker animado o con audio, puede demorar un poco. Espera...' });
       const buffer = await descargar(media.mensaje, media.tipo);
       const { bloques, media: caja } = calcularDisposicion(W, H, texto, true);
       const base = await construirBase(W, H, bloques);
