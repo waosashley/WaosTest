@@ -25,11 +25,18 @@ module.exports = {
         const buffer = await descargar(sock, msg, media);
         const area = await SC.detectarGlobo(buffer);
         if (!area) return reply({ text: '❌ No encontré un globo cerrado de fondo blanco en esa imagen.' });
-        const { width: W, height: H } = await sharp(await sharp(buffer).rotate().png().toBuffer()).metadata();
-        return reply({ text: '🔍 *Área del texto si creas el sticker*\n' +
+        const normalizada = await sharp(buffer).rotate().png().toBuffer();
+        const { width: W, height: H } = await sharp(normalizada).metadata();
+        const x = Math.round(area.x * W);
+        const y = Math.round(area.y * H);
+        const w = Math.round(area.w * W);
+        const h = Math.round(area.h * H);
+        const grosor = Math.max(4, Math.round(W / 150));
+        const marco = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="red" stroke-width="${grosor}"/></svg>`);
+        const imagen = await sharp(normalizada).composite([{ input: marco, top: 0, left: 0 }]).png().toBuffer();
+        return reply({ image: imagen, caption: '🔍 Área del texto (rojo): el texto no sale de este marco.\n' +
           `• Posición: ${pct(area.x)} desde la izquierda, ${pct(area.y)} desde arriba\n` +
-          `• Tamaño: ${pct(area.w)} de ancho × ${pct(area.h)} de alto\n` +
-          `• En píxeles: x ${Math.round(area.x * W)}, y ${Math.round(area.y * H)}, ${Math.round(area.w * W)}×${Math.round(area.h * H)} (imagen ${W}×${H})` });
+          `• Tamaño: ${pct(area.w)} × ${pct(area.h)} · x ${x}, y ${y}, ${w}×${h} px (imagen ${W}×${H})` });
       } catch (e) {
         console.error('[STICKERCUSTOM]', e.message);
         return reply({ text: `❌ No pude revisar la imagen: ${e.message}` });
