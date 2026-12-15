@@ -21,14 +21,15 @@ module.exports = {
   name: 'stickercustom',
   aliases: ['scustom'],
   public: true,
-  run: async ({ sock, msg, groupJid, args, reply, plugins, senderJid, senderPn }) => {
+  run: async ({ sock, msg, groupJid, args, reply, plugins, senderJid, senderPn, sockPrincipal }) => {
     // !scustom @usuario o !scustom yo: sticker en caliente con la foto de perfil y nombre (no se guarda).
     // WhatsApp no permite automencionarse, así que "yo" usa al remitente.
     const quiereYo = args[0]?.toLowerCase() === 'yo';
     const mencion = U.getMentionedJid(msg) || (quiereYo ? senderJid : null);
     if (mencion) {
+      // En el subbot los nombres se resuelven con el socket principal (su mapa LID→número sí está completo)
       const enCaliente = crearComandoGlobo('scustom', 'plantilla-base.png', {
-        prepararPlantilla: ({ sock: s }) => SC.personajeDe(s, mencion),
+        prepararPlantilla: ({ sock: s }) => SC.personajeDe(s, mencion, sockPrincipal || s),
       });
       const resto = quiereYo ? args.slice(1) : args;
       return enCaliente.run({ sock, msg, groupJid, args: resto.filter(a => !a.startsWith('@')), reply });
