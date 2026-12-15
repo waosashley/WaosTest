@@ -5,7 +5,7 @@ module.exports = {
   public: true,
   aliases: ['dado'],
   run: async ({ groupJid, senderJid, msg, args, reply }) => {
-    if (!E.activa(groupJid)) return;
+    if (!E.activa(groupJid)) return reply({ text: `🎲 Sacaste *${E.aleatorio(1, 6)}*.` });
     if (!args[0]) return reply({ text: 'Uso: *!dice <cantidad>*. Tiras un dado contra el bot: si sacas más, ganas lo apostado; si empatan, recuperas tu apuesta.' });
     const p = E.perfil(groupJid, senderJid, msg.pushName);
     const apuesta = E.cantidad(args[0], p.wallet);
