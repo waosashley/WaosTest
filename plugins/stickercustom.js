@@ -5,7 +5,7 @@ const SC = require('../lib/stickercustom');
 const U = require('../lib/utils');
 const { detectarMedia, descargar } = require('../lib/globo');
 
-const USO = 'Uso: *!stickercustom plantilla* (recibe la plantilla oficial), responde a una imagen hecha con ella con *!stickercustom add "!nombre"* (solo letras, máximo 10), *!stickercustom check* (responde a una imagen para ver el área del texto), *!stickercustom list* o *!stickercustom del <número>*';
+const USO = 'Uso: *!stickercustom plantilla* (recibe la plantilla oficial), responde a una imagen hecha con ella con *!stickercustom add waos* (solo letras, máximo 10), *!stickercustom check* (responde a una imagen para ver el área del texto), *!stickercustom list* o *!stickercustom del <número>*';
 
 const pct = v => `${Math.round(v * 100)}%`;
 
@@ -27,7 +27,7 @@ module.exports = {
         if (!(await SC.esPlantillaBase(buffer))) {
           return reply({
             image: SC.leerBase(),
-            caption: '❌ Esa no es la plantilla oficial. Usa esta: pon tu personaje fuera del globo y responde con la imagen a *!stickercustom add "!nombre"*',
+            caption: '❌ Esa no es la plantilla oficial. Usa esta: pon tu personaje fuera del globo y responde con la imagen a *!stickercustom add waos*',
           });
         }
         // El área del texto es siempre la del globo oficial, no la de la imagen del usuario
@@ -51,7 +51,7 @@ module.exports = {
     }
 
     if (sub === 'plantilla') {
-      return reply({ image: SC.leerBase(), caption: '🖼️ Plantilla oficial. Pon tu personaje fuera del globo y responde con la imagen a *!stickercustom add "!nombre"*' });
+      return reply({ image: SC.leerBase(), caption: '🖼️ Plantilla oficial. Pon tu personaje fuera del globo y responde con la imagen a *!stickercustom add waos*' });
     }
 
     if (sub === 'list') {
@@ -88,7 +88,7 @@ module.exports = {
         if (!interior) {
           return reply({
             image: SC.leerBase(),
-            caption: `❌ Esa no es la plantilla oficial. Usa esta: pon tu personaje fuera del globo y responde con la imagen a *!stickercustom add "!${m[1]}"*`,
+            caption: `❌ Esa no es la plantilla oficial. Usa esta: pon tu personaje fuera del globo y responde con la imagen a *!stickercustom add ${m[1]}*`,
           });
         }
         return reply({ text: `✅ Creado !${cmd}. Úsalo así: *!${cmd} <texto>* (usa $m para arriba y abajo)` });
