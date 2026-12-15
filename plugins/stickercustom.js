@@ -3,7 +3,8 @@ const path = require('path');
 const sharp = require('sharp');
 const SC = require('../lib/stickercustom');
 const U = require('../lib/utils');
-const { detectarMedia, descargar } = require('../lib/globo');
+const crearComandoGlobo = require('../lib/globo');
+const { detectarMedia, descargar } = crearComandoGlobo;
 
 const TUTORIAL = '📘 *Cómo crear tu sticker custom*\n' +
   '1. Pon tu personaje fuera del globo de esta plantilla (sin mover ni cambiar el tamaño del globo).\n' +
@@ -20,7 +21,16 @@ module.exports = {
   name: 'stickercustom',
   aliases: ['scustom'],
   public: true,
-  run: async ({ sock, msg, args, reply, plugins, senderJid, senderPn }) => {
+  run: async ({ sock, msg, groupJid, args, reply, plugins, senderJid, senderPn }) => {
+    // !scustom @usuario: sticker en caliente con su foto de perfil y nombre (no se guarda)
+    const mencion = U.getMentionedJid(msg);
+    if (mencion) {
+      const enCaliente = crearComandoGlobo('scustom', 'plantilla-base.png', {
+        prepararPlantilla: ({ sock: s }) => SC.personajeDe(s, mencion),
+      });
+      return enCaliente.run({ sock, msg, groupJid, args: args.filter(a => !a.startsWith('@')), reply });
+    }
+
     const [sub, ...resto] = args;
     const registro = SC.leerRegistro();
     const lista = Object.keys(registro);
