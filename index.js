@@ -53,6 +53,7 @@ const StickerBans = require('./lib/stickerbans');
 const AutoRemove = require('./lib/autoremove');
 const Recordatorios = require('./lib/recordatorios');
 const Greetings = require('./lib/greetings');
+const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
 const StickerTrack = require('./lib/stickertrack');
@@ -193,6 +194,14 @@ async function startBot() {
   sock.ev.on('group-participants.update', (ev) => {
     Greetings.manejarEvento(sock, ev).catch(e => console.error('[GREETINGS]', e.message));
     ComunidadBaneados.manejarEvento(sock, ev).catch(e => console.error('[COMUNIDAD-BANEADO]', e.message));
+  });
+
+  // Cambios del grupo (promover, degradar, ajustes...) llegan como stubs; !alerts avisa quién los hizo
+  sock.ev.on('messages.upsert', ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const m of messages) {
+      Alertas.procesar(sock, m).catch(e => console.error('[ALERTAS]', e.message));
+    }
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
