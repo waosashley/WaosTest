@@ -1,7 +1,4 @@
-const { consultar, buscarUrl } = require('../lib/stellarwa');
-
-// Palabras que no se buscan. Si una búsqueda las contiene, el comando no responde.
-const PROHIBIDAS = ['porno', 'porn', 'gore', 'hentai', 'desnud', 'nude', 'nsfw', 'sexo', 'sex', 'xxx', 'rule34', 'pedofilia', 'zoofilia', 'necrofilia'];
+const { consultar, buscarUrl, PALABRAS_PROHIBIDAS: PROHIBIDAS } = require('../lib/stellarwa');
 
 module.exports = {
   name: 'imagen',
