@@ -75,6 +75,7 @@ const CATEGORIES = [
     ['!modvoice', 'Cambia el tono de un audio: aguda/grave 1-12'],
     ['!cutaudio', 'Corta un audio: !cutaudio 00:25 01:20 (o !ca / !cut 00:25 para quitar solo el inicio)'],
     ['!cutv', 'Corta un vídeo: !cutv 00:25 01:20 (o !cutv 00:25 para quitar solo el inicio)'],
+    ['!scutv', 'Igual que !cutv, pero devuelve el recorte como sticker (máximo 8 segundos)'],
     ['!loquendo', 'Texto a nota de voz con voz neural en español (!loquendo <texto>)'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
