@@ -5,7 +5,14 @@ const SC = require('../lib/stickercustom');
 const U = require('../lib/utils');
 const { detectarMedia, descargar } = require('../lib/globo');
 
-const USO = 'Uso: *!stickercustom plantilla* (recibe la plantilla oficial), responde a una imagen hecha con ella con *!stickercustom add waos* (solo letras, máximo 10), *!stickercustom check* (responde a una imagen para ver el área del texto), *!stickercustom list* o *!stickercustom del <número>*';
+const TUTORIAL = '📘 *Cómo crear tu sticker custom*\n' +
+  '1. Pon tu personaje fuera del globo de esta plantilla (sin mover ni cambiar el tamaño del globo).\n' +
+  '2. Responde a esa imagen con *!stickercustom add waos* (solo letras, máximo 10; se crea *!swaos*).\n' +
+  '3. Úsalo con *!swaos tu texto* ($m separa arriba y abajo).\n' +
+  'Otros: *!stickercustom plantilla*, *!stickercustom check* (responde a una imagen), *!stickercustom list*, *!stickercustom del <número>*';
+
+// Muestra la plantilla con el tutorial en el mismo mensaje
+const tutorial = (reply, aviso) => reply({ image: SC.leerBase(), caption: `${aviso}\n\n${TUTORIAL}` });
 
 const pct = v => `${Math.round(v * 100)}%`;
 
@@ -73,14 +80,14 @@ module.exports = {
 
     if (sub === 'add') {
       const m = resto.join(' ').trim().match(/^"?!?(\p{L}+)"?$/u);
-      if (!m || m[1].length > 10) return reply({ text: USO });
+      if (!m || m[1].length > 10) return tutorial(reply, '❌ Nombre inválido: solo letras y máximo 10.');
       // Dueña y owners registran el comando sin la "s"; el resto siempre con "s" para no chocar con comandos del bot
       const cmd = (U.isBotOwner(senderJid, senderPn) ? m[1] : 's' + m[1]).toLowerCase();
       if (plugins?.has(cmd) || registro[cmd]) return reply({ text: `❌ !${cmd} ya existe. Elige otro nombre.` });
 
       const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
       const media = detectarMedia(quoted);
-      if (media?.tipo !== 'imagen') return reply({ text: 'Responde a una imagen con el globo de texto.' });
+      if (media?.tipo !== 'imagen') return tutorial(reply, '❌ Responde a una imagen hecha con la plantilla.');
 
       try {
         const buffer = await descargar(sock, msg, media);
@@ -98,6 +105,6 @@ module.exports = {
       }
     }
 
-    return reply({ text: USO });
+    return tutorial(reply, 'Usa el comando así:');
   },
 };
