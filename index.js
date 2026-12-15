@@ -58,6 +58,7 @@ const Recientes = require('./lib/recientes');
 const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
+const OnlyViewOnce = require('./lib/onlyviewonce');
 const ComunidadBaneados = require('./lib/comunidadbaneados');
 
 // ---------- Plugins ----------
@@ -206,6 +207,8 @@ async function startBot() {
     if (groupJid?.endsWith('@g.us')) {
       try { if (await NoViewOnce.procesar(sock, msg, groupJid, text)) return; }
       catch (e) { console.error('[NOVIEWONCE]', e.message); }
+      try { if (await OnlyViewOnce.procesar(sock, msg, groupJid)) return; }
+      catch (e) { console.error('[ONLYVIEWONCE-DELETE]', e.message); }
     }
 
     // Chat privado: envío solo-para-una-persona (!only) y colocación de barcos de la batalla naval
