@@ -197,9 +197,12 @@ async function startBot() {
   });
 
   // Cambios del grupo (promover, degradar, ajustes...) llegan como stubs; !alerts avisa quién los hizo
+  // Los stubs de grupo llegan como 'append' (no 'notify'); se ignoran los antiguos para no repetir historial
   sock.ev.on('messages.upsert', ({ messages, type }) => {
-    if (type !== 'notify') return;
+    if (type !== 'notify' && type !== 'append') return;
+    const ahora = Date.now() / 1000;
     for (const m of messages) {
+      if (ahora - Number(m.messageTimestamp || 0) > 120) continue;
       Alertas.procesar(sock, m).catch(e => console.error('[ALERTAS]', e.message));
     }
   });
