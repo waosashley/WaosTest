@@ -60,7 +60,7 @@ const CATEGORIES = [
     ['!mkenia <texto>', 'Texto dentro del globo de Mkenia; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!punky <texto>', 'Texto dentro del globo de Punky; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!veronica <texto>', 'Texto dentro del globo de Verónica; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
-    ['!stickercustom add "!nombre"', 'Guarda tu personaje en la plantilla oficial como comando !s<nombre> (responde a la imagen; máx. 10 letras; dueña y owners: sin la s)'],
+    ['!stickercustom add waos', 'Guarda tu personaje en la plantilla oficial como comando !s<nombre> (responde a la imagen; máx. 10 letras; dueña y owners: sin la s)'],
     ['!stickercustom check', 'Responde a una imagen para ver el área donde iría el texto del sticker custom'],
     ['!stickercustom plantilla', 'Envía la plantilla oficial para dibujar tu personaje'],
     ['!stickercustom list', 'Lista los stickers custom'],
