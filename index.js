@@ -245,7 +245,7 @@ async function startBot() {
         catch (e) { console.error('[PRIVATE]', e); }
       }
       // Comandos marcados con privado: true también se ejecutan desde el chat privado (solo owner llega aquí)
-      const textoComando = text.trim();
+      const textoComando = U.normalizarComando(text);
       if (U.esComando(textoComando)) {
         const command = textoComando.slice(1).split(' ')[0].toLowerCase();
         const plugin = plugins.get(command);
@@ -434,7 +434,7 @@ async function startBot() {
       try { commandText = JSON.parse(msg.message.interactiveResponseMessage.nativeFlowResponseMessage?.paramsJson || '{}').id || null; } catch { commandText = null; }
     }
 
-    if (!commandText && U.esComando(text)) commandText = text;
+    if (!commandText && U.esComando(text)) commandText = U.normalizarComando(text);
     if (!commandText) return;
 
     const command = commandText.slice(1).split(' ')[0].toLowerCase();
