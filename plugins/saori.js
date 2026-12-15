@@ -5,6 +5,10 @@ const { aSticker } = require('../lib/sticker');
 const IMAGEN = path.join(__dirname, '..', 'data', 'saori.png');
 const LIENZO = 900;
 const PERSONAJE = 340;
+const PERSONAJE_X = LIENZO - PERSONAJE;
+const PERSONAJE_Y = LIENZO - PERSONAJE;
+// Punto de la cabeza dentro del lienzo: la cola del globo apunta aquí
+const CABEZA = { x: PERSONAJE_X + 155, y: PERSONAJE_Y + 4 };
 const MAX_CARACTERES = 22;
 const MAX_LINEAS = 6;
 
@@ -46,7 +50,9 @@ function globo(texto) {
   const textos = lineas.map((linea, i) =>
     `<text x="${x + margen}" y="${y + margen + fuente + i * interlinea}" font-family="sans-serif" font-size="${fuente}" font-weight="bold" fill="black">${escapar(linea)}</text>`
   ).join('');
+  const cola = `<polygon points="${CABEZA.x - 35},${y + h - 4} ${CABEZA.x},${CABEZA.y} ${CABEZA.x + 35},${y + h - 4}" fill="white" stroke="black" stroke-width="6" stroke-linejoin="round"/>`;
   return `<svg width="${LIENZO}" height="${LIENZO}" xmlns="http://www.w3.org/2000/svg">
+    ${cola}
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="40" fill="white" stroke="black" stroke-width="6"/>
     ${textos}
   </svg>`;
@@ -64,7 +70,7 @@ module.exports = {
       const png = await sharp({ create: { width: LIENZO, height: LIENZO, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } })
         .composite([
           { input: Buffer.from(globo(texto)), top: 0, left: 0 },
-          { input: personaje, top: LIENZO - PERSONAJE, left: 0 },
+          { input: personaje, top: PERSONAJE_Y, left: PERSONAJE_X },
         ])
         .png()
         .toBuffer();
