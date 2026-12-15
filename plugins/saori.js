@@ -220,41 +220,51 @@ function duracionAudio(sticker) {
 async function superponerMedia(media, buffer, base, caja, tmp) {
   const animado = media.tipo === 'video' || (media.tipo === 'sticker' && AudioSticker.esWebpAnimado(buffer));
   const esVideo = media.tipo === 'video';
-  const cw = caja.w - MARGEN_MEDIA * 2;
-  const ch = caja.h - MARGEN_MEDIA;
-  const cx = caja.x + MARGEN_MEDIA;
-  const cy = caja.y + MARGEN_MEDIA / 2;
-  const fondo = esVideo ? 'white' : 'white@0';
+  // La base se reduce a 512 una sola vez (antes ffmpeg la escalaba en cada cuadro); las coordenadas se ajustan a esa escala
+  const { width: W, height: H } = await sharp(base).metadata();
+  const factor = 512 / Math.max(W, H);
+  const fondo = esVideo ? { r: 255, g: 255, b: 255, alpha: 1 } : { r: 0, g: 0, b: 0, alpha: 0 };
+  const baseChica = await sharp(base).resize(512, 512, { fit: 'contain', background: fondo }).png().toBuffer();
+  const padX = (512 - W * factor) / 2;
+  const padY = (512 - H * factor) / 2;
+  const cw = Math.round((caja.w - MARGEN_MEDIA * 2) * factor);
+  const ch = Math.round((caja.h - MARGEN_MEDIA) * factor);
+  const cx = Math.round((caja.x + MARGEN_MEDIA) * factor + padX);
+  const cy = Math.round((caja.y + MARGEN_MEDIA / 2) * factor + padY);
   const filtro = `[1:v]scale=${cw}:${ch}:force_original_aspect_ratio=decrease,format=rgba[m];` +
-    `[0:v][m]overlay=${cx}+(${cw}-overlay_w)/2:${cy}+(${ch}-overlay_h)/2:shortest=1,` +
-    `scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=${fondo}[v]`;
+    `[0:v][m]overlay=${cx}+(${cw}-overlay_w)/2:${cy}+(${ch}-overlay_h)/2:shortest=1,fps=15[v]`;
 
   const entrada = path.join(tmp, 'entrada.bin');
   const basePath = path.join(tmp, 'base.png');
-  // ffmpeg de algunos servidores no lee WebP animados; sharp sí, así que se pasa a GIF
-  const entradaBuffer = animado && media.tipo === 'sticker'
-    ? await sharp(buffer, { animated: true }).gif().toBuffer()
-    : buffer;
-  fs.writeFileSync(entrada, entradaBuffer);
-  fs.writeFileSync(basePath, base);
+  // Stickers animados: se pasan los cuadros crudos a ffmpeg (mucho más rápido que convertir a GIF)
+  let entradaArgs = ['-i', entrada];
+  if (animado && media.tipo === 'sticker') {
+    const { width, pageHeight } = await sharp(buffer, { animated: true }).metadata();
+    fs.writeFileSync(entrada, await sharp(buffer, { animated: true }).ensureAlpha().raw().toBuffer());
+    entradaArgs = ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${pageHeight}`, '-framerate', '15', '-i', entrada];
+  } else {
+    fs.writeFileSync(entrada, buffer);
+  }
+  fs.writeFileSync(basePath, baseChica);
 
   if (esVideo) {
     const salida = path.join(tmp, 'salida.mp4');
-    await ff.runFFmpeg(['-loop', '1', '-i', basePath, '-i', entrada, '-filter_complex', filtro,
+    await ff.runFFmpeg(['-loop', '1', '-i', basePath, ...entradaArgs, '-filter_complex', filtro,
       '-map', '[v]', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-t', '15', salida], '-');
     return { salida, esVideo: true, animado: true };
   }
   const salida = path.join(tmp, 'salida.webp');
   if (animado) {
-    await ff.runFFmpeg(['-loop', '1', '-i', basePath, '-i', entrada, '-filter_complex', filtro,
-      '-map', '[v]', '-c:v', 'libwebp_anim', '-loop', '0', '-an', '-t', '8', salida], '-');
+    await ff.runFFmpeg(['-loop', '1', '-i', basePath, ...entradaArgs, '-filter_complex', filtro,
+      '-map', '[v]', '-c:v', 'libwebp_anim', '-loop', '0', '-an', '-t', '8', '-compression_level', '2', '-quality', '70', salida], '-');
   } else {
-    await ff.runFFmpeg(['-i', basePath, '-i', entrada, '-filter_complex', filtro,
+    await ff.runFFmpeg(['-i', basePath, ...entradaArgs, '-filter_complex', filtro,
       '-map', '[v]', '-frames:v', '1', '-c:v', 'libwebp', '-quality', '80', salida], '-');
   }
   return { salida, esVideo: false, animado };
 }
+
 
 module.exports = {
   name: 'saori',
