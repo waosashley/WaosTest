@@ -9,7 +9,7 @@ const PERSONAJE_X = LIENZO - PERSONAJE;
 const PERSONAJE_Y = LIENZO - PERSONAJE;
 // Punto de la cabeza dentro del lienzo: la cola del globo apunta aquí
 const CABEZA = { x: PERSONAJE_X + 155, y: PERSONAJE_Y + 4 };
-const MAX_CARACTERES = 22;
+const MAX_CARACTERES = 17;
 const MAX_LINEAS = 6;
 
 function escapar(texto) {
@@ -37,20 +37,21 @@ function envolver(texto) {
   return lineas;
 }
 
-// Globo de diálogo ancho en la parte superior
+// Globo a la izquierda de la chica; la cola sale de su parte inferior derecha y apunta a su cabeza
 function globo(texto) {
   const lineas = envolver(texto);
-  const fuente = 46;
-  const interlinea = 62;
-  const margen = 28;
-  const x = 40;
-  const y = 30;
-  const w = LIENZO - 80;
+  const fuente = 40;
+  const interlinea = 54;
+  const margen = 24;
+  const x = 30;
+  const w = 470;
   const h = lineas.length * interlinea + margen * 2;
+  const y = Math.max(20, CABEZA.y - 70 - h);
   const textos = lineas.map((linea, i) =>
     `<text x="${x + margen}" y="${y + margen + fuente + i * interlinea}" font-family="sans-serif" font-size="${fuente}" font-weight="bold" fill="black">${escapar(linea)}</text>`
   ).join('');
-  const cola = `<polygon points="${CABEZA.x - 35},${y + h - 4} ${CABEZA.x},${CABEZA.y} ${CABEZA.x + 35},${y + h - 4}" fill="white" stroke="black" stroke-width="6" stroke-linejoin="round"/>`;
+  const baseY = y + h - 4;
+  const cola = `<polygon points="${x + w - 160},${baseY} ${CABEZA.x},${CABEZA.y} ${x + w - 50},${baseY}" fill="white" stroke="black" stroke-width="6" stroke-linejoin="round"/>`;
   return `<svg width="${LIENZO}" height="${LIENZO}" xmlns="http://www.w3.org/2000/svg">
     ${cola}
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="40" fill="white" stroke="black" stroke-width="6"/>
