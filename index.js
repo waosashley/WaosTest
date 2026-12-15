@@ -59,6 +59,7 @@ const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
 const OnlyViewOnce = require('./lib/onlyviewonce');
+const OnlyAdmin = require('./lib/onlyadmin');
 const ComunidadBaneados = require('./lib/comunidadbaneados');
 
 // ---------- Plugins ----------
@@ -410,6 +411,9 @@ async function startBot() {
     // Antispam: cualquier tipo de mensaje (texto, stickers, imágenes, audios, enlaces…) que se repita o se intercale
     try { await AntiSpam.procesar(sock, msg, groupJid, senderJid); }
     catch (e) { console.error('[ANTISPAM]', e.message); }
+
+    // Modo solo admins: se ignora a quien no es admin ni la dueña principal (la moderación ya se ejecutó)
+    if (await OnlyAdmin.debeIgnorar(sock, msg, groupJid, senderJid)) return;
 
     // Respuestas automáticas por palabra (solo mensajes que no son comandos)
     if (text && !U.esComando(text)) {
