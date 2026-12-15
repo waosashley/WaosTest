@@ -12,7 +12,7 @@ module.exports = {
     }
     OnlyViewOnce.setActivo(groupJid, op === 'on');
     return reply({ text: op === 'on'
-      ? '👁️ Modo solo ver una vez activo: las fotos y vídeos que no sean de ver una vez se borrarán.'
+      ? '👁️ Modo solo ver una vez activo: las fotos y vídeos que no sean de ver una vez se borrarán (excepto la dueña principal).'
       : '🔓 Modo solo ver una vez desactivado.' });
   },
 };
