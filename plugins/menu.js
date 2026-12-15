@@ -173,6 +173,7 @@ const CATEGORIES = [
     ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],
     ['!distorsion', 'Distorsiona imagen, vídeo o sticker como en mala calidad y satura el audio (responde; nivel 1-10, 10 = peor)'],
     ['!noviewoncesteal', 'Evita que otros usen .s/#s/!s en imágenes de ver una vez y borra su sticker (admins; on/off)'],
+    ['!onlyviewonce', 'Borra las fotos y vídeos que no sean de ver una vez en el grupo (admins; on/off, apagado por defecto)'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
   ] },
   { key: 'interacciones', title: '💞 Interacciones', items: INTERACCIONES.map(i => [`!${i.key} @usuario`, `!${i.alias} @usuario · ${i.g}`]) },
