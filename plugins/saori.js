@@ -12,7 +12,7 @@ const AudioSticker = require('../lib/audiosticker');
 const execFileAsync = promisify(execFile);
 
 // Plantilla completa: globo y personaje ya dibujados; el texto y el medio respondido van dentro del globo
-const PLANTILLA = path.join(__dirname, '..', 'data', 'saoriglobo.png');
+const PLANTILLA = path.join(U.PLANTILLAS_DIR, 'saoriglobo.png');
 // Área blanca interior del globo, en proporción al tamaño de la plantilla
 const INTERIOR = { x: 0.07, y: 0.07, w: 0.42, h: 0.84 };
 const PADDING = 24;
