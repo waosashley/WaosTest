@@ -3,8 +3,10 @@ const sharp = require('sharp');
 const { aSticker } = require('../lib/sticker');
 
 const IMAGEN = path.join(__dirname, '..', 'data', 'saori.png');
-const MAX_CARACTERES = 15;
-const MAX_LINEAS = 4;
+const LIENZO = 900;
+const PERSONAJE = 340;
+const MAX_CARACTERES = 22;
+const MAX_LINEAS = 6;
 
 function escapar(texto) {
   return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -31,20 +33,20 @@ function envolver(texto) {
   return lineas;
 }
 
-// Globo de diálogo sobre la parte superior derecha de la imagen
-function globo(ancho, alto, texto) {
+// Globo de diálogo ancho en la parte superior
+function globo(texto) {
   const lineas = envolver(texto);
-  const fuente = 34;
-  const interlinea = 46;
-  const margen = 20;
-  const x = 510;
-  const y = 20;
-  const w = 370;
+  const fuente = 46;
+  const interlinea = 62;
+  const margen = 28;
+  const x = 40;
+  const y = 30;
+  const w = LIENZO - 80;
   const h = lineas.length * interlinea + margen * 2;
   const textos = lineas.map((linea, i) =>
     `<text x="${x + margen}" y="${y + margen + fuente + i * interlinea}" font-family="sans-serif" font-size="${fuente}" font-weight="bold" fill="black">${escapar(linea)}</text>`
   ).join('');
-  return `<svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">
+  return `<svg width="${LIENZO}" height="${LIENZO}" xmlns="http://www.w3.org/2000/svg">
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="40" fill="white" stroke="black" stroke-width="6"/>
     ${textos}
   </svg>`;
@@ -58,9 +60,12 @@ module.exports = {
     if (!texto) return reply({ text: 'Uso: *!saori <texto>*' });
 
     try {
-      const { width, height } = await sharp(IMAGEN).metadata();
-      const png = await sharp(IMAGEN)
-        .composite([{ input: Buffer.from(globo(width, height, texto)) }])
+      const personaje = await sharp(IMAGEN).resize(PERSONAJE, PERSONAJE, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } }).png().toBuffer();
+      const png = await sharp({ create: { width: LIENZO, height: LIENZO, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } })
+        .composite([
+          { input: Buffer.from(globo(texto)), top: 0, left: 0 },
+          { input: personaje, top: LIENZO - PERSONAJE, left: 0 },
+        ])
         .png()
         .toBuffer();
       return reply({ sticker: await aSticker(png) });
