@@ -1,0 +1,56 @@
+const fs = require('fs');
+const path = require('path');
+const SC = require('../lib/stickercustom');
+const { detectarMedia, descargar } = require('../lib/globo');
+
+const USO = 'Uso: responde a una imagen con *!stickercustom add "!nombre"* (solo letras, máximo 10), *!stickercustom list* o *!stickercustom del <número>*';
+
+module.exports = {
+  name: 'stickercustom',
+  public: true,
+  run: async ({ sock, msg, args, reply, plugins }) => {
+    const [sub, ...resto] = args;
+    const registro = SC.leerRegistro();
+    const lista = Object.keys(registro);
+
+    if (sub === 'list') {
+      if (!lista.length) return reply({ text: 'No hay stickers custom todavía.' });
+      return reply({ text: '🖼️ *Stickers custom*\n' + lista.map((c, i) => `${i + 1}. !${c}`).join('\n') + '\n\nBorrar: *!stickercustom del <número>*' });
+    }
+
+    if (sub === 'del') {
+      const n = parseInt(resto[0], 10);
+      if (!lista.length || !Number.isInteger(n) || n < 1 || n > lista.length) {
+        return reply({ text: 'Número inválido. Mira la lista con *!stickercustom list*.' });
+      }
+      const cmd = lista[n - 1];
+      fs.rmSync(path.join(SC.CARPETA, registro[cmd].archivo), { force: true });
+      delete registro[cmd];
+      SC.guardarRegistro(registro);
+      return reply({ text: `🗑️ Eliminado !${cmd}` });
+    }
+
+    if (sub === 'add') {
+      const m = resto.join(' ').trim().match(/^"?!?(\p{L}+)"?$/u);
+      if (!m || m[1].length > 10) return reply({ text: USO });
+      const cmd = ('s' + m[1]).toLowerCase();
+      if (plugins?.has(cmd) || registro[cmd]) return reply({ text: `❌ !${cmd} ya existe. Elige otro nombre.` });
+
+      const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+      const media = detectarMedia(quoted);
+      if (media?.tipo !== 'imagen') return reply({ text: 'Responde a una imagen con el globo de texto.' });
+
+      try {
+        const buffer = await descargar(sock, msg, media);
+        const interior = await SC.agregar(cmd, buffer);
+        if (!interior) return reply({ text: '❌ No encontré un globo cerrado de fondo blanco en esa imagen.' });
+        return reply({ text: `✅ Creado !${cmd}. Úsalo así: *!${cmd} <texto>* (usa $m para arriba y abajo)` });
+      } catch (e) {
+        console.error('[STICKERCUSTOM]', e.message);
+        return reply({ text: `❌ No pude guardar el sticker custom: ${e.message}` });
+      }
+    }
+
+    return reply({ text: USO });
+  },
+};

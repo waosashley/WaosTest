@@ -4,3 +4,5 @@ auth_subbot/
 data/gacha/
 data/gacha.json
 data/*_frases.json
+data/stickercustom/
+data/stickercustom.json
