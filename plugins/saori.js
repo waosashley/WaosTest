@@ -1,17 +1,28 @@
+const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const sharp = require('sharp');
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const U = require('../lib/utils');
+const ff = require('../lib/ffmpeg');
 const { aSticker } = require('../lib/sticker');
+const AudioSticker = require('../lib/audiosticker');
 
-// Plantilla completa: globo y personaje ya dibujados; el texto va dentro del globo
+const execFileAsync = promisify(execFile);
+
+// Plantilla completa: globo y personaje ya dibujados; el texto y el medio respondido van dentro del globo
 const PLANTILLA = path.join(__dirname, '..', 'data', 'saoriglobo.png');
 // Área blanca interior del globo, en proporción al tamaño de la plantilla
 const INTERIOR = { x: 0.07, y: 0.07, w: 0.42, h: 0.84 };
 const PADDING = 24;
+const MARGEN_MEDIA = 20;
 const MAX_LINEAS = 12;
 const ANCHO_LETRA = 0.62;
 const PESO_EMOJI = 1.9;
 const EMOJI = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*/gu;
 const TWEMOJI = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/72x72';
+const SEPARADOR = '$m';
 
 // Imágenes de emoji a color (Twemoji), descargadas una vez y guardadas en memoria
 const cacheEmoji = new Map();
@@ -60,7 +71,7 @@ function envolver(texto, maxCaracteres, maxLineas) {
   return lineas;
 }
 
-// Busca el tamaño de letra más grande que quepa en el globo (ancho y alto disponibles)
+// Busca el tamaño de letra más grande que quepa en el área disponible
 function ajustarTexto(texto, anchoDisponible, altoDisponible) {
   for (let fuente = 110; fuente >= 24; fuente -= 2) {
     const interlinea = Math.round(fuente * 1.2);
@@ -88,12 +99,10 @@ async function imagenEmoji(emoji) {
   return imagen;
 }
 
-// Compone el texto dentro del globo: letras como SVG y emojis como imágenes a color
-async function componerTexto(texto, ancho, alto) {
-  const x0 = Math.round(ancho * INTERIOR.x);
-  const y0 = Math.round(alto * INTERIOR.y);
-  const w = Math.round(ancho * INTERIOR.w);
-  const h = Math.round(alto * INTERIOR.h);
+// Capas (SVG de letras + PNG de emojis) del texto centrado dentro de un bloque del globo
+async function capasDeTexto(texto, bloque, ancho, alto) {
+  if (!texto) return [];
+  const { x: x0, y: y0, w, h } = bloque;
   const { fuente, interlinea, lineas } = ajustarTexto(texto, w - PADDING * 2, h - PADDING * 2);
   const altoTexto = (lineas.length - 1) * interlinea + fuente;
   const inicioY = y0 + PADDING + Math.max(0, (h - PADDING * 2 - altoTexto) / 2) + fuente;
@@ -128,21 +137,152 @@ async function componerTexto(texto, ancho, alto) {
   return [{ input: svg, top: 0, left: 0 }, ...capas];
 }
 
+// Separa "arriba $m abajo". Sin separador, todo el texto va arriba.
+function separarTexto(texto) {
+  const i = texto.indexOf(SEPARADOR);
+  if (i === -1) return { arriba: texto, abajo: null };
+  return { arriba: texto.slice(0, i).trim(), abajo: texto.slice(i + SEPARADOR.length).trim() };
+}
+
+// Reparte el interior del globo entre los textos y el medio respondido (sticker, imagen o video)
+function calcularDisposicion(W, H, { arriba, abajo }, conMedia) {
+  const X = Math.round(W * INTERIOR.x);
+  const Y = Math.round(H * INTERIOR.y);
+  const IW = Math.round(W * INTERIOR.w);
+  const IH = Math.round(H * INTERIOR.h);
+  const dosPartes = abajo !== null;
+  const bloques = [];
+
+  if (!conMedia) {
+    if (!dosPartes) return { bloques: [{ texto: arriba, x: X, y: Y, w: IW, h: IH }], media: null };
+    const mitad = IH / 2;
+    if (arriba) bloques.push({ texto: arriba, x: X, y: Y, w: IW, h: mitad });
+    if (abajo) bloques.push({ texto: abajo, x: X, y: Y + mitad, w: IW, h: mitad });
+    return { bloques, media: null };
+  }
+
+  const hayTexto = !!arriba || !!abajo;
+  const alturaMedia = hayTexto ? Math.round(IH * 0.5) : IH;
+  const restante = IH - alturaMedia;
+  if (dosPartes) {
+    const topH = arriba ? restante / 2 : 0;
+    const botH = abajo ? restante / 2 : 0;
+    if (arriba) bloques.push({ texto: arriba, x: X, y: Y, w: IW, h: topH });
+    if (abajo) bloques.push({ texto: abajo, x: X, y: Y + topH + alturaMedia, w: IW, h: botH });
+    return { bloques, media: { x: X, y: Y + topH, w: IW, h: alturaMedia } };
+  }
+  // Sin separador: el texto va arriba y el medio abajo
+  if (arriba) bloques.push({ texto: arriba, x: X, y: Y, w: IW, h: restante });
+  return { bloques, media: { x: X, y: Y + restante, w: IW, h: alturaMedia } };
+}
+
+// Imagen base (plantilla + textos) del tamaño de la plantilla
+async function construirBase(W, H, bloques) {
+  const capas = [];
+  for (const b of bloques) capas.push(...await capasDeTexto(b.texto, b, W, H));
+  return sharp(PLANTILLA).composite(capas).png().toBuffer();
+}
+
+// Sticker, imagen o video citados (o null)
+function detectarMedia(quoted) {
+  if (!quoted) return null;
+  const sticker = AudioSticker.obtenerStickerMessage(quoted);
+  if (sticker) return { tipo: 'sticker', mensaje: sticker };
+  if (quoted.imageMessage) return { tipo: 'imagen', mensaje: quoted.imageMessage };
+  if (quoted.videoMessage) return { tipo: 'video', mensaje: quoted.videoMessage };
+  return null;
+}
+
+async function descargar(mensaje, tipo) {
+  const stream = await downloadContentFromMessage(mensaje, tipo);
+  const partes = [];
+  for await (const chunk of stream) partes.push(chunk);
+  return Buffer.concat(partes);
+}
+
+// Duración en segundos del audio del sticker (guardada, embebida o 1 por defecto)
+function duracionAudio(sticker) {
+  const hash = sticker.fileSha256 ? U.hashToHex(sticker.fileSha256) : null;
+  const guardado = hash ? AudioSticker.leerAudioSticker(hash) : null;
+  return guardado?.seconds || sticker.audioMessage?.seconds || 1;
+}
+
+// Superpone el medio sobre la base con ffmpeg: sticker animado/estático o video con su audio
+async function superponerMedia(media, buffer, base, caja, tmp) {
+  const animado = media.tipo === 'video' || (media.tipo === 'sticker' && AudioSticker.esWebpAnimado(buffer));
+  const esVideo = media.tipo === 'video';
+  const cw = caja.w - MARGEN_MEDIA * 2;
+  const ch = caja.h - MARGEN_MEDIA;
+  const cx = caja.x + MARGEN_MEDIA;
+  const cy = caja.y + MARGEN_MEDIA / 2;
+  const fondo = esVideo ? 'white' : 'white@0';
+  const filtro = `[1:v]scale=${cw}:${ch}:force_original_aspect_ratio=decrease,format=rgba[m];` +
+    `[0:v][m]overlay=${cx}+(${cw}-overlay_w)/2:${cy}+(${ch}-overlay_h)/2:shortest=1,` +
+    `scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=${fondo}[v]`;
+
+  const entrada = path.join(tmp, 'entrada.bin');
+  const basePath = path.join(tmp, 'base.png');
+  // ffmpeg de algunos servidores no lee WebP animados; sharp sí, así que se pasa a GIF
+  const entradaBuffer = animado && media.tipo === 'sticker'
+    ? await sharp(buffer, { animated: true }).gif().toBuffer()
+    : buffer;
+  fs.writeFileSync(entrada, entradaBuffer);
+  fs.writeFileSync(basePath, base);
+
+  if (esVideo) {
+    const salida = path.join(tmp, 'salida.mp4');
+    await ff.runFFmpeg(['-loop', '1', '-i', basePath, '-i', entrada, '-filter_complex', filtro,
+      '-map', '[v]', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-t', '15', salida], '-');
+    return { salida, esVideo: true, animado: true };
+  }
+  const salida = path.join(tmp, 'salida.webp');
+  if (animado) {
+    await ff.runFFmpeg(['-loop', '1', '-i', basePath, '-i', entrada, '-filter_complex', filtro,
+      '-map', '[v]', '-c:v', 'libwebp_anim', '-loop', '0', '-an', '-t', '8', salida], '-');
+  } else {
+    await ff.runFFmpeg(['-i', basePath, '-i', entrada, '-filter_complex', filtro,
+      '-map', '[v]', '-frames:v', '1', '-c:v', 'libwebp', '-quality', '80', salida], '-');
+  }
+  return { salida, esVideo: false, animado };
+}
+
 module.exports = {
   name: 'saori',
   public: true,
-  run: async ({ args, reply }) => {
-    const texto = args.join(' ').trim();
-    if (!texto) return reply({ text: 'Uso: *!saori <texto>*' });
+  run: async ({ sock, msg, groupJid, args, reply }) => {
+    const completo = args.join(' ').trim();
+    const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+    const media = detectarMedia(quoted);
+    if (!completo && !media) return reply({ text: 'Uso: *!saori <texto>* (puedes responder a un sticker, imagen o video; usa *$m* para texto arriba y abajo)' });
 
+    const { width: W, height: H } = await sharp(PLANTILLA).metadata();
+    const texto = separarTexto(completo);
+    const tmp = fs.mkdtempSync(path.join(U.TMP_DIR, 'saori-'));
     try {
-      const { width, height } = await sharp(PLANTILLA).metadata();
-      const capas = await componerTexto(texto, width, height);
-      const png = await sharp(PLANTILLA).composite(capas).png().toBuffer();
-      return reply({ sticker: await aSticker(png) });
+      if (!media) {
+        const { bloques } = calcularDisposicion(W, H, texto, false);
+        const base = await construirBase(W, H, bloques);
+        return reply({ sticker: await aSticker(base) });
+      }
+
+      const buffer = await descargar(media.mensaje, media.tipo);
+      const { bloques, media: caja } = calcularDisposicion(W, H, texto, true);
+      const base = await construirBase(W, H, bloques);
+      const { salida, esVideo, animado } = await superponerMedia(media, buffer, base, caja, tmp);
+      const resultado = fs.readFileSync(salida);
+      if (esVideo) return reply({ video: resultado, mimetype: 'video/mp4' });
+
+      const ogg = media.tipo === 'sticker' ? (await AudioSticker.oggDeStickerCitado(quoted))?.ogg : null;
+      if (ogg) {
+        return AudioSticker.enviarStickerConAudio(sock, groupJid, msg, resultado, ogg, duracionAudio(media.mensaje), animado);
+      }
+      return reply({ sticker: resultado });
     } catch (e) {
       console.error('[SAORI]', e.message);
       await reply({ text: `❌ !saori falló: ${e.message}` });
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
     }
   },
 };
