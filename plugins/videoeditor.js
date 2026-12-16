@@ -1,16 +1,16 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { spawnSync } = require('child_process');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
+const VE = require('../lib/videoedit');
 const { parseTiempo } = require('./cutaudio');
 
 const TTL = 10 * 60 * 1000;
 const LIMITE_VIDEO = 16 * 1024 * 1024;
 const MAX_HISTORIAL = 20;
-// ss/to: recorte global; efectos: [{ tipo, valor, inicio, fin }] con inicio/fin en segundos o null (todo el vídeo)
-const ESTADO_INICIAL = { ss: null, to: null, efectos: [] };
+// ss/to: recorte global; efectos/insertos/pistas: tiempos en segundos (efectos en el vídeo original, insertos y pistas en el resultado)
+const ESTADO_INICIAL = { ss: null, to: null, efectos: [], insertos: [], pistas: [] };
 const USO = [
   '🎬 *!videoeditor* — edición de vídeo en varios pasos',
   'Responde a un vídeo con *!videoeditor* para empezar. Luego usa:',
@@ -23,6 +23,11 @@ const USO = [
   '• *!videoeditor gris [inicio] [fin]*',
   '• *!videoeditor brillo <-1 a 1> [inicio] [fin]* y *!videoeditor contraste <0 a 2> [inicio] [fin]*',
   'Sin tiempos el efecto aplica a todo el vídeo. Con un solo tiempo, desde ese punto hasta el final.',
+  '• *!videoeditor saturar <inicio> <fin> <nivel 1-100>*',
+  '• *!videoeditor insertar <segundo> [duración] <add|replace> [transición] [seg]* — responde a un vídeo o imagen (la duración es obligatoria en imágenes)',
+  '  Transiciones: fade, fadeblack, wipeleft, wiperight, slideleft, slideright, circleopen, dissolve',
+  '• *!videoeditor addaudio <inicio> <fin> <segundo>* — responde a un audio; reemplaza el audio original en ese tramo',
+  '• *!videoeditor mezclar <inicio> <fin> <segundo> <volumen 0-100>* — responde a un audio; lo superpone con el original',
   '• *!videoeditor estado* | *deshacer* | *reiniciar* | *cancelar*',
   '• *!videoeditor aplicar* — procesa todo de una vez y envía el resultado',
   'Los cambios no se procesan hasta *aplicar*.',
@@ -36,6 +41,7 @@ function cerrarSesion(clave) {
   if (!s) return;
   clearTimeout(s.timer);
   try { fs.unlinkSync(s.input); } catch (e) {}
+  for (const r of s.recursos) { try { fs.unlinkSync(r.ruta); } catch (e) {} }
   sesiones.delete(clave);
 }
 
@@ -45,15 +51,6 @@ function renovarTimer(clave) {
   clearTimeout(s.timer);
   s.timer = setTimeout(() => cerrarSesion(clave), TTL);
   s.timer.unref?.();
-}
-
-function cadenaAtempo(factor) {
-  const partes = [];
-  let r = factor;
-  while (r > 2) { partes.push(2); r /= 2; }
-  while (r < 0.5) { partes.push(0.5); r /= 0.5; }
-  partes.push(r);
-  return partes.map(x => `atempo=${x.toFixed(4)}`);
 }
 
 // Lee "[inicio] [fin]" del final de un comando; un solo tiempo significa desde ese punto hasta el final
@@ -72,97 +69,6 @@ function textoRango(rango) {
   return rango ? ` de ${rango.inicio}s a ${rango.fin ?? 'el final'}` : '';
 }
 
-// Estado de efectos que aplican a un segmento [a, b]; b null = hasta el final
-function estadoEnSegmento(efectos, a, b) {
-  const e = { volumen: 1, silenciado: false, velocidad: 1, giros: 0, espejoH: false, espejoV: false, gris: false, brillo: 0, contraste: 1 };
-  for (const f of efectos) {
-    if (f.inicio !== null && f.inicio > a) continue;
-    if (f.fin !== null && (b === null || b > f.fin)) continue;
-    switch (f.tipo) {
-      case 'volumen': e.volumen = f.valor; e.silenciado = false; break;
-      case 'silenciar': e.silenciado = f.valor; break;
-      case 'velocidad': e.velocidad = f.valor; break;
-      case 'girar': e.giros = (e.giros + f.valor) % 4; break;
-      case 'espejoH': e.espejoH = !e.espejoH; break;
-      case 'espejoV': e.espejoV = !e.espejoV; break;
-      case 'gris': e.gris = !e.gris; break;
-      case 'brillo': e.brillo = f.valor; break;
-      case 'contraste': e.contraste = f.valor; break;
-    }
-  }
-  return e;
-}
-
-// Divide el vídeo en tramos según el recorte y los tiempos de los efectos
-function segmentosDe(e) {
-  const inicio = e.ss ?? 0;
-  const puntos = new Set([inicio]);
-  if (e.to !== null) puntos.add(e.to);
-  for (const f of e.efectos) {
-    if (f.inicio !== null) puntos.add(f.inicio);
-    if (f.fin !== null) puntos.add(f.fin);
-  }
-  const orden = [...puntos].filter(p => p >= inicio && (e.to === null || p <= e.to)).sort((x, y) => x - y);
-  const segmentos = [];
-  for (let i = 0; i < orden.length; i++) {
-    if (i + 1 < orden.length) segmentos.push({ a: orden[i], b: orden[i + 1] });
-    else if (e.to === null) segmentos.push({ a: orden[i], b: null });
-  }
-  return segmentos;
-}
-
-// Un único filter_complex: cada tramo con sus efectos, luego concat. Una sola pasada de codificación.
-// origen: { tieneAudio, ancho, alto } del vídeo original. Con giros de 90°/270° los tramos cambian de
-// orientación, así que se ajustan a la caja original (con letterbox) para que concat funcione.
-function construirArgs(e, entrada, salida, origen) {
-  const { tieneAudio, ancho, alto } = origen;
-  const segmentos = segmentosDe(e);
-  const filtros = [];
-  const ajustarCaja = ancho && alto && segmentos.some(({ a, b }) => estadoEnSegmento(e.efectos, a, b).giros % 2 === 1);
-  const W = ancho ? ancho - (ancho % 2) : 0;
-  const H = alto ? alto - (alto % 2) : 0;
-  segmentos.forEach(({ a, b }, i) => {
-    const ef = estadoEnSegmento(e.efectos, a, b);
-    const corte = b !== null ? `:end=${b}` : '';
-    const vf = [`trim=start=${a}${corte}`, 'setpts=PTS-STARTPTS'];
-    if (ef.giros === 1) vf.push('transpose=1');
-    else if (ef.giros === 2) vf.push('transpose=1', 'transpose=1');
-    else if (ef.giros === 3) vf.push('transpose=2');
-    if (ef.espejoH) vf.push('hflip');
-    if (ef.espejoV) vf.push('vflip');
-    if (ef.gris) vf.push('hue=s=0');
-    if (ef.brillo !== 0 || ef.contraste !== 1) vf.push(`eq=brightness=${ef.brillo}:contrast=${ef.contraste}`);
-    if (ef.velocidad !== 1) vf.push(`setpts=PTS/${ef.velocidad}`);
-    if (ajustarCaja) vf.push(`scale=${W}:${H}:force_original_aspect_ratio=decrease`, `pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2`, 'setsar=1');
-    filtros.push(`[0:v]${vf.join(',')}[v${i}]`);
-    if (tieneAudio) {
-      const af = [`atrim=start=${a}${corte}`, 'asetpts=PTS-STARTPTS'];
-      const volumen = ef.silenciado ? 0 : ef.volumen;
-      if (volumen !== 1) af.push(`volume=${volumen}`);
-      if (ef.velocidad !== 1) af.push(...cadenaAtempo(ef.velocidad));
-      filtros.push(`[0:a]${af.join(',')}[a${i}]`);
-    }
-  });
-  const entradas = segmentos.map((_, i) => (tieneAudio ? `[v${i}][a${i}]` : `[v${i}]`)).join('');
-  filtros.push(`${entradas}concat=n=${segmentos.length}:v=1:a=${tieneAudio ? 1 : 0}[vout]${tieneAudio ? '[aout]' : ''}`);
-
-  const args = ['-i', entrada, '-filter_complex', filtros.join(';'), '-map', '[vout]'];
-  if (tieneAudio) args.push('-map', '[aout]', '-c:a', 'aac', '-b:a', '96k');
-  args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', salida);
-  return args;
-}
-
-function detectarStreams(entrada) {
-  const r = spawnSync(ff.FFMPEG, ['-hide_banner', '-i', entrada]);
-  const texto = String(r.stderr || '');
-  const video = texto.match(/Stream #\d+:\d+.*Video:.*?(\d{2,5})x(\d{2,5})/);
-  return {
-    tieneAudio: /Stream #\d+:\d+.*Audio:/.test(texto),
-    ancho: video ? Number(video[1]) : null,
-    alto: video ? Number(video[2]) : null,
-  };
-}
-
 function resumen(e) {
   const lineas = [];
   if (e.ss !== null) lineas.push(`✂️ Recorte: desde ${e.ss}s${e.to !== null ? ` hasta ${e.to}s` : ''}`);
@@ -176,9 +82,16 @@ function resumen(e) {
     gris: () => '⚫ Blanco y negro',
     brillo: v => `💡 Brillo ${v}`,
     contraste: v => `◐ Contraste ${v}`,
+    saturar: v => `🔥 Saturación ${v}`,
   };
   for (const f of e.efectos) {
     lineas.push(`• ${nombres[f.tipo](f.valor)}${f.inicio !== null ? ` (${f.inicio}s–${f.fin ?? 'final'})` : ''}`);
+  }
+  for (const ins of e.insertos) {
+    lineas.push(`🎞️ Inserto en ${ins.en}s (${ins.modo === 'replace' ? 'reemplaza' : 'añade'} ${ins.duracion}s)${ins.transicion ? `, transición ${ins.transicion.tipo}` : ''}`);
+  }
+  for (const p of e.pistas) {
+    lineas.push(`🎵 Audio ${p.reemplazar ? 'reemplaza' : 'mezclado'} en ${p.en}s (${p.fin - p.ini}s, volumen ${p.volumen}%)`);
   }
   return lineas.length ? lineas.join('\n') : 'Sin cambios todavía.';
 }
@@ -198,7 +111,7 @@ function cambiar(sesion, mutador) {
 async function renderizar(sesion) {
   const salida = path.join(U.TMP_DIR, `videoeditor_${crypto.randomBytes(6).toString('hex')}_out.mp4`);
   try {
-    await ff.runFFmpeg(construirArgs(sesion.estado, sesion.input, salida, sesion), '-', { prioridadBaja: true });
+    await ff.runFFmpeg(VE.construirArgs(sesion.estado, sesion.origen, sesion.recursos, sesion.input, salida), '-', { prioridadBaja: true });
     return fs.readFileSync(salida);
   } finally {
     try { fs.unlinkSync(salida); } catch (e) {}
@@ -220,9 +133,28 @@ async function iniciar({ msg, groupJid, senderJid, senderPn, reply }, clave, q) 
     try { fs.unlinkSync(input); } catch (_) {}
     return reply({ text: '⚠️ Ese vídeo es demasiado grande (máx. 16 MB).' });
   }
-  sesiones.set(clave, { input, ...detectarStreams(input), estado: { ...ESTADO_INICIAL }, historial: [], timer: null, renderizando: false });
+  sesiones.set(clave, { input, origen: VE.probar(input), recursos: [], estado: { ...ESTADO_INICIAL }, historial: [], timer: null, renderizando: false });
   renovarTimer(clave);
   return reply({ text: `🎬 Vídeo cargado. Tienes 10 min para editar.\n\n${USO}` });
+}
+
+const USO_INSERTAR = 'Uso: responde a un vídeo o imagen con *!videoeditor insertar <segundo> [duración] <add|replace> [transición] [seg]*';
+const USO_ADDAUDIO = 'Uso: responde a un audio con *!videoeditor addaudio <inicio_audio> <fin_audio> <segundo_en_vídeo>*';
+const USO_MEZCLAR = 'Uso: responde a un audio con *!videoeditor mezclar <inicio_audio> <fin_audio> <segundo_en_vídeo> <volumen 0-100>*';
+
+function extensionImagen(mimetype) {
+  return mimetype === 'image/png' ? '.png' : '.jpg';
+}
+
+async function descargarRecurso(media, tipo, extension) {
+  const ruta = path.join(U.TMP_DIR, `videoeditor_${crypto.randomBytes(6).toString('hex')}_rec${extension}`);
+  try {
+    await U.downloadMediaTo(media, tipo, ruta);
+  } catch (e) {
+    fs.rmSync(ruta, { force: true });
+    throw e;
+  }
+  return ruta;
 }
 
 module.exports = {
@@ -330,6 +262,95 @@ module.exports = {
         return aviso(`✅ Contraste ${c}${textoRango(r.rango)}.`);
       }
 
+      case 'saturar': {
+        const nivel = numero(valor[valor.length - 1]);
+        const r = leerRango(valor.slice(0, -1));
+        if (nivel === null || nivel < 1 || nivel > 100 || !r.ok || !r.rango || r.rango.fin === null) return aviso('Uso: *!videoeditor saturar <inicio> <fin> <nivel 1-100>*');
+        agregar('saturar', nivel, r.rango);
+        return aviso(`✅ Saturación ${nivel}${textoRango(r.rango)}.`);
+      }
+
+      case 'insertar': {
+        const q = U.getQuotedMedia(msg);
+        if (q?.type !== 'video' && q?.type !== 'image') return aviso(USO_INSERTAR);
+        const en = parseTiempo(valor[0]);
+        let i = 1;
+        let duracion = null;
+        if (valor[i] !== undefined && numero(valor[i]) !== null) { duracion = numero(valor[i]); i++; }
+        const modo = (valor[i] || '').toLowerCase();
+        if (modo !== 'add' && modo !== 'replace') return aviso(USO_INSERTAR);
+        i++;
+        const transicion = valor[i] ? valor[i].toLowerCase() : null;
+        if (transicion && !VE.TRANSICIONES.includes(transicion)) return aviso(USO_INSERTAR);
+        const duracionTransicion = valor[i + 1] !== undefined ? numero(valor[i + 1]) : 1;
+        if (transicion && (duracionTransicion === null || duracionTransicion <= 0 || duracionTransicion > 5)) return aviso(USO_INSERTAR);
+        if (en === null || en < (sesion.estado.ss ?? 0) || en > (sesion.estado.to ?? sesion.origen.duracion)) {
+          return aviso('⚠️ El segundo debe estar dentro del recorte del vídeo.');
+        }
+        if (q.type === 'image' && !(duracion > 0 && duracion <= 60)) return aviso('⚠️ Indica cuántos segundos dura la imagen (1-60).');
+        if (duracion !== null && duracion <= 0) return aviso(USO_INSERTAR);
+
+        const ruta = await descargarRecurso(q.media, q.type, q.type === 'video' ? '.mp4' : extensionImagen(q.media.mimetype)).catch(e => {
+          console.error('[VIDEOEDITOR] descarga', e.message);
+          return null;
+        });
+        if (!ruta) return aviso('❌ No pude descargar el archivo citado.');
+        if (!U.esDuenaPrincipal(senderJid, senderPn) && fs.statSync(ruta).size > LIMITE_VIDEO) {
+          fs.rmSync(ruta, { force: true });
+          return aviso('⚠️ Ese archivo es demasiado grande (máx. 16 MB).');
+        }
+        let recurso;
+        if (q.type === 'image') {
+          recurso = { tipo: 'imagen', ruta, duracion, tieneAudio: false };
+        } else {
+          const info = VE.probar(ruta);
+          if (!info.duracion) { fs.rmSync(ruta, { force: true }); return aviso('❌ No pude leer la duración del vídeo citado.'); }
+          recurso = { tipo: 'video', ruta, duracion: Math.min(duracion ?? info.duracion, info.duracion), tieneAudio: info.tieneAudio };
+        }
+        sesion.recursos.push(recurso);
+        const inserto = {
+          recurso: sesion.recursos.length - 1,
+          en,
+          duracion: recurso.duracion,
+          modo,
+          transicion: transicion ? { tipo: transicion, duracion: duracionTransicion } : null,
+        };
+        mutar(e => ({ ...e, insertos: [...e.insertos, inserto] }));
+        return aviso(`✅ Inserto añadido.\n${resumen(sesion.estado)}`);
+      }
+
+      case 'addaudio':
+      case 'mezclar': {
+        const q = U.getQuotedMedia(msg);
+        const esMezclar = sub === 'mezclar';
+        const uso = esMezclar ? USO_MEZCLAR : USO_ADDAUDIO;
+        if (q?.type !== 'audio') return aviso(uso);
+        const ini = parseTiempo(valor[0]);
+        const fin = parseTiempo(valor[1]);
+        const en = parseTiempo(valor[2]);
+        const volumen = esMezclar ? numero(valor[3]) : 100;
+        if (ini === null || fin === null || en === null || fin <= ini || volumen === null || volumen < 0 || volumen > 100) return aviso(uso);
+
+        const ruta = await descargarRecurso(q.media, 'audio', U.audioExtFromMime(q.media.mimetype)).catch(e => {
+          console.error('[VIDEOEDITOR] descarga', e.message);
+          return null;
+        });
+        if (!ruta) return aviso('❌ No pude descargar el audio citado.');
+        if (!U.esDuenaPrincipal(senderJid, senderPn) && fs.statSync(ruta).size > LIMITE_VIDEO) {
+          fs.rmSync(ruta, { force: true });
+          return aviso('⚠️ Ese audio es demasiado grande (máx. 16 MB).');
+        }
+        const info = VE.probar(ruta);
+        if (!info.duracion || fin > info.duracion) {
+          fs.rmSync(ruta, { force: true });
+          return aviso(`⚠️ El audio dura ${info.duracion.toFixed(1)}s; el tramo debe estar dentro de esa duración.`);
+        }
+        sesion.recursos.push({ tipo: 'audio', ruta, duracion: info.duracion, tieneAudio: true });
+        const pista = { recurso: sesion.recursos.length - 1, ini, fin, en, volumen, reemplazar: !esMezclar };
+        mutar(e => ({ ...e, pistas: [...e.pistas, pista] }));
+        return aviso(`✅ Audio añadido.\n${resumen(sesion.estado)}`);
+      }
+
       case 'deshacer': {
         if (!sesion.historial.length) return aviso('No hay cambios que deshacer.');
         sesion.estado = sesion.historial.pop();
@@ -367,5 +388,4 @@ module.exports = {
         return aviso(USO);
     }
   },
-  construirArgs,
 };
