@@ -107,6 +107,7 @@ const CATEGORIES = [
   { key: 'maker', title: '🎨 Maker', items: [
     ['!blur', 'Difumina la foto de perfil (@usuario o tú)'],
     ['!hornycard', 'Tarjeta "horny" con la foto de perfil'],
+    ['!horny', 'Tarjeta "horny" generada con Stellarwa (@usuario o tú)'],
     ['!itssostupid', 'Meme "it\'s so stupid" con texto (!itssostupid texto)'],
     ['!simpcard', 'Tarjeta "simp" con la foto de perfil'],
     ['!lolice', 'Foto de perfil con la alerta "¡Llamen a la policía!"'],
