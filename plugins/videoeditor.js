@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const VE = require('../lib/videoedit');
+const { gptPrompt } = require('../lib/stellarwa');
 const { parseTiempo } = require('./cutaudio');
 
 const TTL = 10 * 60 * 1000;
@@ -28,6 +29,7 @@ const USO = [
   '  Transiciones: fade, fadeblack, wipeleft, wiperight, slideleft, slideright, circleopen, dissolve',
   '• *!videoeditor addaudio <inicio> <fin> <segundo>* — responde a un audio; reemplaza el audio original en ese tramo',
   '• *!videoeditor mezclar <inicio> <fin> <segundo> <volumen 0-100>* — responde a un audio; lo superpone con el original',
+  '• *!videoeditor ia <instrucción>* — describe la edición en lenguaje natural y la IA la aplica (ej. ia sube el volumen del minuto 1 al 2)',
   '• *!videoeditor estado* | *deshacer* | *reiniciar* | *cancelar*',
   '• *!videoeditor aplicar* — procesa todo de una vez y envía el resultado',
   'Los cambios no se procesan hasta *aplicar*.',
@@ -139,6 +141,30 @@ async function iniciar({ msg, groupJid, senderJid, senderPn, reply }, clave, q) 
 }
 
 const USO_INSERTAR = 'Uso: responde a un vídeo o imagen con *!videoeditor insertar <segundo> [duración] <add|replace> [transición] [seg]*';
+const COMANDOS_IA = new Set(['recortar', 'velocidad', 'volumen', 'silenciar', 'girar', 'espejo', 'gris', 'brillo', 'contraste', 'saturar', 'deshacer', 'reiniciar', 'estado']);
+
+function promptIA(estadoActual) {
+  return [
+    'Eres el asistente del comando !videoeditor de un bot de WhatsApp. Conviertes la petición del usuario en comandos.',
+    'Responde SOLO con comandos, uno por línea, sin explicaciones ni formato. Comandos válidos:',
+    'recortar <inicio> [fin]',
+    'velocidad <0.25-4> [inicio] [fin]',
+    'volumen <0-3> [inicio] [fin]',
+    'silenciar [on|off] [inicio] [fin]',
+    'girar <90|180|270> [inicio] [fin]',
+    'espejo <h|v> [inicio] [fin]',
+    'gris [inicio] [fin]',
+    'brillo <-1 a 1> [inicio] [fin]',
+    'contraste <0 a 2> [inicio] [fin]',
+    'saturar <inicio> <fin> <nivel 1-100>',
+    'deshacer | reiniciar | estado',
+    'Los tiempos van en segundos o mm:ss. Los efectos con tiempos usan el vídeo original; sin tiempos aplican a todo el vídeo.',
+    'No uses aplicar, insertar, addaudio ni mezclar. Si la petición no se puede convertir en comandos válidos, responde solo: NINGUNO.',
+    '',
+    'Estado actual:',
+    estadoActual,
+  ].join('\n');
+}
 const USO_ADDAUDIO = 'Uso: responde a un audio con *!videoeditor addaudio <inicio_audio> <fin_audio> <segundo_en_vídeo>*';
 const USO_MEZCLAR = 'Uso: responde a un audio con *!videoeditor mezclar <inicio_audio> <fin_audio> <segundo_en_vídeo> <volumen 0-100>*';
 
@@ -349,6 +375,31 @@ module.exports = {
         const pista = { recurso: sesion.recursos.length - 1, ini, fin, en, volumen, reemplazar: !esMezclar };
         mutar(e => ({ ...e, pistas: [...e.pistas, pista] }));
         return aviso(`✅ Audio añadido.\n${resumen(sesion.estado)}`);
+      }
+
+      case 'ia': {
+        const instruccion = valor.join(' ').trim().slice(0, 500);
+        if (!instruccion) return aviso('Uso: *!videoeditor ia <instrucción>* (ej. ia sube el volumen del minuto 1 al 2)');
+        const texto = await gptPrompt(promptIA(resumen(sesion.estado)), instruccion).catch(e => {
+          console.error('[VIDEOEDITOR] ia', e.message);
+          return null;
+        });
+        if (!texto) return aviso('❌ La IA no pudo responder. Inténtalo de nuevo.');
+        const lineas = texto.split('\n').map(l => l.replace(/^[\s\-*•>`]+|[`]+$/g, '').trim()).filter(Boolean).slice(0, 10);
+        if (lineas.length === 1 && lineas[0].toUpperCase() === 'NINGUNO') return aviso('🤖 No entendí esa petición como una edición.');
+        const aplicadas = [];
+        const rechazadas = [];
+        for (const linea of lineas) {
+          const tokens = linea.split(/\s+/);
+          if (!COMANDOS_IA.has(tokens[0].toLowerCase())) { rechazadas.push(linea); continue; }
+          const errores = [];
+          await module.exports.run({ ...ctx, args: tokens, reply: r => { if (/^⚠️|^❌|^Uso/.test(r.text)) errores.push(r.text); return Promise.resolve(); } });
+          if (errores.length) rechazadas.push(linea); else aplicadas.push(linea);
+        }
+        const partes = [`🤖 Cambios aplicados (${aplicadas.length}):`, ...aplicadas.map(l => `• ${l}`)];
+        if (rechazadas.length) partes.push(`No pude aplicar: ${rechazadas.join(' | ')}`);
+        partes.push('', resumen(sesion.estado), '', 'Usa *!videoeditor aplicar* para procesar el vídeo o *deshacer* para revertir.');
+        return aviso(partes.join('\n'));
       }
 
       case 'deshacer': {
