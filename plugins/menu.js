@@ -88,6 +88,7 @@ const CATEGORIES = [
     ['!imagen', 'Busca una imagen (!imagen texto)'],
     ['!buscarsticker', 'Busca packs de stickers por nombre: !buscarsticker <texto>'],
     ['!packsticker', 'Envía los stickers de un pack encontrado con !buscarsticker (máx. 30)'],
+    ['!apk', 'Busca una app y envía su APK: !apk <nombre>'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
     ['!buscaminas', 'facil / medio / dificil / multi (A1 e · A1 b)'],
