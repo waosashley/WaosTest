@@ -1,4 +1,4 @@
-const { consultar } = require('../lib/stellarwa');
+const { consultar, esInapropiado } = require('../lib/stellarwa');
 const { enviarPack } = require('../lib/stickerpack');
 const sharp = require('sharp');
 
@@ -23,6 +23,7 @@ module.exports = {
     try {
       const { json } = await consultar('/stickerly/detail', { url: `https://sticker.ly/s/${codigo}` });
       const detalles = json.detalles || {};
+      if (esInapropiado(detalles.name, detalles.author?.name, detalles.author?.username)) return reply({ text: '🔞 Ese pack no está permitido.' });
       const stickers = (detalles.stickers || []).filter(s => s.imageUrl).slice(0, MAX_STICKERS);
       if (stickers.length === 0) return reply({ text: '🔎 Ese pack no tiene stickers que pueda enviar.' });
 
