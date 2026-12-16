@@ -87,6 +87,7 @@ const CATEGORIES = [
     ['!pinvideo', 'Video aleatorio de Pinterest para una búsqueda: !pinvideo <texto>'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
     ['!buscarsticker', 'Busca packs de stickers por nombre: !buscarsticker <texto>'],
+    ['!packsticker', 'Envía los stickers de un pack de sticker.ly (máx. 30): !packsticker <enlace>'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
     ['!buscaminas', 'facil / medio / dificil / multi (A1 e · A1 b)'],
