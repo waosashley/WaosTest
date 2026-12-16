@@ -33,6 +33,7 @@ const Trivia = require('./lib/trivia');
 const Minijuegos = require('./lib/minijuegos');
 const Robarsticker = require('./plugins/robarsticker');
 const StickerCustom = require('./lib/stickercustom');
+const StickerRemove = require('./lib/stickerremove');
 const Roulette = require('./lib/ruleta');
 const Conecta4 = require('./lib/conecta4');
 const Buckshot = require('./lib/buckshot');
@@ -406,6 +407,17 @@ async function startBot() {
           await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoContenido);
           return;
         }
+      }
+      // !sremove: sticker de borrado de un admin/owner; borra el mensaje citado y el propio sticker
+      if (StickerRemove.entradaEn(groupJid, [fileSha, contentHash]) && (emisorEsOwner || await U.isSenderAdmin(sock, groupJid, senderJid))) {
+        if (ctx?.stanzaId) {
+          const esBot = U.userNum(ctx.participant) === U.userNum(sock.user?.id);
+          await sock.sendMessage(groupJid, {
+            delete: { remoteJid: groupJid, fromMe: esBot, id: ctx.stanzaId, participant: ctx.participant },
+          }).catch(e => console.error('[SREMOVE-CITADO]', e.message));
+        }
+        await sock.sendMessage(groupJid, { delete: msg.key }).catch(e => console.error('[SREMOVE-SELF]', e.message));
+        return;
       }
       if (entry) {
         commandText = U.getPrefix() + entry.cmd.slice(1);
