@@ -69,7 +69,6 @@ const CATEGORIES = [
   ] },
   { key: 'audio', title: '🎵 Audio', items: [
     ['!playaudio', 'Descarga audio: !playaudio <canción o link>'],
-    ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
     ['!fast <factor>', 'Acelera un audio o vídeo respondido: !fast 1.25x (de 1 a 10)'],
     ['!slow <factor>', 'Ralentiza un audio o vídeo respondido: !slow 1.5x (de 1 a 10)'],
     ['!modvoice', 'Cambia el tono de un audio: aguda/grave 1-12'],
@@ -79,6 +78,12 @@ const CATEGORIES = [
     ['!loquendo', 'Texto a nota de voz con voz neural en español (!loquendo <texto>)'],
     ['!replace', 'Reemplaza el audio de un vídeo: responde a un vídeo con !replace y luego a un audio (o al revés)'],
     ['!videoeditor', 'Editor de vídeo por pasos: responde a un vídeo con !videoeditor; usa recortar, velocidad, volumen, insertar, addaudio, mezclar, saturar, ia (lenguaje natural) y luego aplicar'],
+  ] },
+  { key: 'multimedia', title: '📥 Multimedia y descargas', items: [
+    ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). Cualquiera puede usarlo y no se guarda; la dueña puede usar !download save <enlace> para guardarlo'],
+    ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
+    ['!ytmp4', 'Descarga video de YouTube: !ytmp4 <nombre o enlace>'],
+    ['!imagen', 'Busca una imagen (!imagen texto)'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
     ['!buscaminas', 'facil / medio / dificil / multi (A1 e · A1 b)'],
@@ -173,7 +178,6 @@ const CATEGORIES = [
     ['!recordar', 'Recordatorio: !recordar 10m <texto> (máx. 7d)'],
   ] },
   { key: 'utilidades', title: '⚙️ Utilidades', items: [
-    ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). Cualquiera puede usarlo y no se guarda; la dueña puede usar !download save <enlace> para guardarlo'],
     ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
@@ -193,7 +197,6 @@ const CATEGORIES = [
     ['!noviewoncesteal', 'Evita que otros usen .s/#s/!s en imágenes de ver una vez y borra su sticker (admins; on/off)'],
     ['!onlyadmin', 'El bot solo responde a los admins en el grupo (admins; on/off, apagado por defecto)'],
     ['!onlyviewonce', 'Borra las fotos y vídeos que no sean de ver una vez en el grupo (admins; on/off, apagado por defecto)'],
-    ['!imagen', 'Busca una imagen (!imagen texto)'],
   ] },
   { key: 'interacciones', title: '💞 Interacciones', items: INTERACCIONES.map(i => [`!${i.key} @usuario`, `!${i.alias} @usuario · ${i.g}`]) },
 ];
