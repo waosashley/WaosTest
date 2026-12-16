@@ -1,8 +1,8 @@
-const { consultar, PALABRAS_PROHIBIDAS: PROHIBIDAS } = require('../lib/stellarwa');
+const { consultar } = require('../lib/stellarwa');
 
 const MAX_STICKERS = 30;
 const PAUSA_MS = 1000;
-const ENLACE_PACK = /^https?:\/\/sticker\.ly\/s\/[\w-]+/i;
+const CODIGO_PACK = /^[A-Za-z0-9]{4,12}$/;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -16,12 +16,11 @@ module.exports = {
   name: 'packsticker',
   public: true,
   run: async ({ args, reply }) => {
-    const enlace = args.join(' ').trim();
-    if (!ENLACE_PACK.test(enlace)) return reply({ text: 'Uso: *!packsticker <enlace de sticker.ly>* (el enlace sale en !buscarsticker)' });
-    if (PROHIBIDAS.some(w => enlace.toLowerCase().includes(w))) return;
+    const codigo = (args[0] || '').trim();
+    if (!CODIGO_PACK.test(codigo)) return reply({ text: 'Uso: *!buscarsticker <texto>* y toca el pack que quieras' });
 
     try {
-      const { json } = await consultar('/stickerly/detail', { url: enlace });
+      const { json } = await consultar('/stickerly/detail', { url: `https://sticker.ly/s/${codigo}` });
       const detalles = json.detalles || {};
       const stickers = (detalles.stickers || []).filter(s => s.imageUrl).slice(0, MAX_STICKERS);
       if (stickers.length === 0) return reply({ text: '🔎 Ese pack no tiene stickers que pueda enviar.' });
