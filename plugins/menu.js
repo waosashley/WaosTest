@@ -68,7 +68,6 @@ const CATEGORIES = [
     ['!stickercustom del <número>', 'Borra un sticker custom (número de !stickercustom list)'],
   ] },
   { key: 'audio', title: '🎵 Audio', items: [
-    ['!playaudio', 'Descarga audio: !playaudio <canción o link>'],
     ['!fast <factor>', 'Acelera un audio o vídeo respondido: !fast 1.25x (de 1 a 10)'],
     ['!slow <factor>', 'Ralentiza un audio o vídeo respondido: !slow 1.5x (de 1 a 10)'],
     ['!modvoice', 'Cambia el tono de un audio: aguda/grave 1-12'],
@@ -83,6 +82,9 @@ const CATEGORIES = [
     ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). Cualquiera puede usarlo y no se guarda; la dueña puede usar !download save <enlace> para guardarlo'],
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
     ['!ytmp4', 'Descarga video de YouTube: !ytmp4 <nombre o enlace>'],
+    ['!playaudio', 'Descarga audio: !playaudio <canción o link>'],
+    ['!ytmp3', 'Descarga audio de YouTube: !ytmp3 <nombre o enlace>'],
+    ['!pinvideo', 'Video aleatorio de Pinterest para una búsqueda: !pinvideo <texto>'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
