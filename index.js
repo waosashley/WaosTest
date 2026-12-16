@@ -62,6 +62,8 @@ const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
 const OnlyViewOnce = require('./lib/onlyviewonce');
+const NsfwDetector = require('./lib/nsfwdetector');
+const Stellarwa = require('./lib/stellarwa');
 const OnlyAdmin = require('./lib/onlyadmin');
 
 // ---------- Plugins ----------
@@ -215,6 +217,7 @@ async function startBot() {
       console.log('✅ Conectado como', sock.user?.id);
       Scheduler.attach(sock);
       Recordatorios.arrancar(sock);
+      Stellarwa.arrancarReporteDiario(sock);
     }
     if (connection === 'close') {
       Scheduler.detach();
@@ -270,6 +273,8 @@ async function startBot() {
       catch (e) { console.error('[NOVIEWONCE]', e.message); }
       try { if (await OnlyViewOnce.procesar(sock, msg, groupJid)) return; }
       catch (e) { console.error('[ONLYVIEWONCE-DELETE]', e.message); }
+      try { if (await NsfwDetector.procesar(sock, msg, groupJid, U.getSenderJid(msg))) return; }
+      catch (e) { console.error('[NSFWDETECTOR]', e.message); }
     }
 
     // Chat privado: envío solo-para-una-persona (!only) y colocación de barcos de la batalla naval
