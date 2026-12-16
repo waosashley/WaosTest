@@ -26,7 +26,7 @@ const CATEGORIES = [
     ['!delmsg', 'Borra los mensajes recientes de @usuario (opcional: 1h, 30m…)'],
     ['!mutec', 'Silencia a @usuario en toda la comunidad'],
     ['!unmutec', 'Quita el silencio de comunidad a @usuario'],
-    ['!nsfwdetector on|off', 'Borra fotos, documentos de imagen, stickers, GIFs y vídeos +18 y da #warn (admins; apagado por defecto)'],
+    ['!nsfwdetector on|off', 'Borra fotos, documentos de imagen, stickers, GIFs y vídeos +18 y los reenvía a las alertas (admins; apagado por defecto)'],
   ] },
   { key: 'filtros', title: '🚫 Filtros', items: [
     ['!banword', 'Prohíbe palabras a @usuario'],
