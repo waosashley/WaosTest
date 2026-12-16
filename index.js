@@ -438,6 +438,10 @@ async function startBot() {
     if (audioMsg && !emisorEsOwner) {
       try {
         if (await AudioBans.baneoDeAudio(groupJid, audioMsg)) {
+          if (Alertas.MODO_BORRADO === 'alerta') {
+            await Alertas.borrarConAlerta(sock, msg, groupJid, senderJid, 'ha enviado este audio y se borró porque está baneado');
+            return;
+          }
           await sock.sendMessage(groupJid, { delete: msg.key }).catch(e => console.error('[AUDIO-DELETE]', e.message));
           return;
         }
