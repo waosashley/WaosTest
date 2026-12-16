@@ -408,8 +408,8 @@ async function startBot() {
           return;
         }
       }
-      // !sremove: sticker de borrado de un admin/owner; borra el mensaje citado y el propio sticker
-      if (StickerRemove.entradaEn(groupJid, [fileSha, contentHash]) && (emisorEsOwner || await U.isSenderAdmin(sock, groupJid, senderJid))) {
+      // !sremove: cualquier miembro que envíe un sticker de borrado registrado en este grupo (si está activado)
+      if (StickerRemove.activo(groupJid) && StickerRemove.entradaEn(groupJid, [fileSha, contentHash])) {
         if (ctx?.stanzaId) {
           const esBot = U.userNum(ctx.participant) === U.userNum(sock.user?.id);
           await sock.sendMessage(groupJid, {
