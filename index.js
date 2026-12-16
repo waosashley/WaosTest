@@ -133,6 +133,52 @@ const numeroEmparejamiento = (process.env.PAIRING_NUMBER || '').replace(/[^0-9]/
 let emparejamientoPedido = false;
 let socketPrincipal = null;
 
+// Palabras baneadas (de usuario y de grupo) y antilink. Devuelve true si borró el mensaje.
+// keyBorrar: clave del mensaje a borrar (en ediciones, el original y no el evento de edición).
+async function moderarTexto(sock, msg, groupJid, senderJid, text, keyBorrar = msg.key) {
+  if (!text) return false;
+  const userBanned = U.bannedWords[`${groupJid}:${senderJid}`] || [];
+  if (userBanned.length > 0) {
+    const nt = U.normalizeText(text);
+    if (userBanned.some(w => nt.includes(U.normalizeText(w)))) {
+      try { await sock.sendMessage(groupJid, { delete: keyBorrar }); } catch (e) {}
+      return true;
+    }
+  }
+
+  // Palabras baneadas del grupo: se borran sin aviso, excepto para la dueña (el bot no llega aquí).
+  const groupBanned = U.groupBannedWords[groupJid] || [];
+  if (groupBanned.length > 0 && !U.isBotOwner(senderJid, msg.key.participantAlt)) {
+    if (groupBanned.some(w => U.contieneBaneada(text, w))) {
+      try { await sock.sendMessage(groupJid, { delete: keyBorrar }); } catch (e) {}
+      if (!(await U.isSenderAdmin(sock, groupJid, senderJid)) && Mutes.registrarEvasion(groupJid, senderJid)) {
+        await sock.sendMessage(groupJid, {
+          text: `🔇 @${senderJid.split('@')[0]} fue silenciado 1 día por intentar evadir palabras baneadas.`,
+          mentions: [senderJid],
+        }).catch(() => {});
+      }
+      return true;
+    }
+  }
+
+  // Antilink: borra enlaces de quien no esté exento (owners, VIP, admins y usuarios permitidos)
+  if (AntiLink.estado(groupJid).enabled && AntiLink.tieneLink(text)) {
+    const exento = U.isBotOwner(senderJid, msg.key.participantAlt)
+      || AntiLink.estaPermitido(groupJid, senderJid, msg.key.participantAlt)
+      || await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false);
+    if (!exento) {
+      try { await sock.sendMessage(groupJid, { delete: keyBorrar }); } catch (e) { console.error('[ANTILINK]', e.message); }
+      const { total } = await Warns.advertir(sock, groupJid, senderJid);
+      await sock.sendMessage(groupJid, {
+        text: `⚠️ @${senderJid.split('@')[0]} enlace no autorizado (advertencia ${total}/${Warns.LIMITE}).\n🤖 Moderación automática`,
+        mentions: [senderJid],
+      }).catch(() => {});
+      return true;
+    }
+  }
+  return false;
+}
+
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth_session');
   const { version } = await fetchLatestBaileysVersion();
@@ -282,6 +328,15 @@ async function startBot() {
       return;
     }
 
+    // Edición de un mensaje: se revisa el texto nuevo (palabras baneadas y antilink) y se borra el original
+    const edicion = msg.message.protocolMessage?.editedMessage;
+    if (edicion) {
+      const textoEditado = edicion.conversation || edicion.extendedTextMessage?.text || '';
+      const original = { ...msg.message.protocolMessage.key, remoteJid: groupJid, fromMe: false, participant: senderJid };
+      await moderarTexto(sock, msg, groupJid, senderJid, textoEditado, original);
+      return;
+    }
+
     let commandText = null;
     let mentionOverride = null;
 
@@ -379,47 +434,7 @@ async function startBot() {
       } catch (e) { console.error('[IMAGEN-BANEADA]', e.message); }
     }
 
-    if (text) {
-      const userBanned = U.bannedWords[`${groupJid}:${senderJid}`] || [];
-      if (userBanned.length > 0) {
-        const nt = U.normalizeText(text);
-        if (userBanned.some(w => nt.includes(U.normalizeText(w)))) {
-          try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
-          return;
-        }
-      }
-
-      // Palabras baneadas del grupo: se borran sin aviso, excepto para la dueña (el bot no llega aquí).
-      const groupBanned = U.groupBannedWords[groupJid] || [];
-      if (groupBanned.length > 0 && !U.isBotOwner(senderJid, msg.key.participantAlt)) {
-        if (groupBanned.some(w => U.contieneBaneada(text, w))) {
-          try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
-          if (!(await U.isSenderAdmin(sock, groupJid, senderJid)) && Mutes.registrarEvasion(groupJid, senderJid)) {
-            await sock.sendMessage(groupJid, {
-              text: `🔇 @${senderJid.split('@')[0]} fue silenciado 1 día por intentar evadir palabras baneadas.`,
-              mentions: [senderJid],
-            }).catch(() => {});
-          }
-          return;
-        }
-      }
-    }
-
-    // Antilink: borra enlaces de quien no esté exento (owners, VIP, admins y usuarios permitidos)
-    if (text && AntiLink.estado(groupJid).enabled && AntiLink.tieneLink(text)) {
-      const exento = U.isBotOwner(senderJid, msg.key.participantAlt)
-        || AntiLink.estaPermitido(groupJid, senderJid, msg.key.participantAlt)
-        || await U.isSenderAdmin(sock, groupJid, senderJid).catch(() => false);
-      if (!exento) {
-        try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[ANTILINK]', e.message); }
-        const { total } = await Warns.advertir(sock, groupJid, senderJid);
-        await sock.sendMessage(groupJid, {
-          text: `⚠️ @${senderJid.split('@')[0]} enlace no autorizado (advertencia ${total}/${Warns.LIMITE}).\n🤖 Moderación automática`,
-          mentions: [senderJid],
-        }).catch(() => {});
-        return;
-      }
-    }
+    if (await moderarTexto(sock, msg, groupJid, senderJid, text)) return;
 
     // Antispam: cualquier tipo de mensaje (texto, stickers, imágenes, audios, enlaces…) que se repita o se intercale
     try { await AntiSpam.procesar(sock, msg, groupJid, senderJid); }
