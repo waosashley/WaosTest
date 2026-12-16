@@ -3,7 +3,6 @@ const { enviarPack } = require('../lib/stickerpack');
 const sharp = require('sharp');
 
 const MAX_STICKERS = 30;
-const PAUSA_MS = 1000;
 const CODIGO_PACK = /^[A-Za-z0-9]{4,12}$/;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,21 +11,6 @@ async function descargarSticker(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
-}
-
-// Envío sticker por sticker, usado si no se puede subir el pack
-async function enviarSueltos(reply, buffers) {
-  let enviados = 0;
-  for (const buffer of buffers) {
-    try {
-      await reply({ sticker: buffer });
-      enviados++;
-    } catch (e) {
-      console.warn('[PACKSTICKER] sticker omitido:', e.message);
-    }
-    await sleep(PAUSA_MS);
-  }
-  return enviados;
 }
 
 module.exports = {
@@ -63,13 +47,10 @@ module.exports = {
           stickers: buffers,
           trayPng,
         });
-        return;
       } catch (e) {
-        console.error('[PACKSTICKER] pack no enviado, envío suelto:', e.message);
-        await reply({ text: `⚠️ No pude enviar como pack (${String(e.message).slice(0, 160)}). Envío los stickers sueltos.` });
+        console.error('[PACKSTICKER]', e.message);
+        return reply({ text: `❌ No pude enviar el pack: ${String(e.message).slice(0, 160)}` });
       }
-      const enviados = await enviarSueltos(reply, buffers.map(b => b.buffer));
-      if (enviados === 0) return reply({ text: '❌ No pude enviar ningún sticker del pack.' });
     } catch (e) {
       console.error('[PACKSTICKER]', e.message);
       return reply({ text: `❌ No pude obtener el pack: ${String(e.message || e).slice(0, 160)}` });
