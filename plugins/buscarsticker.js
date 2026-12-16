@@ -1,4 +1,4 @@
-const { consultar, PALABRAS_PROHIBIDAS: PROHIBIDAS } = require('../lib/stellarwa');
+const { consultar, esInapropiado } = require('../lib/stellarwa');
 const { sendMenu } = require('./menu');
 
 const MAX_RESULTADOS = 10;
@@ -13,12 +13,12 @@ module.exports = {
   run: async ({ args, reply, sock, groupJid }) => {
     const query = args.join(' ').trim();
     if (!query) return reply({ text: 'Uso: *!buscarsticker <texto>*' });
-    const normal = query.toLowerCase();
-    if (PROHIBIDAS.some(w => normal.includes(w))) return;
+    if (esInapropiado(query)) return;
 
     try {
       const { json } = await consultar('/stickerly/search', { query });
-      const packs = (json.resultados || []).slice(0, MAX_RESULTADOS);
+      const packs = (json.resultados || []).filter(p => !esInapropiado(p.name, p.author)).slice(0, MAX_RESULTADOS);
+
       if (packs.length === 0) return reply({ text: `🔎 No encontré packs de stickers para *${query}*.` });
 
       const rows = packs.map(p => ({
