@@ -78,6 +78,7 @@ const CATEGORIES = [
     ['!scutv', 'Igual que !cutv, pero devuelve el recorte como sticker (máximo 8 segundos)'],
     ['!loquendo', 'Texto a nota de voz con voz neural en español (!loquendo <texto>)'],
     ['!replace', 'Reemplaza el audio de un vídeo: responde a un vídeo con !replace y luego a un audio (o al revés)'],
+    ['!videoeditor', 'Editor de vídeo por pasos: responde a un vídeo con !videoeditor y usa recortar, velocidad, volumen, girar, espejo, gris, brillo, y luego aplicar'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
     ['!buscaminas', 'facil / medio / dificil / multi (A1 e · A1 b)'],
