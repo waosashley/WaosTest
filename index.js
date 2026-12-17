@@ -25,6 +25,7 @@ async function esOwnerEnGrupo(sock, groupJid, jid) {
 const AudioSticker = require('./lib/audiosticker');
 const Subbot = require('./lib/subbot');
 const { instalarMetadatosStickers } = require('./lib/stickermeta');
+const Reaccion = require('./lib/reaccion');
 const AudioFp = require('./lib/audiofp');
 const StickerHash = require('./lib/stickerhash');
 const ImageBans = require('./lib/imagebans');
@@ -322,10 +323,13 @@ async function startBot() {
         const plugin = plugins.get(command);
         if (plugin?.privado) {
           const args = textoComando.slice(1).split(' ').slice(1);
-          const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
+          const seg = Reaccion.seguimiento(sock, groupJid, msg.key);
+          const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
+          let huboError = false;
           try {
             await plugin.run({ sock, msg, groupJid, senderJid: U.getSenderJid(msg), senderPn: msg.key.remoteJidAlt || null, isAdmin: true, isOwner: true, args, commandText: textoComando, command, reply, plugins });
-          } catch (e) { console.error(`[PLUGIN PRIVADO ${command}]`, e); }
+          } catch (e) { huboError = true; console.error(`[PLUGIN PRIVADO ${command}]`, e); }
+          await seg.terminar(huboError);
         }
       }
       return;
@@ -514,7 +518,8 @@ async function startBot() {
     const isAdmin = isOwner || await U.isSenderAdmin(sock, groupJid, senderJid);
     if (!isAdmin && !plugin.public) return;
 
-    const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
+    const seg = Reaccion.seguimiento(sock, groupJid, msg.key);
+    const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
 
     const ctx = {
       sock, msg, groupJid, senderJid, senderPn: msg.key.participantAlt || null, isAdmin, isOwner, args, commandText, command, reply, plugins,
@@ -527,8 +532,10 @@ async function startBot() {
       },
     };
 
+    let huboError = false;
     try { await plugin.run(ctx); }
-    catch (e) { console.error(`[PLUGIN ${command}]`, e); }
+    catch (e) { huboError = true; console.error(`[PLUGIN ${command}]`, e); }
+    await seg.terminar(huboError);
   });
 }
 
