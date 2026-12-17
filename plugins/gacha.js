@@ -1,3 +1,4 @@
+const fs = require('fs');
 const U = require('../lib/utils');
 const G = require('../lib/gacha');
 
@@ -8,6 +9,9 @@ const USO = [
   '*!gacha global on/off* (owner): activa o apaga el gacha en todos los grupos',
   '*!gacha test on/off* (owner): quita cooldowns y permite usar el gacha a la owner',
   '*!gacha add* (owner): registra una waifu respondiendo a una imagen',
+  '*!gacha addimage (número o nombre)* (owner): añade otra imagen a una waifu respondiendo a una imagen',
+  '*!gacha listimage (número o nombre)* (owner): lista las imágenes de una waifu con su número',
+  '*!gacha delimage (número o nombre) (número de imagen)* (owner): borra una imagen de una waifu',
   '*!gacha del <nombre>* (owner): borra una waifu personalizada en todos los grupos',
   '*!gacha edit <nombre> campo valor* (owner): cambia nombre, fuente, valor, genero o probabilidad',
   '*!gacha ajustar* (owner): pasa a 1/500 las waifus con probabilidad menor a 1/150',
@@ -18,6 +22,25 @@ const USO = [
 ].join('\n');
 
 const USO_EDIT = `Uso: *!gacha edit (nombre o ID) campo valor*\nCampos: nombre, fuente, valor, genero, probabilidad (1/N; vacío = 1/${G.DEN_PREDETERMINADO})`;
+const USO_ADDIMAGE = 'Uso: responde a una imagen con *!gacha addimage (número o nombre de personaje)*';
+const USO_DELIMAGE = 'Uso: *!gacha delimage (número o nombre de personaje) (número de imagen)*. Mira los números con *!gacha listimage*.';
+
+// Personalizado por número (el de !gacha list), ID o nombre exacto.
+function resolverPersonalizado(groupJid, texto) {
+  const t = String(texto ?? '').trim();
+  if (!t) return {};
+  const lista = G.personalizados(groupJid).sort((a, b) => a.creado - b.creado);
+  if (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= lista.length) return { p: lista[Number(t) - 1] };
+  const porId = G.personalizadoPorId(t);
+  if (porId) return { p: porId };
+  const coincidencias = G.personalizadosConNombre(t);
+  if (coincidencias.length === 1) return { p: coincidencias[0] };
+  if (coincidencias.length > 1) return { ambiguos: coincidencias };
+  return {};
+}
+
+const avisoNoEncontrado = (texto) => `❌ No encontré ninguna waifu personalizada *${texto}*. Usa *!gacha list* para ver los números.`;
+const avisoAmbiguo = (coincidencias) => `⚠️ Hay ${coincidencias.length} personalizadas con ese nombre. Usa su ID:\n${coincidencias.map(p => `• ${p.nombre} → ${p.id}`).join('\n')}`;
 
 const onOff = (texto) => {
   const v = texto?.toLowerCase();
@@ -27,7 +50,7 @@ const onOff = (texto) => {
 module.exports = {
   name: 'gacha',
   public: true,
-  run: async ({ msg, groupJid, senderJid, isOwner, isAdmin, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, isOwner, isAdmin, args, reply }) => {
     const [sub, ...resto] = args || [];
     const accion = sub?.toLowerCase();
 
@@ -162,6 +185,58 @@ module.exports = {
       G.editarPersonalizado(objetivo.id, campo, nuevo);
       const mostrado = campo === 'probabilidad' ? `1/${nuevo}` : nuevo;
       return reply({ text: `✏️ *${objetivo.nombre}*: ${campo} → *${mostrado}*.` });
+    }
+
+    if (accion === 'addimage') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede añadir imágenes.' });
+      const imagen = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.imageMessage;
+      const texto = resto.join(' ').trim();
+      if (!imagen || !texto) return reply({ text: USO_ADDIMAGE });
+      const res = resolverPersonalizado(groupJid, texto);
+      if (res.ambiguos) return reply({ text: avisoAmbiguo(res.ambiguos) });
+      if (!res.p) return reply({ text: avisoNoEncontrado(texto) });
+      let buffer;
+      try {
+        buffer = await U.downloadImageBuffer(imagen);
+      } catch (e) {
+        console.error('[GACHA-ADDIMAGE]', e.message);
+        return reply({ text: '❌ No pude descargar la imagen.' });
+      }
+      const total = G.agregarImagen(res.p.id, buffer);
+      return reply({ text: `🖼️ Imagen añadida a *${res.p.nombre}* (${total} en total).` });
+    }
+
+    if (accion === 'listimage') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede listar imágenes.' });
+      const texto = resto.join(' ').trim();
+      if (!texto) return reply({ text: 'Uso: *!gacha listimage (número o nombre de personaje)*' });
+      const res = resolverPersonalizado(groupJid, texto);
+      if (res.ambiguos) return reply({ text: avisoAmbiguo(res.ambiguos) });
+      if (!res.p) return reply({ text: avisoNoEncontrado(texto) });
+      const total = G.imagenesDe(res.p).length;
+      for (let i = 0; i < total; i++) {
+        await sock.sendMessage(groupJid, {
+          image: fs.readFileSync(G.rutaImagen(res.p, i)),
+          caption: `🖼️ *${res.p.nombre}* · imagen ${i + 1}/${total}`,
+        }, { quoted: msg });
+      }
+      return;
+    }
+
+    if (accion === 'delimage') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner del bot puede borrar imágenes.' });
+      const numero = resto[resto.length - 1];
+      const texto = resto.slice(0, -1).join(' ').trim();
+      if (!texto || !/^\d+$/.test(numero || '')) return reply({ text: USO_DELIMAGE });
+      const res = resolverPersonalizado(groupJid, texto);
+      if (res.ambiguos) return reply({ text: avisoAmbiguo(res.ambiguos) });
+      if (!res.p) return reply({ text: avisoNoEncontrado(texto) });
+      const total = G.imagenesDe(res.p).length;
+      const indice = Number(numero) - 1;
+      if (indice < 0 || indice >= total) return reply({ text: `❌ *${res.p.nombre}* tiene ${total} imagen(es). Usa *!gacha listimage* para ver los números.` });
+      if (total === 1) return reply({ text: `❌ *${res.p.nombre}* solo tiene una imagen; no se puede dejarla sin imágenes.` });
+      G.eliminarImagen(res.p.id, indice);
+      return reply({ text: `🗑️ Imagen ${numero} de *${res.p.nombre}* eliminada (quedan ${total - 1}).` });
     }
 
     if (accion !== 'add') return reply({ text: USO });
