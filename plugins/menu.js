@@ -1,4 +1,3 @@
-const BOT_TITLE = '✨ ASHPPIE_BOT_V1.3 ✨';
 const U = require('../lib/utils');
 const INTERACCIONES = require('../lib/interacciones');
 
@@ -9,6 +8,7 @@ const FOUNDER = [
   ['!update', 'Descarga los cambios de GitHub, instala dependencias y reinicia el bot'],
   ['!sh <comando>', 'Ejecuta un comando en el servidor (también por privado)'],
   ['!setprefix <símbolo>', 'Cambia el prefijo de los comandos (ej. !setprefix #)'],
+  ['!setbotname <nombre>', 'Cambia el nombre del bot que sale en el menú (alias !name)'],
   ['!addvip @usuario', 'Da permisos de owner (VIP)'],
   ['!delvip @usuario', 'Quita permisos de owner (VIP)'],
   ['!addviptemp @usuario <tiempo>', 'Owner temporal (VIP temporal) (ej. 60s, 1h, 1d)'],
@@ -254,7 +254,7 @@ async function sendMenu({ sock, groupJid, body, buttonTitle, sections }) {
   const buttonParamsJson = JSON.stringify({ title: buttonTitle, sections: secciones });
   await sock.relayMessage(groupJid, {
     interactiveMessage: {
-      header: { title: BOT_TITLE, hasMediaAttachment: false },
+      header: { title: U.getBotName(), hasMediaAttachment: false },
       body: { text: U.aPrefijo(body) },
       nativeFlowMessage: { buttons: [{ name: 'single_select', buttonParamsJson }] },
     },
