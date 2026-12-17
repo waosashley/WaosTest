@@ -40,7 +40,7 @@ function crearInteraccion(i) {
 
 module.exports = INTERACCIONES.map(i => ({
   name: i.key,
-  aliases: [i.alias],
+  aliases: [i.alias].filter(a => a !== i.key),
   public: true,
   run: crearInteraccion(i),
 }));

@@ -27,6 +27,6 @@ function crearDescarga(tipo) {
 }
 
 module.exports = [
-  { name: 'ytmp3', aliases: ['ytplay'], public: true, run: crearDescarga('mp3') },
+  { name: 'ytmp3', aliases: ['ytplay', 'playaudio'], public: true, run: crearDescarga('mp3') },
   { name: 'ytmp4', public: true, run: crearDescarga('mp4') },
 ];
