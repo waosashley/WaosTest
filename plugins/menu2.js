@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const { categorias } = require('./menu');
 
-const BOT_TITLE = '★~-†SFrдпz†-~★';
+const BOT_TITLE = '✨ ASHPPIE_BOT_V1.3 ✨';
 const MAX_FILAS = 10;
 const MAX_TITULO = 24;
 const MAX_DESCRIPCION = 72;
