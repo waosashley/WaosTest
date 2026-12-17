@@ -1,0 +1,34 @@
+const U = require('../lib/utils');
+const SU = require('../lib/subusuarios');
+
+const USO = 'Uso: !sub add @usuario · !sub del @usuario · !sub list';
+
+// Solo la dueña (y owners) gestionan quién puede usar los comandos del subbot. Es global.
+module.exports = {
+  name: 'sub',
+  aliases: ['subbot'],
+  run: async ({ sock, senderJid, senderPn, args, getTarget, reply }) => {
+    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña puede usar este comando.' });
+    const accion = (args[0] || 'list').toLowerCase();
+
+    if (accion === 'list' || accion === 'lista') {
+      const lista = SU.cargar();
+      if (!lista.length) return reply({ text: '📭 Nadie más puede usar el subbot.' });
+      return reply({ text: `🤖 Usuarios del subbot (${lista.length}):\n${lista.map(n => `• ${n}`).join('\n')}` });
+    }
+
+    if (accion === 'add' || accion === 'del') {
+      const target = getTarget();
+      if (!target) return reply({ text: USO });
+      const numeros = (await U.jidsDeUsuario(sock, target)).map(j => U.userNum(j)).filter(Boolean);
+      if (accion === 'add') {
+        SU.agregar(numeros);
+        return reply({ text: `✅ @${U.userNum(target)} ya puede usar los comandos del subbot.`, mentions: [target] });
+      }
+      SU.quitar(numeros);
+      return reply({ text: `✅ @${U.userNum(target)} ya no puede usar los comandos del subbot.`, mentions: [target] });
+    }
+
+    return reply({ text: USO });
+  },
+};
