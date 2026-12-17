@@ -11,7 +11,6 @@ module.exports = {
     const texto = args.join(' ').trim() || citado?.conversation || citado?.extendedTextMessage?.text || '';
     if (!texto) return reply({ text: 'Uso: !txt <texto>  (o responde a un mensaje con !txt)' });
 
-    await reply({ text: '⏳ Generando imagen, puede tardar un poco...' });
     try {
       const res = await generar(EFECTO.url, [texto]);
       if (!res.status || !res.image) throw new Error('respuesta sin imagen');

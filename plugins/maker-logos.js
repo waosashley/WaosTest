@@ -18,7 +18,6 @@ module.exports = {
     const textos = resto.join(' ').split('|').map(t => t.trim()).filter(Boolean);
     if (textos.length === 0) return reply({ text: `Uso: !logo ${seleccionado.title} <texto>` });
 
-    await reply({ text: '⏳ Generando logo, puede tardar un poco...' });
     try {
       const res = await generar(seleccionado.url, textos);
       if (!res.status || !res.image) throw new Error('respuesta sin imagen');

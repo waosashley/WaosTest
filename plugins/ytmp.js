@@ -7,7 +7,6 @@ function crearDescarga(tipo) {
     if (!texto) return reply({ text: `Uso: *!ytmp${tipo === 'mp3' ? '3' : '4'} <nombre o enlace>*` });
 
     const params = /^https?:\/\//i.test(texto) ? { url: texto, type: tipo } : { query: texto, type: tipo };
-    await reply({ text: `⏳ Descargando de YouTube (${tipo})...` });
     try {
       const { json } = await consultar('/dl/youtubeplay', params);
       const video = json?.result;
