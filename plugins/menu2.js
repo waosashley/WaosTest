@@ -1,7 +1,6 @@
 const U = require('../lib/utils');
 const { categorias } = require('./menu');
 
-const BOT_TITLE = '✨ ASHPPIE_BOT_V1.3 ✨';
 const MAX_FILAS = 10;
 const MAX_TITULO = 24;
 const MAX_DESCRIPCION = 72;
@@ -27,7 +26,7 @@ const aNativo = b => (b.type === 'single_select'
 async function enviar(sock, groupJid, body, buttons) {
   await sock.relayMessage(groupJid, {
     interactiveMessage: {
-      header: { title: BOT_TITLE, hasMediaAttachment: false },
+      header: { title: U.getBotName(), hasMediaAttachment: false },
       body: { text: U.aPrefijo(body) },
       footer: { text: 'Menú de prueba (interactivo)' },
       nativeFlowMessage: { buttons: buttons.map(aNativo) },
