@@ -1,11 +1,30 @@
 const NsfwDetector = require('../lib/nsfwdetector');
 
-const USO = 'Uso: !nd on|off | !nd exeption add (responde a un archivo) | !nd exeption del (responde a un archivo o pon el número de !nd exeption list) | !nd exeption list';
+const USO = 'Uso: !nd on|off | !nd check (responde a un archivo) | !nd exeption add (responde a un archivo) | !nd exeption del (responde a un archivo o pon el número de !nd exeption list) | !nd exeption list';
 
 // Obtiene el hash del archivo respondido (o del propio mensaje si trae medio)
 async function hashDelArchivo(msg) {
   const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
   return (await NsfwDetector.hashDeMedio(quoted)) || (await NsfwDetector.hashDeMedio(msg.message));
+}
+
+// Como hashDelArchivo, pero también analiza el contenido con la API (sin borrar nada)
+async function diagnosticarArchivo(msg) {
+  const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+  return (await NsfwDetector.diagnosticar(quoted)) || (await NsfwDetector.diagnosticar(msg.message));
+}
+
+async function comprobarArchivo({ msg, reply }) {
+  let d;
+  try { d = await diagnosticarArchivo(msg); }
+  catch (e) {
+    console.error('[ND-CHECK]', e.message);
+    return reply({ text: '❌ No pude analizar el archivo.' });
+  }
+  if (!d) return reply({ text: 'Responde a una foto, sticker, GIF o vídeo con !nd check' });
+  const nsfw = d.nsfw ? '🔞 Sí, es +18' : '✅ No, no es +18';
+  const excepcion = d.excepcion ? '📌 Sí, está en las excepciones' : '➖ No, no está en las excepciones';
+  return reply({ text: `🔍 Resultado de ${d.tipo} (${d.hash.slice(0, 12)}):\nNSFW: ${nsfw}\nExcepciones: ${excepcion}` });
 }
 
 async function gestionarExcepciones({ msg, args, reply }) {
@@ -63,6 +82,7 @@ module.exports = {
     const { groupJid, args, isAdmin, reply } = ctx;
     if (!isAdmin) return reply({ text: '🔒 Solo admins pueden usar esta opción.' });
     const op = (args[0] || '').toLowerCase();
+    if (op === 'check') return comprobarArchivo(ctx);
     if (op === 'exeption' || op === 'exception') return gestionarExcepciones(ctx);
     if (op !== 'on' && op !== 'off') {
       const estado = NsfwDetector.estaActivo(groupJid) ? 'activado' : 'desactivado';
