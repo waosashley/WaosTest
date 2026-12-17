@@ -1,4 +1,4 @@
-const BOT_TITLE = '✨ ASHPPIE_BOT_V1.3 ✨';
+const BOT_TITLE = '★~-†SFrдпz†-~★';
 const U = require('../lib/utils');
 const INTERACCIONES = require('../lib/interacciones');
 
