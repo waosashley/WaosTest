@@ -6,7 +6,18 @@ module.exports = {
   name: 'rw',
   aliases: ['rollwaifu'],
   public: true,
-  run: async ({ sock, groupJid, senderJid, reply }) => {
+  run: async ({ sock, groupJid, senderJid, args, isOwner, reply }) => {
+    if (args?.[0]?.toLowerCase() === 'test') {
+      if (!isOwner) return reply({ text: '🔒 Solo la owner puede usar *!rw test*.' });
+      const nombre = args.slice(1).join(' ').trim();
+      if (!nombre) return reply({ text: 'Uso: *!rw test (nombre de personaje)*' });
+      const res = G.buscar(groupJid, nombre);
+      if (!res.personaje) return reply({ text: G.mensajeBusqueda(res, nombre) });
+      // Vista previa: no gasta cooldown ni registra roll, así que el botón "Reclamar" no funcionará.
+      await reply({ text: '🧪 Vista previa de !rw (test): el botón no va a funcionar.' });
+      await enviarFicha(sock, groupJid, res.personaje, res.personaje.duenoJid ? [res.personaje.duenoJid] : []);
+      return;
+    }
     if (!G.puedeUsar(groupJid, senderJid)) return;
     const espera = G.restanteCooldown(groupJid, senderJid, 'rw');
     if (espera > 0) return reply({ text: `⏳ Debes esperar *${G.formatoExacto(espera)}* para volver a girar la ruleta.` });
