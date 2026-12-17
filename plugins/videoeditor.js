@@ -367,14 +367,17 @@ module.exports = {
           return aviso('⚠️ Ese audio es demasiado grande (máx. 16 MB).');
         }
         const info = VE.probar(ruta);
-        if (!info.duracion || fin > info.duracion) {
+        if (!info.duracion || ini >= info.duracion) {
           fs.rmSync(ruta, { force: true });
-          return aviso(`⚠️ El audio dura ${info.duracion.toFixed(1)}s; el tramo debe estar dentro de esa duración.`);
+          return aviso(`⚠️ El audio dura ${info.duracion.toFixed(1)}s; el tramo debe empezar dentro de esa duración.`);
         }
+        // Si el tramo pedido es más largo que el audio, se usa hasta el final del audio
+        const finReal = Math.min(fin, info.duracion);
         sesion.recursos.push({ tipo: 'audio', ruta, duracion: info.duracion, tieneAudio: true });
-        const pista = { recurso: sesion.recursos.length - 1, ini, fin, en, volumen, reemplazar: !esMezclar };
+        const pista = { recurso: sesion.recursos.length - 1, ini, fin: finReal, en, volumen, reemplazar: !esMezclar };
         mutar(e => ({ ...e, pistas: [...e.pistas, pista] }));
-        return aviso(`✅ Audio añadido.\n${resumen(sesion.estado)}`);
+        const nota = finReal < fin ? ` (el audio termina a los ${info.duracion.toFixed(1)}s; se usa hasta ahí)` : '';
+        return aviso(`✅ Audio añadido${nota}.\n${resumen(sesion.estado)}`);
       }
 
       case 'ia': {
