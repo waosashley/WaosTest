@@ -9,7 +9,6 @@ module.exports = {
     const enlace = args.join(' ').trim();
     if (!enlace) return reply({ text: 'Uso: *!mediafire <enlace de mediafire.com>*. El resultado queda en *!download list*.' });
     if (!D.esMediafire(enlace)) return reply({ text: '❌ Ese enlace no es de mediafire.com.' });
-    await reply({ text: '⏳ Descargando de MediaFire…' });
     try {
       const item = await D.descargar(enlace);
       return reply({ text: `✅ Guardado como #${item.id}: ${item.nombre} (${item.tipo}). Enviar con *!download get ${item.id}*.` });

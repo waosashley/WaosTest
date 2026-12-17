@@ -14,7 +14,6 @@ module.exports = {
     const cmd = commandText.replace(/^\S+\s*/, '').trim();
     if (!cmd) return reply({ text: 'Uso: !sh <comando>  (ej. !sh cd /root/mi-bot-admin && git pull origin main)' });
 
-    await reply({ text: `⏳ Ejecutando:\n\`\`\`${cmd}\`\`\`` });
     execFile('/bin/bash', ['-c', cmd], { timeout: TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 }, async (err, stdout, stderr) => {
       const codigo = err ? (err.code ?? (err.killed ? 'timeout' : 'error')) : 0;
       let salida = `${stdout}${stderr ? `\n[stderr]\n${stderr}` : ''}`.trim() || '(sin salida)';

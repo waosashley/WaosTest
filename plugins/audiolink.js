@@ -24,7 +24,6 @@ module.exports = {
     const base = path.join(U.TMP_DIR, `audiolink-${Date.now()}`);
     const entrada = `${base}.in`;
     const salida = `${base}.mp3`;
-    await reply({ text: '🔗 Generando el enlace del audio en MP3...' });
     try {
       fs.writeFileSync(entrada, await descargar(audio, 'audio'));
       await ff.runFFmpeg(['-i', entrada, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', salida], '-');
