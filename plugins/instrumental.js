@@ -33,7 +33,6 @@ module.exports = {
     const audio = (contexto?.quotedMessage || msg.message || {}).audioMessage;
     if (!audio) return reply({ text: 'Uso: responde a un audio con *!instrumental*.' });
 
-    await reply({ text: '🎼 Separando la voz del instrumental (puede tardar hasta un minuto)...' });
     const base = path.join(U.TMP_DIR, `instrumental-${Date.now()}`);
     const entrada = `${base}.in`;
     const salida = `${base}.mp3`;

@@ -50,7 +50,6 @@ module.exports = {
     const url = D.validarUrl(texto);
     if (!url) return reply({ text: sub === 'save' ? 'Uso: *!download save <enlace>*' : '❌ Ese enlace no es válido. Usa http o https, sin direcciones internas.' });
 
-    if (guardar) await reply({ text: '⏳ Descargando…' });
     let temp = null;
     try {
       temp = await D.obtenerArchivo(url, { generico: esDuena });

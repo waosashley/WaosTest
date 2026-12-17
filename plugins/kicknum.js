@@ -12,7 +12,6 @@ module.exports = {
     const miembros = await miembrosPorPrefijo(sock, groupJid, prefijo);
     if (miembros.length === 0) return reply({ text: `No hay miembros con el prefijo +${prefijo} para expulsar.` });
 
-    await reply({ text: `⏳ Expulsando a ${miembros.length} miembro(s) con prefijo +${prefijo}...` });
     let expulsados = 0;
     for (const p of miembros) {
       try {
