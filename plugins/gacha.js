@@ -17,7 +17,7 @@ const USO = [
   '*!gacha ajustar* (owner): pasa a 1/500 las waifus con probabilidad menor a 1/150',
   '*!gacha reset* (owner): reinicia el progreso del gacha en este grupo (dueños, valores, cooldowns)',
   '*!gacha restore* (owner): deshace el último reset del grupo (puedes encadenarlos)',
-  '*!gacha list*: muestra las waifus registradas con su valor',
+  '*!gacha list*: muestra las waifus registradas con su dueño y valor',
   '*!gacha probs*: muestra el nombre y la probabilidad (1/N) de cada waifu',
 ].join('\n');
 
@@ -57,8 +57,13 @@ module.exports = {
     if (accion === 'list') {
       const lista = G.personalizados(groupJid).sort((a, b) => a.creado - b.creado);
       if (!lista.length) return reply({ text: '🎴 Aún no hay waifus registradas en este grupo.' });
-      const filas = lista.map((p, i) => `${i + 1}. ${p.nombre} (${p.valor})`);
-      return reply({ text: `🎴 *Waifus registradas* (${lista.length})\n\n${filas.join('\n')}` });
+      const menciones = [];
+      const filas = lista.map((p, i) => {
+        const dueno = p.duenoJid ? `@${U.userNum(p.duenoJid)}` : 'Libre';
+        if (p.duenoJid) menciones.push(p.duenoJid);
+        return `${i + 1}. ${p.nombre} · ${dueno} (${p.valor})`;
+      });
+      return reply({ text: `🎴 *Waifus registradas* (${lista.length})\n\n${filas.join('\n')}`, mentions: menciones });
     }
 
     if (accion === 'probs') {
