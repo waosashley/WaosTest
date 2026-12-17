@@ -15,6 +15,7 @@ const USO = 'Uso: responde a un sticker con *!tovideo*';
 // un sticker animado se repite hasta que acabe el audio y uno estático se muestra durante todo el audio.
 module.exports = {
   name: 'tovideo',
+  aliases: ['tomp4'],
   public: true,
   run: async ({ sock, msg, groupJid, reply }) => {
     const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
