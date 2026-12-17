@@ -28,9 +28,9 @@ const CATEGORIES = [
     ['!unmutec', 'Quita el silencio de comunidad a @usuario'],
     ['!nsfwdetector on|off (alias !nd)', 'Borra fotos, documentos de imagen, stickers, GIFs y vídeos +18 y los reenvía a las alertas (admins; apagado por defecto)'],
     ['!nd check', 'Responde a un archivo para ver si es +18 según la API y si está en las excepciones (admins)'],
-    ['!nd exeption add', 'Responde a un archivo para que el detector +18 no lo borre en ningún grupo (admins)'],
-    ['!nd exeption del', 'Responde a un archivo o usa !nd exeption del <número> para quitar la excepción (admins)'],
-    ['!nd exeption list', 'Muestra las excepciones +18 globales (admins)'],
+    ['!nd exeption add', 'Responde a un archivo para que el detector +18 no lo borre en ningún grupo (staff del bot)'],
+    ['!nd exeption del', 'Responde a un archivo o usa !nd exeption del <número> para quitar la excepción (staff del bot)'],
+    ['!nd exeption list', 'Muestra las excepciones +18 globales (staff del bot)'],
   ] },
   { key: 'filtros', title: '🚫 Filtros', items: [
     ['!banword', 'Prohíbe palabras a @usuario'],
