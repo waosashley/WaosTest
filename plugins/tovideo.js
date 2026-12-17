@@ -10,6 +10,8 @@ const sharp = require('sharp');
 
 const execFileAsync = promisify(execFile);
 const USO = 'Uso: responde a un sticker con *!tovideo*';
+// El MP4 no tiene transparencia: el sticker se pone sobre negro para que las franjas transparentes no salgan blancas
+const FONDO_NEGRO = '[0:v]format=rgba,fps=30[fg];color=c=black:s=512x512:r=30[fondo];[fondo][fg]overlay=shortest=1,format=yuv420p[v]';
 
 // Convierte un sticker en vídeo MP4. Si tiene sonido, el vídeo lo lleva completo:
 // un sticker animado se repite hasta que acabe el audio y uno estático se muestra durante todo el audio.
@@ -39,15 +41,15 @@ module.exports = {
       const args = ['-y'];
       if (!animado) args.push('-loop', '1');
       else if (audio) args.push('-stream_loop', '-1');
-      args.push('-i', animado ? gifPath : webpPath);
+      args.push('-i', animado ? gifPath : webpPath, '-filter_complex', FONDO_NEGRO);
       if (audio) {
         fs.writeFileSync(oggPath, audio.ogg);
-        args.push('-i', oggPath, '-map', '0:v:0', '-map', '1:a:0', '-c:a', 'aac', '-b:a', '128k', '-shortest');
-      } else if (!animado) {
-        args.push('-t', '3');
+        args.push('-i', oggPath, '-map', '[v]', '-map', '1:a:0', '-c:a', 'aac', '-b:a', '128k', '-shortest');
+      } else {
+        args.push('-map', '[v]');
+        if (!animado) args.push('-t', '3');
       }
-      args.push('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
-        '-movflags', '+faststart', '-f', 'mp4', outPath);
+      args.push('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', outPath);
 
       await execFileAsync(ff.FFMPEG, args);
       await sock.sendMessage(groupJid, { video: fs.readFileSync(outPath), mimetype: 'video/mp4' }, { quoted: msg });
