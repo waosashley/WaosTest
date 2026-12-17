@@ -54,6 +54,7 @@ const CATEGORIES = [
     ['!delcmd', 'Elimina un sticker-comando (responde al sticker)'],
     ['!listcmd', 'Lista los sticker-comandos'],
     ['!tomp3', 'Extrae el audio de un sticker con sonido y lo envía como MP3 (responde al sticker)'],
+    ['!tovideo', 'Convierte un sticker en vídeo MP4; si tiene sonido, lo incluye completo (responde al sticker)'],
     ['!sa', 'Sticker con sonido (audio + foto/video/sticker)'],
     ['!sav', 'Sticker con el audio de un video'],
   ] },
