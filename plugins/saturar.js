@@ -86,7 +86,8 @@ async function saturarSticker({ sock, msg, groupJid, sticker, nivel, reply }) {
     const chunks = [];
     for await (const c of stream) chunks.push(c);
     // Mismo EXIF que !sa (pack y autor por defecto): el sticker original con EXIF ajeno no se reproduce bien en todos los clientes.
-    const webp = SA.reemplazarExifEnWebp(Buffer.concat(chunks), 'Sticker con audio', msg.pushName || 'User');
+    const { packname, author } = await SA.nombresDesde([], sock, groupJid, msg);
+    const webp = SA.reemplazarExifEnWebp(Buffer.concat(chunks), packname, author);
     if (guardado) {
       fs.writeFileSync(inPath, guardado.ogg);
     } else {

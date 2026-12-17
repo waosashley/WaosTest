@@ -24,6 +24,7 @@ async function esOwnerEnGrupo(sock, groupJid, jid) {
 }
 const AudioSticker = require('./lib/audiosticker');
 const Subbot = require('./lib/subbot');
+const { instalarMetadatosStickers } = require('./lib/stickermeta');
 const AudioFp = require('./lib/audiofp');
 const StickerHash = require('./lib/stickerhash');
 const ImageBans = require('./lib/imagebans');
@@ -196,6 +197,7 @@ async function startBot() {
     browser: state.creds.registered ? ['BotAdmin', 'Chrome', '1.0.0'] : ['Ubuntu', 'Chrome', '1.0.0'],
   });
   socketPrincipal = sock;
+  instalarMetadatosStickers(sock);
 
   // Ningún comando puede expulsar a la owner: se filtra antes de llegar a WhatsApp
   const expulsarOriginal = sock.groupParticipantsUpdate.bind(sock);

@@ -6,6 +6,7 @@ const { promisify } = require('util');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
 const { esWebpAnimado, enviarStickerConAudio, guardarOggPorContenido } = require('../lib/audiosticker');
+const { reemplazarExifEnWebp, metadatosPorDefecto } = require('../lib/stickermeta');
 
 const execFileAsync = promisify(execFile);
 const DURACION_MAXIMA = 10;
@@ -84,67 +85,6 @@ async function visualAWebp(buffer, esVideo, duracionMaxima = DURACION_MAXIMA) {
   }
 }
 
-function crearExif(packname, author) {
-  const json = {
-    'sticker-pack-id': 'com.ashp.audiosticker',
-    'sticker-pack-name': packname,
-    'sticker-pack-publisher': author,
-    emojis: ['🔊'],
-  };
-  const cabecera = Buffer.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00]);
-  const datosJson = Buffer.from(JSON.stringify(json), 'utf-8');
-  const exif = Buffer.concat([cabecera, datosJson]);
-  exif.writeUIntLE(datosJson.length, 14, 4);
-  return exif;
-}
-
-// Sustituye el EXIF del WebP (nombre del pack y autor) conservando la imagen
-function reemplazarExifEnWebp(webpBuffer, packname, author) {
-  if (webpBuffer.length < 16 || webpBuffer.toString('ascii', 0, 4) !== 'RIFF' || webpBuffer.toString('ascii', 8, 12) !== 'WEBP') {
-    return webpBuffer;
-  }
-  const datosExif = crearExif(packname, author);
-  const fragmentos = [];
-  let offset = 12;
-  let tieneVp8x = false;
-
-  while (offset + 8 <= webpBuffer.length) {
-    const id = webpBuffer.toString('ascii', offset, offset + 4);
-    const size = webpBuffer.readUInt32LE(offset + 4);
-    const final = Math.min(webpBuffer.length, offset + 8 + size + (size % 2));
-    const fragmento = Buffer.from(webpBuffer.subarray(offset, final));
-    if (id === 'VP8X') tieneVp8x = true;
-    if (id !== 'EXIF') fragmentos.push({ id, fragmento });
-    offset = final;
-  }
-
-  if (!tieneVp8x) {
-    const vp8x = Buffer.alloc(18);
-    vp8x.write('VP8X', 0, 4, 'ascii');
-    vp8x.writeUInt32LE(10, 4);
-    vp8x[8] = 0x18;
-    vp8x.writeUIntLE(511, 12, 3);
-    vp8x.writeUIntLE(511, 15, 3);
-    fragmentos.unshift({ id: 'VP8X', fragmento: vp8x });
-  } else {
-    const entradaVp8x = fragmentos.find(f => f.id === 'VP8X');
-    if (entradaVp8x && entradaVp8x.fragmento.length >= 18) entradaVp8x.fragmento[8] |= 0x08;
-  }
-
-  const relleno = datosExif.length % 2 === 1 ? Buffer.from([0x00]) : Buffer.alloc(0);
-  const cabeceraExif = Buffer.alloc(8);
-  cabeceraExif.write('EXIF', 0, 4, 'ascii');
-  cabeceraExif.writeUInt32LE(datosExif.length, 4);
-  fragmentos.push({ id: 'EXIF', fragmento: Buffer.concat([cabeceraExif, datosExif, relleno]) });
-
-  const cuerpo = Buffer.concat(fragmentos.map(f => f.fragmento));
-  const cabecera = Buffer.alloc(12);
-  cabecera.write('RIFF', 0, 4, 'ascii');
-  cabecera.writeUInt32LE(cuerpo.length + 4, 4);
-  cabecera.write('WEBP', 8, 4, 'ascii');
-  return Buffer.concat([cabecera, cuerpo]);
-}
-
 function limpiarNombre(texto, maximo) {
   return String(texto || '').replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, maximo);
 }
@@ -162,15 +102,13 @@ function guardarSesion(clave, cambios) {
   sesiones.set(clave, s);
 }
 
-function nombresDesde(args, msg) {
+async function nombresDesde(args, sock, jid, msg) {
+  const defecto = await metadatosPorDefecto(sock, jid, msg);
   const texto = (args || []).join(' ').trim();
-  let packname = 'Sticker con audio';
-  let author = msg.pushName || 'User';
-  if (texto) {
-    const partes = texto.split('|');
-    packname = limpiarNombre(partes[0], 50) || packname;
-    if (partes.length > 1) author = limpiarNombre(partes.slice(1).join('|'), 50) || author;
-  }
+  if (!texto) return defecto;
+  const partes = texto.split('|');
+  const packname = limpiarNombre(partes[0], 50) || defecto.packname;
+  const author = partes.length > 1 ? limpiarNombre(partes.slice(1).join('|'), 50) || defecto.author : defecto.author;
   return { packname, author };
 }
 
@@ -196,7 +134,7 @@ async function crearStickerDeVideo({ sock, msg, groupJid, args, reply, q }) {
   if (!visual.length) return reply({ text: '❌ No se pudo descargar el vídeo citado.' });
   const audio = await extraerAudioDeVideo(visual);
   if (!audio) return reply({ text: '❌ Este vídeo no tiene audio.' });
-  const { packname, author } = nombresDesde(args, msg);
+  const { packname, author } = await nombresDesde(args, sock, groupJid, msg);
   await generarSticker({ sock, groupJid, msg, visual, tipo: 'video', audio, packname, author });
 }
 
@@ -235,7 +173,7 @@ module.exports = {
 
       if (!q || !['image', 'video', 'sticker'].includes(q.type)) return reply({ text: USO });
 
-      const { packname, author } = nombresDesde(args, msg);
+      const { packname, author } = await nombresDesde(args, sock, groupJid, msg);
       const visual = await descargar(q.media, q.type);
       if (!visual.length) return reply({ text: '❌ No se pudo descargar el archivo citado.' });
 
