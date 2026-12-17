@@ -26,7 +26,10 @@ const CATEGORIES = [
     ['!delmsg', 'Borra los mensajes recientes de @usuario (opcional: 1h, 30m…)'],
     ['!mutec', 'Silencia a @usuario en toda la comunidad'],
     ['!unmutec', 'Quita el silencio de comunidad a @usuario'],
-    ['!nsfwdetector on|off', 'Borra fotos, documentos de imagen, stickers, GIFs y vídeos +18 y los reenvía a las alertas (admins; apagado por defecto)'],
+    ['!nsfwdetector on|off (alias !nd)', 'Borra fotos, documentos de imagen, stickers, GIFs y vídeos +18 y los reenvía a las alertas (admins; apagado por defecto)'],
+    ['!nd exeption add', 'Responde a un archivo para que el detector +18 no lo borre (admins)'],
+    ['!nd exeption del', 'Responde a un archivo o usa !nd exeption del <número> para quitar la excepción (admins)'],
+    ['!nd exeption list', 'Muestra las excepciones +18 del grupo (admins)'],
   ] },
   { key: 'filtros', title: '🚫 Filtros', items: [
     ['!banword', 'Prohíbe palabras a @usuario'],
