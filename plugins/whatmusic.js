@@ -18,7 +18,7 @@ async function descargar(mensaje, tipo) {
 
 module.exports = {
   name: 'whatmusic',
-  aliases: ['quemusica', 'quemusicaes', 'shazam'],
+  aliases: ['quemusica', 'quemusicaes'],
   public: true,
   run: async ({ sock, msg, groupJid, reply }) => {
     const contexto = msg.message?.extendedTextMessage?.contextInfo;
