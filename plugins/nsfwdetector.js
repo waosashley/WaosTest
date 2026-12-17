@@ -1,3 +1,4 @@
+const U = require('../lib/utils');
 const NsfwDetector = require('../lib/nsfwdetector');
 
 const USO = 'Uso: !nd on|off | !nd check (responde a un archivo) | !nd exeption add (responde a un archivo) | !nd exeption del (responde a un archivo o pon el número de !nd exeption list) | !nd exeption list';
@@ -27,7 +28,8 @@ async function comprobarArchivo({ msg, reply }) {
   return reply({ text: `🔍 Resultado de ${d.tipo} (${d.hash.slice(0, 12)}):\nNSFW: ${nsfw}\nExcepciones: ${excepcion}` });
 }
 
-async function gestionarExcepciones({ msg, args, reply }) {
+async function gestionarExcepciones({ msg, args, senderJid, senderPn, reply }) {
+  if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo el staff del bot puede gestionar las excepciones.' });
   const sub = (args[1] || '').toLowerCase();
 
   if (sub === 'list') {
