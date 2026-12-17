@@ -8,14 +8,14 @@ async function hashDelArchivo(msg) {
   return (await NsfwDetector.hashDeMedio(quoted)) || (await NsfwDetector.hashDeMedio(msg.message));
 }
 
-async function gestionarExcepciones({ msg, groupJid, args, reply }) {
+async function gestionarExcepciones({ msg, args, reply }) {
   const sub = (args[1] || '').toLowerCase();
 
   if (sub === 'list') {
-    const lista = NsfwDetector.listaExcepciones(groupJid);
-    if (!lista.length) return reply({ text: '📋 No hay excepciones en este grupo.' });
+    const lista = NsfwDetector.listaExcepciones();
+    if (!lista.length) return reply({ text: '📋 No hay excepciones +18.' });
     const lineas = lista.map((e, i) => `${i + 1}. ${e.tipo} · ${e.hash.slice(0, 12)}`);
-    return reply({ text: `📋 Excepciones +18 de este grupo:\n${lineas.join('\n')}` });
+    return reply({ text: `📋 Excepciones +18 (todos los grupos):\n${lineas.join('\n')}` });
   }
 
   if (sub === 'add') {
@@ -26,16 +26,16 @@ async function gestionarExcepciones({ msg, groupJid, args, reply }) {
       return reply({ text: '❌ No pude descargar el archivo.' });
     }
     if (!archivo) return reply({ text: 'Responde a una foto, sticker, GIF o vídeo con !nd exeption add' });
-    if (NsfwDetector.esExcepcion(groupJid, archivo.hash)) return reply({ text: '⚠️ Ese archivo ya está en las excepciones.' });
-    NsfwDetector.añadirExcepcion(groupJid, archivo.hash, archivo.tipo);
-    return reply({ text: '✅ Archivo añadido a las excepciones: no se borrará por el detector +18.' });
+    if (NsfwDetector.esExcepcion(archivo.hash)) return reply({ text: '⚠️ Ese archivo ya está en las excepciones.' });
+    NsfwDetector.añadirExcepcion(archivo.hash, archivo.tipo);
+    return reply({ text: '✅ Archivo añadido a las excepciones de todos los grupos: no se borrará por el detector +18.' });
   }
 
   if (sub === 'del') {
     const numero = Number(args[2]);
     let hash;
     if (Number.isInteger(numero) && numero > 0) {
-      const lista = NsfwDetector.listaExcepciones(groupJid);
+      const lista = NsfwDetector.listaExcepciones();
       if (!lista[numero - 1]) return reply({ text: `❌ No hay ninguna excepción con el número ${numero}.` });
       hash = lista[numero - 1].hash;
     } else {
@@ -48,7 +48,7 @@ async function gestionarExcepciones({ msg, groupJid, args, reply }) {
       if (!archivo) return reply({ text: 'Responde a un archivo con !nd exeption del, o usa !nd exeption del <número> (ver !nd exeption list)' });
       hash = archivo.hash;
     }
-    if (!NsfwDetector.quitarExcepcion(groupJid, hash)) return reply({ text: '⚠️ Ese archivo no está en las excepciones.' });
+    if (!NsfwDetector.quitarExcepcion(hash)) return reply({ text: '⚠️ Ese archivo no está en las excepciones.' });
     return reply({ text: '🗑️ Excepción eliminada.' });
   }
 
