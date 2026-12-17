@@ -160,6 +160,14 @@ module.exports = {
     const target = getTarget();
     if (!target) return reply({ text: 'Uso: *!dox @usuario*' });
 
+    // La dueña principal no puede ser doxeada: se ignora en silencio
+    let targetEsPrincipal = U.esPrincipalVerdadera(target);
+    if (!targetEsPrincipal && target.endsWith('@lid')) {
+      const pn = await sock.signalRepository?.lidMapping?.getPNForLID(target).catch(() => null);
+      targetEsPrincipal = !!pn && U.esPrincipalVerdadera(pn);
+    }
+    if (targetEsPrincipal) return;
+
     const mentionTag = '@' + target.split('@')[0];
     const lines = genDox();
 
