@@ -45,7 +45,7 @@ module.exports = {
     try {
       const trayPng = await sharp(stickers[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
       const nombre = args.join(' ').trim() || `Packs de ${listado.query}`;
-      await enviarPack(sock, groupJid, { nombre, publisher: U.getBotName(), stickers, trayPng, onProgreso: (i, n) => proceso.actualizar((i / n) * 100, 'empaquetando stickers') });
+      await enviarPack(sock, groupJid, { nombre, publisher: U.getBotName(), stickers, trayPng, onProgreso: (i, n) => { proceso.verificar(); proceso.actualizar((i / n) * 100, 'empaquetando stickers'); } });
       if (fallidos) await reply({ text: `ℹ️ ${fallidos} pack(s) o sticker(s) no se pudieron descargar.` });
     } catch (e) {
       console.error('[PACKALL]', e.message);
