@@ -97,6 +97,20 @@ for (const file of fs.readdirSync(pluginsDir)) {
   }
 }
 
+// Los clientes sin soporte de menús interactivos muestran "mensaje no compatible" con la respuesta del usuario (lista o botón).
+// Si el bot es admin, esa respuesta se borra después de ejecutar el comando.
+async function borrarRespuestaInteractiva(sock, msg, groupJid) {
+  try {
+    const meta = await sock.groupMetadata(groupJid);
+    const yo = [sock.user?.id, sock.user?.lid].map(U.userNum).filter(Boolean);
+    const botEsAdmin = meta.participants.some(p => (p.admin === 'admin' || p.admin === 'superadmin')
+      && (yo.includes(U.userNum(p.id)) || yo.includes(U.userNum(p.lid))));
+    if (botEsAdmin) await sock.sendMessage(groupJid, { delete: msg.key });
+  } catch (e) {
+    console.error('[RESPUESTA-INTERACTIVA]', e.message);
+  }
+}
+
 const passiveHandlers = [
   Robarsticker.checkAnswer,
   Trivia.checkAnswer,
@@ -544,6 +558,9 @@ async function startBot() {
     try { await plugin.run(ctx); }
     catch (e) { huboError = true; console.error(`[PLUGIN ${command}]`, e); }
     await seg.terminar(huboError);
+    if (msg.message.listResponseMessage || msg.message.interactiveResponseMessage || msg.message.templateButtonReplyMessage) {
+      await borrarRespuestaInteractiva(sock, msg, groupJid);
+    }
   });
 }
 
