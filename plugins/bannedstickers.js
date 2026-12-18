@@ -7,8 +7,24 @@ const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
 
-// WhatsApp admite hasta 30 stickers por pack
+// WhatsApp exige entre 3 y 30 stickers por pack, todos estáticos o todos animados.
 const MAX_POR_PACK = 30;
+
+// Reparte en partes equilibradas; los que no alcanzan para un pack se devuelven sueltos.
+function repartir(stickers) {
+  if (stickers.length < 3) return { packs: [], sueltos: stickers };
+  const n = Math.ceil(stickers.length / MAX_POR_PACK);
+  const base = Math.floor(stickers.length / n);
+  const extra = stickers.length % n;
+  const packs = [];
+  let pos = 0;
+  for (let i = 0; i < n; i++) {
+    const size = base + (i < extra ? 1 : 0);
+    packs.push(stickers.slice(pos, pos + size));
+    pos += size;
+  }
+  return { packs, sueltos: [] };
+}
 
 // Ámbitos: grupo (cualquier admin), comunidad y global (solo owners)
 const AMBITOS = {
@@ -78,27 +94,34 @@ module.exports = {
 
     if (!hashes.length) return reply({ text: `No hay stickers baneados ${etiqueta}.` });
     const destino = (args || []).some(a => a.toLowerCase() === 'here') ? groupJid : senderJid;
-    const stickers = [];
+    const estaticos = [];
+    const animados = [];
     for (const h of hashes) {
       const fp = path.join(U.STICKERS_DIR, `${h}.webp`);
       if (!fs.existsSync(fp)) continue;
       const buffer = fs.readFileSync(fp);
-      stickers.push({ buffer, isAnimated: esWebpAnimado(buffer) });
+      (esWebpAnimado(buffer) ? animados : estaticos).push({ buffer, isAnimated: esWebpAnimado(buffer) });
     }
-    if (!stickers.length) return reply({ text: `No hay stickers baneados ${etiqueta} disponibles.` });
+    const total = estaticos.length + animados.length;
+    if (!total) return reply({ text: `No hay stickers baneados ${etiqueta} disponibles.` });
 
-    await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${stickers.length}` });
+    await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${total}` });
+    const { packs: packsEstaticos, sueltos: sueltosEstaticos } = repartir(estaticos);
+    const { packs: packsAnimados, sueltos: sueltosAnimados } = repartir(animados);
+    const packs = [...packsEstaticos, ...packsAnimados];
     const publisher = U.getBotName();
-    const lotes = Math.ceil(stickers.length / MAX_POR_PACK);
-    for (let i = 0; i < lotes; i++) {
-      const lote = stickers.slice(i * MAX_POR_PACK, (i + 1) * MAX_POR_PACK);
+    for (let i = 0; i < packs.length; i++) {
+      const lote = packs[i];
       const trayPng = await sharp(lote[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-      const nombre = lotes > 1 ? `Baneados ${etiqueta} ${i + 1}/${lotes}` : `Baneados ${etiqueta}`;
+      const nombre = packs.length > 1 ? `Baneados ${etiqueta} ${i + 1}/${packs.length}` : `Baneados ${etiqueta}`;
       try {
         await enviarPack(sock, destino, { nombre, publisher, stickers: lote, trayPng });
       } catch (e) {
         console.error('[BANNEDSTICKERS] pack', e.message);
       }
+    }
+    for (const s of [...sueltosEstaticos, ...sueltosAnimados]) {
+      await sock.sendMessage(destino, { sticker: s.buffer }).catch(() => {});
     }
     await reply({ text: destino === senderJid ? '📩 Te envié los stickers baneados por privado.' : '📩 Envié los stickers baneados aquí.' });
   },
