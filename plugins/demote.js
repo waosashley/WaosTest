@@ -6,7 +6,7 @@ module.exports = {
   name: 'demote',
   run: async ({ sock, msg, groupJid, isAdmin, getTarget, reply }) => {
     if (!isAdmin) return;
-    const target = getTarget();
+    const target = AG.usuarioMencionado(msg) || getTarget();
     if (!target) return reply({ text: 'Uso: !demote @usuario [@grupo]' });
     if (U.isBotOwner(target)) return reply({ text: '🔒 No se puede quitar admin a una owner o VIP del bot.' });
     const destinos = AG.gruposMencionados(msg);

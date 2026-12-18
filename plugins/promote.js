@@ -5,8 +5,7 @@ module.exports = {
   name: 'promote',
   run: async ({ sock, msg, groupJid, isAdmin, getTarget, reply }) => {
     if (!isAdmin) return;
-    const target = getTarget();
-    if (!target) return reply({ text: 'Uso: !promote @usuario [@grupo]' });
+    const target = AG.usuarioMencionado(msg) || getTarget();
     const destinos = AG.gruposMencionados(msg);
     if (destinos.length) {
       const resultado = await AG.aplicarEnGrupos(sock, groupJid, destinos, target, 'promote');
