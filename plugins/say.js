@@ -19,11 +19,18 @@ module.exports = {
     } : null;
     const ctxInfo = msg.message?.extendedTextMessage?.contextInfo;
     // Las menciones se envían con su JID para que WhatsApp muestre el nombre y no el número en crudo
-    const mencionados = ctxInfo?.mentionedJid || [];
+    const mencionados = [...(ctxInfo?.mentionedJid || [])];
     let mensaje = texto;
     if (mencionados.length) {
       let i = 0;
       mensaje = texto.replace(/@\S+/g, tok => (i < mencionados.length ? `@${U.userNum(mencionados[i++])}` : tok));
+    }
+    // Número entre comillas (ej. "521234567890") → @número, mencionando a ese usuario
+    const numeroCitado = mensaje.match(/"\s*\+?(\d[\d\s-]{6,19})\s*"/);
+    if (numeroCitado) {
+      const digitos = numeroCitado[1].replace(/\D/g, '');
+      mensaje = mensaje.replace(numeroCitado[0], `@${digitos}`);
+      mencionados.push(`${digitos}@s.whatsapp.net`);
     }
     await sock.sendMessage(groupJid, { text: mensaje, mentions: mencionados }, citado ? { quoted: citado } : undefined);
   },
