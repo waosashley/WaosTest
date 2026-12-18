@@ -201,6 +201,7 @@ const CATEGORIES = [
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
     ['!setmod', 'Define el bot de moderación que lee !warnlimit (solo creadora; off = quitar)'],
     ['!warnlimit', 'Expulsa al llegar a N advertencias del bot de moderación (número | off; solo creadora)'],
+    ['!record', 'Graba los mensajes del grupo y envía un .txt al parar (start | stop; solo creadora)'],
     ['!staff', 'Lista dueña principal, owners, VIP y VIP temporales con tiempo restante (solo creadora)'],
     ['!cowners', 'Lista los comandos exclusivos de owner (owners)'],
     ['!programar', 'Programa apertura/cierre del grupo'],
