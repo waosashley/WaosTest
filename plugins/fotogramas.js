@@ -1,27 +1,71 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { execFile } = require('child_process');
 const AdmZip = require('adm-zip');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
+const { parseTiempo } = require('./cutaudio');
 
 const MAX_FOTOGRAMAS = 150;
-const USO = 'Uso: responde a un vídeo con *!fotogramas*. Te envío un zip con un fotograma por segundo y el audio.';
+const USO = 'Uso: responde a un vídeo con:\n' +
+  '*!fotogramas* → todo el vídeo\n' +
+  '*!fotogramas 00:03 00:14* → solo del segundo 3 al 14\n' +
+  '*!fotogramas 00:03* → desde el segundo 3 hasta el final\n' +
+  'Se envía un zip con un fotograma por segundo, el audio y un info.txt con los datos del vídeo.';
 
-// Audio completo del vídeo en Opus; null si no tiene pista de audio
-async function extraerAudio(inPath, oggPath) {
+function fmtTiempo(segundos) {
+  const s = Math.round(segundos);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${String(m).padStart(2, '0')}:${r}`;
+}
+
+function leerFps(texto) {
+  const [a, b] = String(texto || '0/1').split('/').map(Number);
+  return b ? Math.round((a / b) * 100) / 100 : 0;
+}
+
+function probar(file) {
+  return new Promise((resolve, reject) => {
+    execFile('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file],
+      { maxBuffer: 5 * 1024 * 1024 }, (err, out) => (err ? reject(err) : resolve(JSON.parse(out))));
+  });
+}
+
+// Datos básicos del vídeo original para el info.txt
+async function infoVideo(inPath) {
+  const datos = await probar(inPath);
+  const video = datos.streams.find(s => s.codec_type === 'video');
+  const audio = datos.streams.find(s => s.codec_type === 'audio');
+  const duracion = Number(datos.format.duration) || Number(video?.duration) || 0;
+  return {
+    duracion,
+    ancho: video?.width,
+    alto: video?.height,
+    fps: leerFps(video?.avg_frame_rate || video?.r_frame_rate),
+    codecVideo: video?.codec_name,
+    codecAudio: audio?.codec_name,
+    tieneAudio: !!audio,
+    bytes: Number(datos.format.size) || 0,
+  };
+}
+
+// Audio del tramo en Opus; null si el vídeo no tiene pista de audio
+async function extraerAudio(inPath, recorte, oggPath) {
   try {
-    await ff.runFFmpeg(['-i', inPath, '-vn', '-map', '0:a:0?', '-c:a', 'libopus', '-b:a', '64k', '-f', 'ogg', oggPath], '-', { prioridadBaja: true });
+    await ff.runFFmpeg(['-i', inPath, ...recorte, '-vn', '-map', '0:a:0?', '-c:a', 'libopus', '-b:a', '64k', '-f', 'ogg', oggPath], '-', { prioridadBaja: true });
   } catch (e) {
     return null;
   }
   return fs.existsSync(oggPath) && fs.statSync(oggPath).size > 0 ? fs.readFileSync(oggPath) : null;
 }
 
-// Un fotograma por segundo, escalado a 720 px de ancho para que el zip no pese demasiado
-async function extraerFotogramas(inPath, dirFotogramas) {
+// Un fotograma por segundo del tramo, escalado a 720 px de ancho para que el zip no pese demasiado
+async function extraerFotogramas(inPath, recorte, dirFotogramas) {
   await ff.runFFmpeg([
-    '-i', inPath,
+    '-i', inPath, ...recorte,
     '-vf', "fps=1,scale='min(720,iw)':-2",
     '-frames:v', String(MAX_FOTOGRAMAS),
     '-q:v', '4',
@@ -33,7 +77,15 @@ async function extraerFotogramas(inPath, dirFotogramas) {
 module.exports = {
   name: 'fotogramas',
   public: true,
-  run: async ({ sock, msg, groupJid, reply }) => {
+  run: async ({ sock, msg, groupJid, args, reply }) => {
+    if (args.length > 2) return reply({ text: USO });
+    const inicio = args.length ? parseTiempo(args[0]) : 0;
+    const fin = args.length === 2 ? parseTiempo(args[1]) : null;
+    if (inicio === null || (args.length === 2 && fin === null)) return reply({ text: USO });
+    if (fin !== null && fin <= inicio) {
+      return reply({ text: '⚠️ El tiempo final debe ser mayor que el inicial.' });
+    }
+
     const q = U.getQuotedMedia(msg);
     if (q?.type !== 'video') return reply({ text: USO });
 
@@ -44,19 +96,47 @@ module.exports = {
     try {
       await reply({ text: '🎞️ Extrayendo fotogramas...' });
       await U.downloadMediaTo(q.media, 'video', inPath);
-      fs.mkdirSync(dirFotogramas, { recursive: true });
+      const info = await infoVideo(inPath);
 
-      const fotogramas = await extraerFotogramas(inPath, dirFotogramas);
-      if (!fotogramas.length) return reply({ text: '❌ No encontré fotogramas en ese vídeo.' });
-      const ogg = await extraerAudio(inPath, oggPath);
+      if (inicio >= info.duracion) {
+        return reply({ text: `⚠️ El tramo empieza después del final del vídeo (${fmtTiempo(info.duracion)}).` });
+      }
+      const finReal = fin === null ? info.duracion : Math.min(fin, info.duracion);
+      const duracionTramo = finReal - inicio;
+      const recorte = args.length ? ['-ss', String(inicio), '-t', String(duracionTramo)] : [];
+      const tramo = args.length ? `${fmtTiempo(inicio)} – ${fmtTiempo(finReal)}` : 'completo';
+
+      fs.mkdirSync(dirFotogramas, { recursive: true });
+      const fotogramas = await extraerFotogramas(inPath, recorte, dirFotogramas);
+      if (!fotogramas.length) return reply({ text: '❌ No encontré fotogramas en ese tramo.' });
+      const ogg = await extraerAudio(inPath, recorte, oggPath);
+
+      const recortado = Math.ceil(duracionTramo) > MAX_FOTOGRAMAS;
+      const lineas = [
+        '📹 Información del vídeo',
+        `Duración original: ${fmtTiempo(info.duracion)}`,
+        `Resolución: ${info.ancho}x${info.alto}`,
+        `FPS original: ${info.fps}`,
+        `Códec de vídeo: ${info.codecVideo || 'desconocido'}`,
+        `Audio: ${info.tieneAudio ? `sí (${info.codecAudio})` : 'no'}`,
+        `Tamaño: ${(info.bytes / (1024 * 1024)).toFixed(2)} MB`,
+        '',
+        '✂️ Extracción',
+        `Tramo: ${tramo}`,
+        `Duración del tramo: ${fmtTiempo(duracionTramo)}`,
+        `Fotogramas: ${fotogramas.length} (1 por segundo${recortado ? `, máximo ${MAX_FOTOGRAMAS}` : ''})`,
+        `Audio incluido: ${ogg ? 'sí (audio.ogg)' : 'no'}`,
+      ];
 
       const zip = new AdmZip();
       for (const f of fotogramas) zip.addLocalFile(path.join(dirFotogramas, f), '', f);
       if (ogg) zip.addFile('audio.ogg', ogg);
+      zip.addFile('info.txt', Buffer.from(lineas.join('\n'), 'utf8'));
       await sock.sendMessage(groupJid, {
         document: zip.toBuffer(),
         mimetype: 'application/zip',
         fileName: 'video_fotogramas.zip',
+        caption: `🎞️ ${fotogramas.length} fotogramas (${tramo})`,
       }, { quoted: msg });
     } catch (e) {
       console.error('[FOTOGRAMAS]', e);
