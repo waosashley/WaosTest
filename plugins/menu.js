@@ -29,6 +29,8 @@ const CATEGORIES = [
     ['!delmsg', 'Borra los mensajes recientes de @usuario (opcional: 1h, 30m…)'],
     ['!mutec', 'Silencia a @usuario en toda la comunidad'],
     ['!unmutec', 'Quita el silencio de comunidad a @usuario'],
+    ['!banbot @usuario [tiempo] | list | unban @usuario', 'Ignora los comandos de @usuario en el bot (este grupo; admins)'],
+    ['!banbotc @usuario [tiempo] | list | unban @usuario', 'Ignora los comandos de @usuario en el bot en toda la comunidad (solo owners)'],
     ['!nsfwdetector on|off (alias !nd)', 'Borra fotos, documentos de imagen, stickers, GIFs y vídeos +18 y los reenvía a las alertas (admins; apagado por defecto)'],
     ['!nd check', 'Responde a un archivo para ver si es +18 según la API y si está en las excepciones (admins)'],
     ['!nd exeption add', 'Responde a un archivo para que el detector +18 no lo borre en ningún grupo (staff del bot)'],
@@ -227,6 +229,8 @@ const PARAMS_TEXT = `*Comandos con parámetros*
 !delmsg @usuario [tiempo] — borra sus mensajes (ej. !delmsg @usuario 1h)
 !mutec @usuario [tiempo] — silencia en toda la comunidad
 !unmutec @usuario — quita el silencio de comunidad
+!banbot @usuario [tiempo] — ignora sus comandos del bot en este grupo; !banbot list; !banbot unban @usuario
+!banbotc @usuario [tiempo] — igual, en toda la comunidad (solo owners); !banbotc list; !banbotc unban @usuario
 !banword @usuario palabras — prohíbe palabras
 !unbanword @usuario — quita prohibiciones
 !bansticker (responder sticker) — prohíbe sticker (owners: sin ámbito = este grupo; "comunidad" = grupos de la comunidad; "global" = todos; "nowarn" = sin #warn)

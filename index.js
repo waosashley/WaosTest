@@ -51,6 +51,7 @@ const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
 const Warns = require('./lib/warns');
 const BotBans = require('./lib/botbans');
+const BanBot = require('./lib/banbot');
 const MensajesDia = require('./lib/mensajesdia');
 const AntiSpam = require('./lib/antispam');
 const StickerBans = require('./lib/stickerbans');
@@ -338,8 +339,15 @@ async function startBot() {
     const senderJid = U.getSenderJid(msg);
     Only.recordParticipant(groupJid, msg);
 
-    if (Mutes.estaMuteado(groupJid, senderJid, Date.now(), await U.comunidadDe(sock, groupJid).catch(() => null))) {
+    const comunidad = await U.comunidadDe(sock, groupJid).catch(() => null);
+    if (Mutes.estaMuteado(groupJid, senderJid, Date.now(), comunidad)) {
       try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) {}
+      return;
+    }
+
+    const baneoBot = U.isBotOwner(senderJid, msg.key.participantAlt) ? null : BanBot.buscar(groupJid, comunidad, senderJid);
+    if (baneoBot && BanBot.esComandoAjeno(text)) {
+      await BanBot.sancionar(sock, msg, groupJid, comunidad, senderJid, baneoBot);
       return;
     }
 
@@ -505,7 +513,7 @@ async function startBot() {
     if (!plugin) return;
 
     const isOwner = U.isBotOwner(senderJid, msg.key.participantAlt);
-    if (!isOwner && BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt)) return;
+    if (!isOwner && (baneoBot || BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt))) return;
     if (U.blockedCmds[groupJid]?.includes(plugin.name) && !isOwner) {
       const blockedMsg = U.blockedCmdMsgs[groupJid]?.[plugin.name];
       if (blockedMsg) {
