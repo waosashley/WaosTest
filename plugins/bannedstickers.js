@@ -104,7 +104,7 @@ module.exports = {
       const nombre = packs.length > 1 ? `Baneados ${etiqueta} ${i + 1}/${packs.length}` : `Baneados ${etiqueta}`;
       try {
         const items = lote.map(s => ({ buffer: s.buffer, isAnimated: s.isAnimated, audio: s.audio?.ogg || null }));
-        await enviarPack(sock, destino, { nombre, publisher, stickers: items, trayPng, onProgreso: (i, n) => proceso.actualizar((i / n) * 100, 'empaquetando stickers') });
+        await enviarPack(sock, destino, { nombre, publisher, stickers: items, trayPng, onProgreso: (i, n) => { proceso.verificar(); proceso.actualizar((i / n) * 100, 'empaquetando stickers'); } });
       } catch (e) {
         console.error('[BANNEDSTICKERS] pack', e.message);
       }

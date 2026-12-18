@@ -62,14 +62,18 @@ async function extraerAudio(inPath, recorte, oggPath) {
 }
 
 // Todos los fotogramas del tramo a su resolución original (-vsync 0 evita duplicar o descartar por fps)
-async function extraerFotogramas(inPath, recorte, dirFotogramas, filtro, onProgreso) {
+async function extraerFotogramas(inPath, recorte, dirFotogramas, filtro, proceso, duracionTramo) {
   await ff.runFFmpeg([
     '-i', inPath, ...recorte,
     ...(filtro ? ['-vf', filtro] : []),
     '-vsync', '0',
     '-q:v', '2',
     path.join(dirFotogramas, 'fotograma_%05d.jpg'),
-  ], '-', { prioridadBaja: true, onProgreso });
+  ], '-', {
+    prioridadBaja: true,
+    onProgreso: s => proceso.actualizar(duracionTramo > 0 ? (s / duracionTramo) * 100 : null),
+    onProceso: p => proceso.alCancelar(() => p.kill('SIGKILL')),
+  });
   return fs.readdirSync(dirFotogramas).filter(f => f.endsWith('.jpg')).sort();
 }
 
@@ -132,8 +136,7 @@ async function ejecutar({ sock, msg, groupJid, senderJid, reply }, { id, inPath,
 
     await reply({ text: '🎞️ Extrayendo fotogramas...' });
     fs.mkdirSync(dirFotogramas, { recursive: true });
-    const fotogramas = await extraerFotogramas(inPath, recorte, dirFotogramas, rotoscopia ? 'mpdecimate' : null,
-      s => proceso.actualizar(duracionTramo > 0 ? (s / duracionTramo) * 100 : null));
+    const fotogramas = await extraerFotogramas(inPath, recorte, dirFotogramas, rotoscopia ? 'mpdecimate' : null, proceso, duracionTramo);
     if (!fotogramas.length) return reply({ text: '❌ No encontré fotogramas en ese tramo.' });
     const ogg = await extraerAudio(inPath, recorte, oggPath);
 
@@ -166,6 +169,7 @@ async function ejecutar({ sock, msg, groupJid, senderJid, reply }, { id, inPath,
     }, { quoted: msg });
   } catch (e) {
     console.error('[FOTOGRAMAS]', e);
+    if (proceso.cancelado) return reply({ text: '⏹ Proceso detenido.' });
     return reply({ text: '❌ No se pudieron extraer los fotogramas. ' + String(e.message || e).slice(0, 120) });
   } finally {
     proceso.terminar();
