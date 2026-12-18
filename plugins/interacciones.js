@@ -1,6 +1,7 @@
 const U = require('../lib/utils');
 const { consultar, buscarUrl } = require('../lib/stellarwa');
 const INTERACCIONES = require('../lib/interacciones');
+const Nombres = require('../lib/nombres');
 
 // Envía lo que devuelva la API como GIF/video, imagen o archivo, con el texto como pie
 async function enviarMedia(reply, resultado, caption, mentions) {
@@ -19,12 +20,18 @@ async function enviarMedia(reply, resultado, caption, mentions) {
   return reply({ image: { url }, caption, mentions });
 }
 
+// Mención @número; si el JID es LID (sin número visible) se usa el nombre para no mostrar dígitos internos
+async function etiquetaUsuario(sock, jid, nombreRespaldo) {
+  if (!jid.endsWith('@lid')) return `@${U.userNum(jid)}`;
+  return (await Nombres.obtener(sock, jid)) || nombreRespaldo || `@${U.userNum(jid)}`;
+}
+
 function crearInteraccion(i) {
-  return async ({ senderJid, getTarget, reply }) => {
-    const objetivo = getTarget();
+  return async ({ sock, senderJid, getTarget, chatPartner, pushName, reply }) => {
+    const objetivo = getTarget() || chatPartner || null;
     const emisor = `@${U.userNum(senderJid)}`;
     const frase = objetivo
-      ? `${emisor} está ${i.g} ${i.prep} @${U.userNum(objetivo)}`
+      ? `${emisor} está ${i.g} ${i.prep} ${await etiquetaUsuario(sock, objetivo, pushName)}`
       : `${emisor} está ${i.g}`;
     const mentions = objetivo ? [senderJid, objetivo] : [senderJid];
 
