@@ -7,7 +7,7 @@ const USO = 'Uso: !sub add @usuario · !sub del @usuario · !sub list';
 module.exports = {
   name: 'sub',
   aliases: ['subbot'],
-  run: async ({ sock, senderJid, senderPn, args, getTarget, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, getTarget, reply }) => {
     if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña puede usar este comando.' });
     const accion = (args[0] || 'list').toLowerCase();
 
@@ -18,7 +18,9 @@ module.exports = {
     }
 
     if (accion === 'add' || accion === 'del') {
-      const target = getTarget();
+      // En privado, sin respuesta ni mención, el objetivo es la otra persona del chat
+      const enPrivado = !groupJid.endsWith('@g.us');
+      const target = getTarget() || (enPrivado ? (msg.key.remoteJidAlt || groupJid) : null);
       if (!target) return reply({ text: USO });
       const numeros = (await U.jidsDeUsuario(sock, target)).map(j => U.userNum(j)).filter(Boolean);
       if (accion === 'add') {
