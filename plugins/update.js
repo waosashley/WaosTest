@@ -11,7 +11,7 @@ let ocupado = false;
 module.exports = {
   name: 'update',
   privado: true,
-  run: async ({ senderJid, senderPn, reply }) => {
+  run: async ({ senderJid, senderPn, sock, msg, groupJid, reply }) => {
     if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
     if (ocupado) return;
     ocupado = true;
@@ -19,7 +19,7 @@ module.exports = {
       await execFileAsync('sh', ['-c', 'git pull origin main && npm install --omit=dev'], {
         cwd: DIR_BOT, timeout: 10 * 60 * 1000, maxBuffer: 10 * 1024 * 1024,
       });
-      await reply({ text: '✅ Bot actualizado.' });
+      await sock.sendMessage(groupJid, { react: { text: '✅', key: msg.key } }).catch(() => {});
       // Desacoplado: pm2 mata este proceso al reiniciarlo, así que el reinicio sigue por su cuenta
       spawn('pm2', ['restart', PROCESO_PM2, '--update-env'], { detached: true, stdio: 'ignore' }).unref();
     } catch (e) {
