@@ -7,12 +7,11 @@ const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const { parseTiempo } = require('./cutaudio');
 
-const MAX_FOTOGRAMAS = 150;
 const USO = 'Uso: responde a un vídeo con:\n' +
   '*!fotogramas* → todo el vídeo\n' +
   '*!fotogramas 00:03 00:14* → solo del segundo 3 al 14\n' +
   '*!fotogramas 00:03* → desde el segundo 3 hasta el final\n' +
-  'Se envía un zip con un fotograma por segundo, el audio y un info.txt con los datos del vídeo.';
+  'Se envía un zip con todos los fotogramas originales, el audio y un info.txt con los datos del vídeo.';
 
 function fmtTiempo(segundos) {
   const s = Math.round(segundos);
@@ -62,14 +61,13 @@ async function extraerAudio(inPath, recorte, oggPath) {
   return fs.existsSync(oggPath) && fs.statSync(oggPath).size > 0 ? fs.readFileSync(oggPath) : null;
 }
 
-// Un fotograma por segundo del tramo, escalado a 720 px de ancho para que el zip no pese demasiado
+// Todos los fotogramas del tramo a su resolución original (-vsync 0 evita duplicar o descartar por fps)
 async function extraerFotogramas(inPath, recorte, dirFotogramas) {
   await ff.runFFmpeg([
     '-i', inPath, ...recorte,
-    '-vf', "fps=1,scale='min(720,iw)':-2",
-    '-frames:v', String(MAX_FOTOGRAMAS),
-    '-q:v', '4',
-    path.join(dirFotogramas, 'fotograma_%03d.jpg'),
+    '-vsync', '0',
+    '-q:v', '2',
+    path.join(dirFotogramas, 'fotograma_%05d.jpg'),
   ], '-', { prioridadBaja: true });
   return fs.readdirSync(dirFotogramas).filter(f => f.endsWith('.jpg')).sort();
 }
@@ -111,7 +109,6 @@ module.exports = {
       if (!fotogramas.length) return reply({ text: '❌ No encontré fotogramas en ese tramo.' });
       const ogg = await extraerAudio(inPath, recorte, oggPath);
 
-      const recortado = Math.ceil(duracionTramo) > MAX_FOTOGRAMAS;
       const lineas = [
         '📹 Información del vídeo',
         `Duración original: ${fmtTiempo(info.duracion)}`,
@@ -124,7 +121,7 @@ module.exports = {
         '✂️ Extracción',
         `Tramo: ${tramo}`,
         `Duración del tramo: ${fmtTiempo(duracionTramo)}`,
-        `Fotogramas: ${fotogramas.length} (1 por segundo${recortado ? `, máximo ${MAX_FOTOGRAMAS}` : ''})`,
+        `Fotogramas: ${fotogramas.length} (todos, resolución original)`,
         `Audio incluido: ${ogg ? 'sí (audio.ogg)' : 'no'}`,
       ];
 
