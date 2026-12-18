@@ -266,7 +266,7 @@ async function sendMenu({ sock, groupJid, body, buttonTitle, sections }) {
     rows: s.rows.map(r => ({ ...r, title: U.aPrefijo(r.title), description: U.aPrefijo(r.description), id: U.aPrefijo(r.id) })),
   }));
   const buttonParamsJson = JSON.stringify({ title: buttonTitle, sections: secciones });
-  await sock.relayMessage(groupJid, {
+  return await sock.relayMessage(groupJid, {
     interactiveMessage: {
       header: { title: U.getBotName(), hasMediaAttachment: false },
       body: { text: U.aPrefijo(body) },
