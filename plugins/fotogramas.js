@@ -62,9 +62,10 @@ async function extraerAudio(inPath, recorte, oggPath) {
 }
 
 // Todos los fotogramas del tramo a su resolución original (-vsync 0 evita duplicar o descartar por fps)
-async function extraerFotogramas(inPath, recorte, dirFotogramas) {
+async function extraerFotogramas(inPath, recorte, dirFotogramas, filtro) {
   await ff.runFFmpeg([
     '-i', inPath, ...recorte,
+    ...(filtro ? ['-vf', filtro] : []),
     '-vsync', '0',
     '-q:v', '2',
     path.join(dirFotogramas, 'fotograma_%05d.jpg'),
@@ -72,20 +73,18 @@ async function extraerFotogramas(inPath, recorte, dirFotogramas) {
   return fs.readdirSync(dirFotogramas).filter(f => f.endsWith('.jpg')).sort();
 }
 
-module.exports = {
-  name: 'fotogramas',
-  public: true,
-  run: async ({ sock, msg, groupJid, args, reply }) => {
-    if (args.length > 2) return reply({ text: USO });
+// Núcleo compartido: !fotogramas (todos) y !rfotogramas (fotogramas clave) solo cambian el filtro
+async function ejecutar({ sock, msg, groupJid, args, reply }, { uso = USO, filtro = null, descripcion = 'todos, resolución original', nombreZip = 'video_fotogramas.zip' } = {}) {
+    if (args.length > 2) return reply({ text: uso });
     const inicio = args.length ? parseTiempo(args[0]) : 0;
     const fin = args.length === 2 ? parseTiempo(args[1]) : null;
-    if (inicio === null || (args.length === 2 && fin === null)) return reply({ text: USO });
+    if (inicio === null || (args.length === 2 && fin === null)) return reply({ text: uso });
     if (fin !== null && fin <= inicio) {
       return reply({ text: '⚠️ El tiempo final debe ser mayor que el inicial.' });
     }
 
     const q = U.getQuotedMedia(msg);
-    if (q?.type !== 'video') return reply({ text: USO });
+    if (q?.type !== 'video') return reply({ text: uso });
 
     const id = crypto.randomBytes(6).toString('hex');
     const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
@@ -105,7 +104,7 @@ module.exports = {
       const tramo = args.length ? `${fmtTiempo(inicio)} – ${fmtTiempo(finReal)}` : 'completo';
 
       fs.mkdirSync(dirFotogramas, { recursive: true });
-      const fotogramas = await extraerFotogramas(inPath, recorte, dirFotogramas);
+      const fotogramas = await extraerFotogramas(inPath, recorte, dirFotogramas, filtro);
       if (!fotogramas.length) return reply({ text: '❌ No encontré fotogramas en ese tramo.' });
       const ogg = await extraerAudio(inPath, recorte, oggPath);
 
@@ -121,7 +120,7 @@ module.exports = {
         '✂️ Extracción',
         `Tramo: ${tramo}`,
         `Duración del tramo: ${fmtTiempo(duracionTramo)}`,
-        `Fotogramas: ${fotogramas.length} (todos, resolución original)`,
+        `Fotogramas: ${fotogramas.length} (${descripcion})`,
         `Audio incluido: ${ogg ? 'sí (audio.ogg)' : 'no'}`,
       ];
 
@@ -132,7 +131,7 @@ module.exports = {
       await sock.sendMessage(groupJid, {
         document: zip.toBuffer(),
         mimetype: 'application/zip',
-        fileName: 'video_fotogramas.zip',
+        fileName: nombreZip,
         caption: `🎞️ ${fotogramas.length} fotogramas (${tramo})`,
       }, { quoted: msg });
     } catch (e) {
@@ -143,5 +142,11 @@ module.exports = {
       try { fs.unlinkSync(oggPath); } catch (e) {}
       fs.rmSync(dirFotogramas, { force: true, recursive: true });
     }
-  },
+}
+
+module.exports = {
+  name: 'fotogramas',
+  public: true,
+  run: ctx => ejecutar(ctx),
+  ejecutar,
 };
