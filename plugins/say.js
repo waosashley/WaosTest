@@ -1,4 +1,5 @@
 const U = require('../lib/utils');
+const Nombres = require('../lib/nombres');
 
 // Solo la dueña principal y VIP. Envía el texto tal cual, respetando espacios.
 module.exports = {
@@ -29,8 +30,10 @@ module.exports = {
     const numeroCitado = mensaje.match(/"\s*\+?(\d[\d\s-]{6,19})\s*"/);
     if (numeroCitado) {
       const digitos = numeroCitado[1].replace(/\D/g, '');
-      mensaje = mensaje.replace(numeroCitado[0], `@${digitos}`);
-      mencionados.push(`${digitos}@s.whatsapp.net`);
+      const jid = `${digitos}@s.whatsapp.net`;
+      const etiqueta = (await Nombres.obtener(sock, jid)) || digitos;
+      mensaje = mensaje.replace(numeroCitado[0], `@${etiqueta}`);
+      mencionados.push(jid);
     }
     await sock.sendMessage(groupJid, { text: mensaje, mentions: mencionados }, citado ? { quoted: citado } : undefined);
   },
