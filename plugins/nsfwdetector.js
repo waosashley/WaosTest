@@ -76,12 +76,23 @@ async function gestionarExcepciones({ msg, args, senderJid, senderPn, reply }) {
   return reply({ text: USO });
 }
 
+// Botón "Falso positivo" de la alerta +18: el archivo queda en las excepciones y no se volverá a borrar
+async function marcarFalsoPositivo({ args, senderJid, senderPn, reply }) {
+  if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo el staff del bot puede marcar falsos positivos.' });
+  const [, tipo, hash] = args;
+  if (!tipo || !/^[a-f0-9]{64}$/.test(hash || '')) return reply({ text: 'Uso: !nd falso <tipo> <hash>' });
+  if (NsfwDetector.esExcepcion(hash)) return reply({ text: '⚠️ Ese archivo ya está en las excepciones.' });
+  NsfwDetector.añadirExcepcion(hash, tipo);
+  return reply({ text: '✅ Marcado como falso positivo: este archivo no se borrará por el detector +18.' });
+}
+
 // En el grupo, borra fotos, stickers, GIFs y vídeos +18 detectados por la API (admins; apagado por defecto)
 module.exports = {
   name: 'nsfwdetector',
   aliases: ['nd'],
   run: async (ctx) => {
     const { groupJid, args, isAdmin, reply } = ctx;
+    if ((args[0] || '').toLowerCase() === 'falso') return marcarFalsoPositivo(ctx);
     if (!isAdmin) return reply({ text: '🔒 Solo admins pueden usar esta opción.' });
     const op = (args[0] || '').toLowerCase();
     if (op === 'check') return comprobarArchivo(ctx);
