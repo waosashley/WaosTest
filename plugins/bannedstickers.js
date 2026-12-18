@@ -7,23 +7,11 @@ const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
 
-// WhatsApp exige entre 3 y 30 stickers por pack, todos estáticos o todos animados.
-const MAX_POR_PACK = 30;
-
-// Reparte en partes equilibradas; los que no alcanzan para un pack se devuelven sueltos.
+// WhatsApp exige al menos 3 stickers por pack, todos estáticos o todos animados.
+// Sin tope superior: todo el grupo va en un pack. Lo que no llega a 3 se envía suelto.
 function repartir(stickers) {
   if (stickers.length < 3) return { packs: [], sueltos: stickers };
-  const n = Math.ceil(stickers.length / MAX_POR_PACK);
-  const base = Math.floor(stickers.length / n);
-  const extra = stickers.length % n;
-  const packs = [];
-  let pos = 0;
-  for (let i = 0; i < n; i++) {
-    const size = base + (i < extra ? 1 : 0);
-    packs.push(stickers.slice(pos, pos + size));
-    pos += size;
-  }
-  return { packs, sueltos: [] };
+  return { packs: [stickers], sueltos: [] };
 }
 
 // Ámbitos: grupo (cualquier admin), comunidad y global (solo owners)
