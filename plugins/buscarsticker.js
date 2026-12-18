@@ -1,13 +1,17 @@
 const { consultar, esInapropiado } = require('../lib/stellarwa');
 const { sendMenu } = require('./menu');
 
+const POR_PAGINA = 30;
 const MAX_FILAS = 10;
 const MAX_TITULO = 24;
 const MAX_DESCRIPCION = 72;
 const MAX_LISTADOS = 50;
+const TTL_BUSQUEDA = 10 * 60 * 1000;
 
-// id del mensaje de listado -> packs mostrados, para que !packall sepa qué juntar
+// id del mensaje de listado -> packs de esa página, para que !packall sepa qué juntar
 const listados = new Map();
+// búsqueda -> resultados, para no volver a consultar la API al cambiar de página
+const busquedas = new Map();
 
 const recortar = (texto, max) => (texto.length > max ? texto.slice(0, max - 1) + '…' : texto);
 
@@ -20,35 +24,54 @@ function secciones(titulo, filas) {
   return out;
 }
 
+async function buscar(query) {
+  const cache = busquedas.get(query);
+  if (cache && Date.now() - cache.ts < TTL_BUSQUEDA) return cache.packs;
+  const { json } = await consultar('/stickerly/search', { query });
+  const packs = (json.resultados || []).filter(p => !esInapropiado(p.name, p.author));
+  busquedas.set(query, { ts: Date.now(), packs });
+  if (busquedas.size > MAX_LISTADOS) busquedas.delete(busquedas.keys().next().value);
+  return packs;
+}
+
 module.exports = {
   name: 'buscarsticker',
   listados,
   public: true,
   run: async ({ args, reply, sock, groupJid }) => {
-    const query = args.join(' ').trim();
+    // Texto normal, o "<texto> |pag N" desde el botón de página siguiente
+    const texto = args.join(' ').trim();
+    const pagina = texto.match(/^(.*?)\s*\|pag\s+(\d+)$/i);
+    const query = (pagina ? pagina[1] : texto).trim();
+    const numero = pagina ? Number(pagina[2]) : 1;
     if (!query) return reply({ text: 'Uso: *!buscarsticker <texto>*' });
     if (esInapropiado(query)) return;
 
     try {
-      const { json } = await consultar('/stickerly/search', { query });
-      const packs = (json.resultados || []).filter(p => !esInapropiado(p.name, p.author));
-
+      const packs = await buscar(query);
       if (packs.length === 0) return reply({ text: `🔎 No encontré packs de stickers para *${query}*.` });
 
-      const rows = packs.map(p => ({
+      const total = Math.ceil(packs.length / POR_PAGINA);
+      if (numero < 1 || numero > total) return reply({ text: `❌ La página ${numero} no existe (hay ${total}).` });
+      const actuales = packs.slice((numero - 1) * POR_PAGINA, numero * POR_PAGINA);
+
+      const rows = actuales.map(p => ({
         title: recortar(p.name.trim() || 'Pack sin nombre', MAX_TITULO),
         description: recortar(`${p.stickerCount} stickers${p.isAnimated ? ' animados' : ''} · ${p.author}`, MAX_DESCRIPCION),
         id: `!packsticker ${p.url.split('/').pop()}`,
       }));
+      if (numero < total) {
+        rows.push({ title: '➡️ Página siguiente', description: `Página ${numero + 1} de ${total}`, id: `!buscarsticker ${query} |pag ${numero + 1}` });
+      }
 
       const id = await sendMenu({
         sock, groupJid,
-        body: `🔎 Packs de stickers para *${query}*\n\nToca uno para enviar sus stickers.`,
+        body: `🔎 Packs de stickers para *${query}*\n\nPágina ${numero} de ${total} · toca uno para enviar sus stickers.`,
         buttonTitle: '📦 Elegir pack',
         sections: secciones('Resultados', rows),
       });
       if (id) {
-        listados.set(id, { codigos: packs.map(p => p.url.split('/').pop()), query });
+        listados.set(id, { codigos: actuales.map(p => p.url.split('/').pop()), query });
         if (listados.size > MAX_LISTADOS) listados.delete(listados.keys().next().value);
       }
     } catch (e) {
