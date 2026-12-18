@@ -6,6 +6,7 @@ const { sendMenu } = require('./menu');
 const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
+const Procesos = require('../lib/procesos');
 
 // WhatsApp exige al menos 3 stickers por pack. Sin tope superior: todo va en un pack.
 // Lo que no llega a 3 se envía suelto.
@@ -94,6 +95,7 @@ module.exports = {
 
     await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${total}` });
     // Los stickers con audio también van en el pack: su sonido viaja como archivo .opus dentro del zip
+    await Procesos.seguir('bannedstickers', { grupo: groupJid, usuario: senderJid, detalle: `enviando ${total} stickers` }, async proceso => {
     const { packs, sueltos } = repartir(stickers);
     const publisher = U.getBotName();
     for (let i = 0; i < packs.length; i++) {
@@ -102,7 +104,7 @@ module.exports = {
       const nombre = packs.length > 1 ? `Baneados ${etiqueta} ${i + 1}/${packs.length}` : `Baneados ${etiqueta}`;
       try {
         const items = lote.map(s => ({ buffer: s.buffer, isAnimated: s.isAnimated, audio: s.audio?.ogg || null }));
-        await enviarPack(sock, destino, { nombre, publisher, stickers: items, trayPng });
+        await enviarPack(sock, destino, { nombre, publisher, stickers: items, trayPng, onProgreso: (i, n) => proceso.actualizar((i / n) * 100, 'empaquetando stickers') });
       } catch (e) {
         console.error('[BANNEDSTICKERS] pack', e.message);
       }
@@ -115,6 +117,7 @@ module.exports = {
         console.error('[BANNEDSTICKERS] envío', e.message);
       }
     }
+    });
     await reply({ text: destino === senderJid ? '📩 Te envié los stickers baneados por privado.' : '📩 Envié los stickers baneados aquí.' });
   },
 };
