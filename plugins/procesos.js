@@ -1,3 +1,4 @@
+const os = require('os');
 const U = require('../lib/utils');
 const Procesos = require('../lib/procesos');
 
@@ -18,14 +19,36 @@ const barra = p => {
 };
 const segundos = p => Math.round((Date.now() - p.inicio) / 1000);
 
+// CPU del bot desde la última lectura, como porcentaje de todos los núcleos
+let ultimaCpu = process.cpuUsage();
+let ultimoT = process.hrtime.bigint();
+function cpuBot() {
+  const delta = process.cpuUsage(ultimaCpu);
+  const t = process.hrtime.bigint();
+  const ms = Number(t - ultimoT) / 1e6;
+  ultimaCpu = process.cpuUsage();
+  ultimoT = t;
+  if (ms <= 0) return 0;
+  return Math.min(100, ((delta.user + delta.system) / 1000 / ms / os.cpus().length) * 100);
+}
+
+function recursos() {
+  const gb = bytes => (bytes / 1073741824).toFixed(1);
+  const usadaSistema = os.totalmem() - os.freemem();
+  return `🖥️ CPU bot: ${cpuBot().toFixed(1)}% · carga ${os.loadavg()[0].toFixed(2)} (${os.cpus().length} núcleos)\n` +
+    `💾 RAM bot: ${(process.memoryUsage().rss / 1048576).toFixed(0)} MB · sistema: ${gb(usadaSistema)}/${gb(os.totalmem())} GB`;
+}
+
 function cuerpo(lista) {
-  return '⚙️ *Procesos activos*\n\n' + lista.map(p =>
+  const cabecera = `⚙️ *Procesos activos*\n\n${recursos()}\n\n`;
+  if (!lista.length) return cabecera + 'No hay procesos en curso.';
+  return cabecera + lista.map(p =>
     `• *${p.tipo}* (#${p.id})\n  ${barra(p)}\n  ${p.detalle || 'en curso'} · ${segundos(p)}s`).join('\n\n');
 }
 
-// Mensaje con los botones: elegir un proceso para detenerlo, o detener todos
+// Mensaje con los botones: elegir un proceso para detenerlo, o detener todos (sin procesos, solo actualizar)
 function interactivo(lista) {
-  const botones = [{
+  const botones = lista.length ? [{
     name: 'single_select',
     buttonParamsJson: JSON.stringify({
       title: '⏹ Detener proceso',
@@ -41,6 +64,9 @@ function interactivo(lista) {
   }, {
     name: 'quick_reply',
     buttonParamsJson: JSON.stringify({ display_text: '🛑 Detener todos', id: '!procesos detener todos' }),
+  }] : [{
+    name: 'quick_reply',
+    buttonParamsJson: JSON.stringify({ display_text: '🔄 Actualizar', id: '!procesos' }),
   }];
   return {
     interactiveMessage: {
@@ -75,9 +101,9 @@ async function abrirMonitor(sock, groupJid) {
   const timer = setInterval(async () => {
     const actuales = Procesos.listar();
     const expirado = Date.now() - inicio > DURACION_MAX;
-    if (!actuales.length || expirado) {
+    if (expirado) {
       detenerMonitor(groupJid);
-      await editar(sock, groupJid, key, { conversation: actuales.length ? '⏱️ Monitor cerrado.' : '✅ No hay procesos activos.' })
+      await editar(sock, groupJid, key, { conversation: '⏱️ Monitor cerrado.' })
         .catch(e => console.error('[PROCESOS] cierre', e.message));
       return;
     }
@@ -103,7 +129,6 @@ module.exports = {
       return reply({ text: `⏹ Deteniendo el proceso #${id}...` });
     }
 
-    if (!Procesos.listar().length) return reply({ text: '✅ No hay procesos activos.' });
     return abrirMonitor(sock, groupJid);
   },
 };
