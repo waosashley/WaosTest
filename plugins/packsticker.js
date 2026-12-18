@@ -44,7 +44,7 @@ module.exports = {
       const publisher = (detalles.author?.name || detalles.author?.username || 'ashp-bot').trim();
       try {
         const trayPng = await sharp(buffers[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-        await enviarPack(sock, groupJid, { nombre, publisher, stickers: buffers, trayPng, onProgreso: (i, n) => proceso.actualizar((i / n) * 100, 'empaquetando stickers') });
+        await enviarPack(sock, groupJid, { nombre, publisher, stickers: buffers, trayPng, onProgreso: (i, n) => { proceso.verificar(); proceso.actualizar((i / n) * 100, 'empaquetando stickers'); } });
       } catch (e) {
         console.error('[PACKSTICKER]', e.message);
         return reply({ text: `❌ No pude enviar el pack: ${String(e.message).slice(0, 160)}` });
