@@ -50,6 +50,7 @@ const Mutes = require('./lib/mutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
 const Warns = require('./lib/warns');
+const WarnLimit = require('./lib/warnlimit');
 const BotBans = require('./lib/botbans');
 const BanBot = require('./lib/banbot');
 const MensajesDia = require('./lib/mensajesdia');
@@ -298,6 +299,8 @@ async function startBot() {
       catch (e) { console.error('[ONLYVIEWONCE-DELETE]', e.message); }
       try { if (await NsfwDetector.procesar(sock, msg, groupJid, U.getSenderJid(msg))) return; }
       catch (e) { console.error('[NSFWDETECTOR]', e.message); }
+      try { await WarnLimit.procesar(sock, msg, groupJid, text); }
+      catch (e) { console.error('[WARNLIMIT]', e.message); }
     }
 
     // Chat privado: envío solo-para-una-persona (!only) y colocación de barcos de la batalla naval
