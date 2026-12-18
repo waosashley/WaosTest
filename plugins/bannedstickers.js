@@ -93,21 +93,21 @@ module.exports = {
     if (!total) return reply({ text: `No hay stickers baneados ${etiqueta} disponibles.` });
 
     await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${total}` });
-    // Los packs de WhatsApp no llevan audio: los stickers con audio se envían uno a uno con su sonido
-    const conAudio = stickers.filter(s => s.audio);
-    const { packs, sueltos } = repartir(stickers.filter(s => !s.audio));
+    // Los stickers con audio también van en el pack: su sonido viaja como archivo .opus dentro del zip
+    const { packs, sueltos } = repartir(stickers);
     const publisher = U.getBotName();
     for (let i = 0; i < packs.length; i++) {
       const lote = packs[i];
       const trayPng = await sharp(lote[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
       const nombre = packs.length > 1 ? `Baneados ${etiqueta} ${i + 1}/${packs.length}` : `Baneados ${etiqueta}`;
       try {
-        await enviarPack(sock, destino, { nombre, publisher, stickers: lote, trayPng });
+        const items = lote.map(s => ({ buffer: s.buffer, isAnimated: s.isAnimated, audio: s.audio?.ogg || null }));
+        await enviarPack(sock, destino, { nombre, publisher, stickers: items, trayPng });
       } catch (e) {
         console.error('[BANNEDSTICKERS] pack', e.message);
       }
     }
-    for (const s of [...conAudio, ...sueltos]) {
+    for (const s of sueltos) {
       try {
         if (s.audio) await enviarStickerConAudio(sock, destino, undefined, s.buffer, s.audio.ogg, s.audio.seconds, s.isAnimated);
         else await sock.sendMessage(destino, { sticker: s.buffer });
