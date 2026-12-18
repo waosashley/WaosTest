@@ -30,8 +30,10 @@ module.exports = {
     const numeroCitado = mensaje.match(/"\s*\+?(\d[\d\s-]{6,19})\s*"/);
     if (numeroCitado) {
       const digitos = numeroCitado[1].replace(/\D/g, '');
-      const jid = `${digitos}@s.whatsapp.net`;
-      const etiqueta = (await Nombres.obtener(sock, jid)) || digitos;
+      const jidTecleado = `${digitos}@s.whatsapp.net`;
+      // Mencionar la cuenta que tiene el nombre (puede ser la variante con/sin 1 en México)
+      const jid = (await Nombres.jidConNombre(sock, jidTecleado)) || jidTecleado;
+      const etiqueta = (await Nombres.obtener(sock, jid)) || U.userNum(jid);
       mensaje = mensaje.replace(numeroCitado[0], `@${etiqueta}`);
       mencionados.push(jid);
     }
