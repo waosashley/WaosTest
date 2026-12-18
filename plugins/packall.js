@@ -7,8 +7,8 @@ const { listados } = require('./buscarsticker');
 const Procesos = require('../lib/procesos');
 
 const USO = 'Responde al listado de *!buscarsticker* con *!packall [nombre]* para juntar todos sus packs en uno.';
-const CONCURRENCIA_PACKS = 4;
-const CONCURRENCIA_DESCARGAS = 8;
+const CONCURRENCIA_PACKS = 2;
+const CONCURRENCIA_DESCARGAS = 4;
 
 module.exports = {
   name: 'packall',
