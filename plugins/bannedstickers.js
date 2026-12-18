@@ -7,8 +7,8 @@ const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
 
-// WhatsApp exige al menos 3 stickers por pack, todos estáticos o todos animados.
-// Sin tope superior: todo el grupo va en un pack. Lo que no llega a 3 se envía suelto.
+// WhatsApp exige al menos 3 stickers por pack. Sin tope superior: todo va en un pack.
+// Lo que no llega a 3 se envía suelto.
 function repartir(stickers) {
   if (stickers.length < 3) return { packs: [], sueltos: stickers };
   return { packs: [stickers], sueltos: [] };
@@ -82,21 +82,18 @@ module.exports = {
 
     if (!hashes.length) return reply({ text: `No hay stickers baneados ${etiqueta}.` });
     const destino = (args || []).some(a => a.toLowerCase() === 'here') ? groupJid : senderJid;
-    const estaticos = [];
-    const animados = [];
+    const stickers = [];
     for (const h of hashes) {
       const fp = path.join(U.STICKERS_DIR, `${h}.webp`);
       if (!fs.existsSync(fp)) continue;
       const buffer = fs.readFileSync(fp);
-      (esWebpAnimado(buffer) ? animados : estaticos).push({ buffer, isAnimated: esWebpAnimado(buffer) });
+      stickers.push({ buffer, isAnimated: esWebpAnimado(buffer) });
     }
-    const total = estaticos.length + animados.length;
+    const total = stickers.length;
     if (!total) return reply({ text: `No hay stickers baneados ${etiqueta} disponibles.` });
 
     await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${total}` });
-    const { packs: packsEstaticos, sueltos: sueltosEstaticos } = repartir(estaticos);
-    const { packs: packsAnimados, sueltos: sueltosAnimados } = repartir(animados);
-    const packs = [...packsEstaticos, ...packsAnimados];
+    const { packs, sueltos } = repartir(stickers);
     const publisher = U.getBotName();
     for (let i = 0; i < packs.length; i++) {
       const lote = packs[i];
@@ -108,7 +105,7 @@ module.exports = {
         console.error('[BANNEDSTICKERS] pack', e.message);
       }
     }
-    for (const s of [...sueltosEstaticos, ...sueltosAnimados]) {
+    for (const s of sueltos) {
       await sock.sendMessage(destino, { sticker: s.buffer }).catch(() => {});
     }
     await reply({ text: destino === senderJid ? '📩 Te envié los stickers baneados por privado.' : '📩 Envié los stickers baneados aquí.' });

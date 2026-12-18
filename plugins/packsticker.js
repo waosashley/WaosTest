@@ -40,20 +40,9 @@ module.exports = {
       if (buffers.length === 0) return reply({ text: '❌ No pude descargar ningún sticker del pack.' });
 
       const publisher = (detalles.author?.name || detalles.author?.username || 'ashp-bot').trim();
-      const grupos = [buffers.filter(s => !s.isAnimated), buffers.filter(s => s.isAnimated)].filter(g => g.length);
-      let omitidos = 0;
       try {
-        for (const grupo of grupos) {
-          // WhatsApp exige al menos 3 stickers por pack; los que sobran no se pueden enviar
-          if (grupo.length < 3) {
-            omitidos += grupo.length;
-            continue;
-          }
-          const trayPng = await sharp(grupo[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-          const nombreGrupo = grupos.length > 1 && grupo[0].isAnimated ? `${nombre} (animados)` : nombre;
-          await enviarPack(sock, groupJid, { nombre: nombreGrupo, publisher, stickers: grupo, trayPng });
-        }
-        if (omitidos) await reply({ text: `ℹ️ ${omitidos} sticker(s) no se enviaron porque no alcanzan el mínimo de 3 por pack.` });
+        const trayPng = await sharp(buffers[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+        await enviarPack(sock, groupJid, { nombre, publisher, stickers: buffers, trayPng });
       } catch (e) {
         console.error('[PACKSTICKER]', e.message);
         return reply({ text: `❌ No pude enviar el pack: ${String(e.message).slice(0, 160)}` });
