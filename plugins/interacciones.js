@@ -27,8 +27,16 @@ async function etiquetaUsuario(sock, jid, nombreRespaldo) {
 }
 
 function crearInteraccion(i) {
-  return async ({ sock, senderJid, getTarget, chatPartner, pushName, reply }) => {
-    const objetivo = getTarget() || chatPartner || null;
+  return async ({ sock, senderJid, args, getTarget, chatPartner, pushName, reply }) => {
+    // Prioridad: número escrito (!kiss +52…) > mención/respuesta > interlocutor del chat privado
+    const digitos = (args?.[0] || '').replace(/\D/g, '');
+    let objetivo = null;
+    if (digitos.length >= 7) {
+      const jid = `${digitos}@s.whatsapp.net`;
+      objetivo = (await Nombres.jidConNombre(sock, jid)) || jid;
+    } else {
+      objetivo = getTarget() || chatPartner || null;
+    }
     const emisor = `@${U.userNum(senderJid)}`;
     const frase = objetivo
       ? `${emisor} está ${i.g} ${i.prep} ${await etiquetaUsuario(sock, objetivo, pushName)}`
