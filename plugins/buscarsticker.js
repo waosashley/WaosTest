@@ -4,6 +4,10 @@ const { sendMenu } = require('./menu');
 const MAX_FILAS = 10;
 const MAX_TITULO = 24;
 const MAX_DESCRIPCION = 72;
+const MAX_LISTADOS = 50;
+
+// id del mensaje de listado -> packs mostrados, para que !packall sepa qué juntar
+const listados = new Map();
 
 const recortar = (texto, max) => (texto.length > max ? texto.slice(0, max - 1) + '…' : texto);
 
@@ -18,6 +22,7 @@ function secciones(titulo, filas) {
 
 module.exports = {
   name: 'buscarsticker',
+  listados,
   public: true,
   run: async ({ args, reply, sock, groupJid }) => {
     const query = args.join(' ').trim();
@@ -36,12 +41,16 @@ module.exports = {
         id: `!packsticker ${p.url.split('/').pop()}`,
       }));
 
-      return sendMenu({
+      const id = await sendMenu({
         sock, groupJid,
         body: `🔎 Packs de stickers para *${query}*\n\nToca uno para enviar sus stickers.`,
         buttonTitle: '📦 Elegir pack',
         sections: secciones('Resultados', rows),
       });
+      if (id) {
+        listados.set(id, { codigos: packs.map(p => p.url.split('/').pop()), query });
+        if (listados.size > MAX_LISTADOS) listados.delete(listados.keys().next().value);
+      }
     } catch (e) {
       console.error('[BUSCARSTICKER]', e.message);
       return reply({ text: `❌ No pude buscar stickers: ${String(e.message || e).slice(0, 160)}` });

@@ -13,6 +13,7 @@ async function descargarSticker(url) {
 }
 
 module.exports = {
+  descargarSticker,
   name: 'packsticker',
   public: true,
   run: async ({ args, reply, sock, groupJid }) => {
