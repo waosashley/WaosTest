@@ -99,7 +99,7 @@ const CATEGORIES = [
     ['!pinvideo', 'Video aleatorio de Pinterest para una búsqueda: !pinvideo <texto>'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
     ['!buscarsticker', 'Busca packs de stickers por nombre: !buscarsticker <texto>'],
-    ['!packsticker', 'Envía los stickers de un pack encontrado con !buscarsticker (máx. 30)'],
+    ['!packsticker', 'Envía los stickers de un pack encontrado con !buscarsticker'],
     ['!apk', 'Busca una app y envía su APK: !apk <nombre>'],
   ] },
   { key: 'juegos', title: '🎮 Juegos', items: [
