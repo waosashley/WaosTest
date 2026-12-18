@@ -93,6 +93,7 @@ const CATEGORIES = [
   ] },
   { key: 'multimedia', title: '📥 Multimedia y descargas', items: [
     ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). Cualquiera puede usarlo y no se guarda; la dueña puede usar !download save <enlace> para guardarlo'],
+    ['!ttmp3', 'Descarga el audio de un video de TikTok en MP3: !ttmp3 <enlace>'],
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
     ['!ytmp4', 'Descarga video de YouTube: !ytmp4 <nombre o enlace>'],
     ['!ytmp3', 'Descarga audio de YouTube: !ytmp3 <nombre o enlace> (alias !playaudio, !ytplay)'],
