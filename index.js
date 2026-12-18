@@ -58,6 +58,7 @@ const StickerBans = require('./lib/stickerbans');
 const AutoRemove = require('./lib/autoremove');
 const Recordatorios = require('./lib/recordatorios');
 const Greetings = require('./lib/greetings');
+const Hitos = require('./lib/hitos');
 const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
@@ -266,6 +267,7 @@ async function startBot() {
 
   sock.ev.on('group-participants.update', (ev) => {
     Greetings.manejarEvento(sock, ev).catch(e => console.error('[GREETINGS]', e.message));
+    Hitos.manejarEvento(sock, ev).catch(e => console.error('[HITOS]', e.message));
   });
 
   // Cambios del grupo (promover, degradar, ajustes...) llegan como stubs; !alerts avisa quién los hizo
