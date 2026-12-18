@@ -21,7 +21,8 @@ module.exports = {
     await reply({ text: `📦 Juntando ${listado.codigos.length} packs...` });
     const stickers = [];
     let fallidos = 0;
-    for (const codigo of listado.codigos) {
+    for (const [i, codigo] of listado.codigos.entries()) {
+      proceso.actualizar((i / listado.codigos.length) * 50, `descargando packs (${i}/${listado.codigos.length})`);
       try {
         const { json } = await consultar('/stickerly/detail', { url: `https://sticker.ly/s/${codigo}` });
         const detalles = json.detalles || {};
@@ -45,7 +46,7 @@ module.exports = {
     try {
       const trayPng = await sharp(stickers[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
       const nombre = args.join(' ').trim() || `Packs de ${listado.query}`;
-      await enviarPack(sock, groupJid, { nombre, publisher: U.getBotName(), stickers, trayPng, onProgreso: (i, n) => { proceso.verificar(); proceso.actualizar((i / n) * 100, 'empaquetando stickers'); } });
+      await enviarPack(sock, groupJid, { nombre, publisher: U.getBotName(), stickers, trayPng, onProgreso: (i, n) => { proceso.verificar(); proceso.actualizar(50 + (i / n) * 50, 'empaquetando stickers'); } });
       if (fallidos) await reply({ text: `ℹ️ ${fallidos} pack(s) o sticker(s) no se pudieron descargar.` });
     } catch (e) {
       console.error('[PACKALL]', e.message);
