@@ -286,9 +286,16 @@ async function startBot() {
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     const msg = messages[0];
-    if (!msg.message || msg.key.fromMe) return;
+    if (!msg.message) return;
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+    if (msg.key.fromMe) {
+      if (groupJid?.endsWith('@g.us')) {
+        try { Record.registrar(msg, groupJid, text, sock.user?.id); }
+        catch (e) { console.error('[RECORD]', e.message); }
+      }
+      return;
+    }
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
     if (groupJid?.endsWith('@g.us')) MensajesDia.registrar(groupJid);
     const esGrupo = groupJid?.endsWith('@g.us');
