@@ -5,6 +5,7 @@ const { execFile } = require('child_process');
 const AdmZip = require('adm-zip');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
+const Procesos = require('../lib/procesos');
 const { parseTiempo } = require('./cutaudio');
 
 const USO = 'Uso: responde a un vídeo con:\n' +
@@ -61,14 +62,14 @@ async function extraerAudio(inPath, recorte, oggPath) {
 }
 
 // Todos los fotogramas del tramo a su resolución original (-vsync 0 evita duplicar o descartar por fps)
-async function extraerFotogramas(inPath, recorte, dirFotogramas, filtro) {
+async function extraerFotogramas(inPath, recorte, dirFotogramas, filtro, onProgreso) {
   await ff.runFFmpeg([
     '-i', inPath, ...recorte,
     ...(filtro ? ['-vf', filtro] : []),
     '-vsync', '0',
     '-q:v', '2',
     path.join(dirFotogramas, 'fotograma_%05d.jpg'),
-  ], '-', { prioridadBaja: true });
+  ], '-', { prioridadBaja: true, onProgreso });
   return fs.readdirSync(dirFotogramas).filter(f => f.endsWith('.jpg')).sort();
 }
 
@@ -116,9 +117,10 @@ async function enviarBotones(sock, groupJid, body) {
 }
 
 // Extrae y envía el zip del vídeo ya descargado (inPath) con el modo elegido
-async function ejecutar({ sock, msg, groupJid, reply }, { id, inPath, args, info, rotoscopia }) {
+async function ejecutar({ sock, msg, groupJid, senderJid, reply }, { id, inPath, args, info, rotoscopia }) {
   const oggPath = path.join(U.TMP_DIR, `${id}_audio.ogg`);
   const dirFotogramas = path.join(U.TMP_DIR, `${id}_frames`);
+  const proceso = Procesos.iniciar(rotoscopia ? 'rotoscopia' : 'fotogramas', { grupo: groupJid, usuario: senderJid, detalle: 'extrayendo fotogramas' });
   try {
     const inicio = args.length ? parseTiempo(args[0]) : 0;
     const fin = args.length === 2 ? parseTiempo(args[1]) : null;
@@ -130,7 +132,8 @@ async function ejecutar({ sock, msg, groupJid, reply }, { id, inPath, args, info
 
     await reply({ text: '🎞️ Extrayendo fotogramas...' });
     fs.mkdirSync(dirFotogramas, { recursive: true });
-    const fotogramas = await extraerFotogramas(inPath, recorte, dirFotogramas, rotoscopia ? 'mpdecimate' : null);
+    const fotogramas = await extraerFotogramas(inPath, recorte, dirFotogramas, rotoscopia ? 'mpdecimate' : null,
+      s => proceso.actualizar(duracionTramo > 0 ? (s / duracionTramo) * 100 : null));
     if (!fotogramas.length) return reply({ text: '❌ No encontré fotogramas en ese tramo.' });
     const ogg = await extraerAudio(inPath, recorte, oggPath);
 
@@ -165,6 +168,7 @@ async function ejecutar({ sock, msg, groupJid, reply }, { id, inPath, args, info
     console.error('[FOTOGRAMAS]', e);
     return reply({ text: '❌ No se pudieron extraer los fotogramas. ' + String(e.message || e).slice(0, 120) });
   } finally {
+    proceso.terminar();
     try { fs.unlinkSync(inPath); } catch (e) {}
     try { fs.unlinkSync(oggPath); } catch (e) {}
     fs.rmSync(dirFotogramas, { force: true, recursive: true });
@@ -183,7 +187,7 @@ module.exports = {
     if (modo === 'normal' || modo === 'rotoscopia') {
       const p = descartarPendiente(clave);
       if (!p) return reply({ text: '⏳ No hay un vídeo pendiente o ya expiró. Responde a un vídeo con *!fotogramas*.' });
-      return ejecutar({ sock, msg, groupJid, reply }, { ...p, rotoscopia: modo === 'rotoscopia' });
+      return ejecutar({ sock, msg, groupJid, senderJid, reply }, { ...p, rotoscopia: modo === 'rotoscopia' });
     }
 
     if (args.length > 2) return reply({ text: USO });

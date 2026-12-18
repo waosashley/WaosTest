@@ -1,5 +1,6 @@
 const { consultar, esInapropiado } = require('../lib/stellarwa');
 const { enviarPack } = require('../lib/stickerpack');
+const Procesos = require('../lib/procesos');
 const sharp = require('sharp');
 
 const CODIGO_PACK = /^[A-Za-z0-9]{4,12}$/;
@@ -16,7 +17,7 @@ module.exports = {
   descargarSticker,
   name: 'packsticker',
   public: true,
-  run: async ({ args, reply, sock, groupJid }) => {
+  run: ({ args, reply, sock, groupJid, senderJid }) => Procesos.seguir('packsticker', { grupo: groupJid, usuario: senderJid, detalle: 'descargando stickers' }, async proceso => {
     const codigo = (args[0] || '').trim();
     if (!CODIGO_PACK.test(codigo)) return reply({ text: 'Uso: *!buscarsticker <texto>* y toca el pack que quieras' });
 
@@ -43,7 +44,7 @@ module.exports = {
       const publisher = (detalles.author?.name || detalles.author?.username || 'ashp-bot').trim();
       try {
         const trayPng = await sharp(buffers[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-        await enviarPack(sock, groupJid, { nombre, publisher, stickers: buffers, trayPng });
+        await enviarPack(sock, groupJid, { nombre, publisher, stickers: buffers, trayPng, onProgreso: (i, n) => proceso.actualizar((i / n) * 100, 'empaquetando stickers') });
       } catch (e) {
         console.error('[PACKSTICKER]', e.message);
         return reply({ text: `❌ No pude enviar el pack: ${String(e.message).slice(0, 160)}` });
@@ -52,5 +53,5 @@ module.exports = {
       console.error('[PACKSTICKER]', e.message);
       return reply({ text: `❌ No pude obtener el pack: ${String(e.message || e).slice(0, 160)}` });
     }
-  },
+  }),
 };
