@@ -33,7 +33,7 @@ module.exports = {
       const jidTecleado = `${digitos}@s.whatsapp.net`;
       // Mencionar la cuenta que tiene el nombre (puede ser la variante con/sin 1 en México)
       const jid = (await Nombres.jidConNombre(sock, jidTecleado)) || jidTecleado;
-      const etiqueta = (await Nombres.obtener(sock, jid)) || U.userNum(jid);
+      const etiqueta = U.userNum(jid);
       mensaje = mensaje.replace(numeroCitado[0], `@${etiqueta}`);
       mencionados.push(jid);
     }
