@@ -1,6 +1,6 @@
 const U = require('../lib/utils');
 const StickerBans = require('../lib/stickerbans');
-const { esWebpAnimado } = require('../lib/audiosticker');
+const { esWebpAnimado, leerAudioSticker, enviarStickerConAudio } = require('../lib/audiosticker');
 const { enviarPack } = require('../lib/stickerpack');
 const { sendMenu } = require('./menu');
 const path = require('path');
@@ -87,13 +87,15 @@ module.exports = {
       const fp = path.join(U.STICKERS_DIR, `${h}.webp`);
       if (!fs.existsSync(fp)) continue;
       const buffer = fs.readFileSync(fp);
-      stickers.push({ buffer, isAnimated: esWebpAnimado(buffer) });
+      stickers.push({ buffer, isAnimated: esWebpAnimado(buffer), audio: leerAudioSticker(h) });
     }
     const total = stickers.length;
     if (!total) return reply({ text: `No hay stickers baneados ${etiqueta} disponibles.` });
 
     await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${total}` });
-    const { packs, sueltos } = repartir(stickers);
+    // Los packs de WhatsApp no llevan audio: los stickers con audio se envían uno a uno con su sonido
+    const conAudio = stickers.filter(s => s.audio);
+    const { packs, sueltos } = repartir(stickers.filter(s => !s.audio));
     const publisher = U.getBotName();
     for (let i = 0; i < packs.length; i++) {
       const lote = packs[i];
@@ -105,8 +107,13 @@ module.exports = {
         console.error('[BANNEDSTICKERS] pack', e.message);
       }
     }
-    for (const s of sueltos) {
-      await sock.sendMessage(destino, { sticker: s.buffer }).catch(() => {});
+    for (const s of [...conAudio, ...sueltos]) {
+      try {
+        if (s.audio) await enviarStickerConAudio(sock, destino, undefined, s.buffer, s.audio.ogg, s.audio.seconds, s.isAnimated);
+        else await sock.sendMessage(destino, { sticker: s.buffer });
+      } catch (e) {
+        console.error('[BANNEDSTICKERS] envío', e.message);
+      }
     }
     await reply({ text: destino === senderJid ? '📩 Te envié los stickers baneados por privado.' : '📩 Envié los stickers baneados aquí.' });
   },
