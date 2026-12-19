@@ -28,7 +28,7 @@ async function enviar(sock, groupJid, body, buttons) {
     interactiveMessage: {
       header: { title: U.getBotName(), hasMediaAttachment: false },
       body: { text: U.aPrefijo(body) },
-      footer: { text: 'Menú de prueba (interactivo)' },
+      footer: { text: 'Menú' },
       nativeFlowMessage: { buttons: buttons.map(aNativo) },
     },
   }, {
@@ -69,7 +69,7 @@ module.exports = {
       title: recortar(c.title, MAX_TITULO),
       description: `${c.items.length} comandos`,
     }));
-    return enviar(sock, groupJid, '📋 *Lista de comandos*\n\nElige una categoría 👇', [
+    return enviar(sock, groupJid, '*Lista de comandos*\n\nElige una categoría.', [
       { type: 'single_select', title: '📖 Ver categorías', sections: secciones('Categorías', filas) },
       { type: 'quick_reply', id: '!menu', text: '📖 Menú clásico' },
     ]);
