@@ -15,6 +15,8 @@ const FOUNDER = [
   ['!sub list', 'Muestra quién puede usar los comandos del subbot'],
   ['!delvip @usuario', 'Quita permisos de VIP'],
   ['!addviptemp @usuario <tiempo>', 'VIP temporal (ej. 60s, 1h, 1d)'],
+  ['!subapagar', 'Apaga el subbot sin borrar su sesión'],
+  ['!subencender', 'Vuelve a encender el subbot con la sesión guardada'],
   ['!instrumental', 'Separa la voz y devuelve el instrumental (responde a un audio)'],
 ];
 
