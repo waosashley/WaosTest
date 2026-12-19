@@ -17,14 +17,15 @@ function construirPrompt(grupo, preguntante, admins, mensajes) {
   ].join('\n');
 }
 
-// IDs de los mensajes que la IA ha enviado; las respuestas a estos mensajes también se contestan
-const respuestasIA = new Set();
+// IDs de los mensajes que la IA ha enviado (persistidos para sobrevivir reinicios); las respuestas a estos mensajes también se contestan
+const respuestasIA = new Set(U.loadJSON('iaRespuestas.json', []));
 const MAX_RESPUESTAS = 1000;
 
 function recordarRespuesta(id) {
   if (!id) return;
   respuestasIA.add(id);
   if (respuestasIA.size > MAX_RESPUESTAS) respuestasIA.delete(respuestasIA.values().next().value);
+  U.saveJSON('iaRespuestas.json', [...respuestasIA]);
 }
 
 async function preguntar({ sock, groupJid, senderJid, pregunta }) {
