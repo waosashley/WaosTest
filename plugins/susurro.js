@@ -10,11 +10,7 @@ module.exports = {
     if (!objetivo || !texto) return reply({ text: 'Uso: !susurro @usuario <texto>' });
     try {
       await U.relayPrivadoEnGrupo(sock, groupJid, objetivo, {
-        viewOnceMessage: {
-          message: {
-            extendedTextMessage: { text: texto },
-          },
-        },
+        extendedTextMessage: { text: texto },
       });
     } catch (e) {
       console.error('[SUSURRO]', e.message);
