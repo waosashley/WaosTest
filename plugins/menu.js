@@ -9,18 +9,18 @@ const FOUNDER = [
   ['!sh <comando>', 'Ejecuta un comando en el servidor (también por privado)'],
   ['!setprefix <símbolo>', 'Cambia el prefijo de los comandos (ej. !setprefix #)'],
   ['!setbotname <nombre>', 'Cambia el nombre del bot que sale en el menú (alias !name)'],
-  ['!addvip @usuario', 'Da permisos de owner (VIP)'],
-  ['!sub add @usuario', 'Deja a alguien usar los comandos del subbot (global, sin privilegios de dueña)'],
+  ['!addvip @usuario', 'Da permisos de VIP'],
+  ['!sub add @usuario', 'Permite a alguien usar los comandos del subbot (global)'],
   ['!sub del @usuario', 'Quita el acceso de alguien a los comandos del subbot'],
   ['!sub list', 'Muestra quién puede usar los comandos del subbot'],
-  ['!delvip @usuario', 'Quita permisos de owner (VIP)'],
-  ['!addviptemp @usuario <tiempo>', 'Owner temporal (VIP temporal) (ej. 60s, 1h, 1d)'],
-  ['!instrumental', 'Separa la voz y devuelve el instrumental (responde a un audio). Solo dueña'],
+  ['!delvip @usuario', 'Quita permisos de VIP'],
+  ['!addviptemp @usuario <tiempo>', 'VIP temporal (ej. 60s, 1h, 1d)'],
+  ['!instrumental', 'Separa la voz y devuelve el instrumental (responde a un audio)'],
 ];
 
 // key: argumento de !menu <key>; items: [comando, descripción corta]
 const CATEGORIES = [
-  { key: 'moderacion', title: '🛡️ Moderación', items: [
+  { key: 'moderacion', title: 'Moderación', items: [
     ['!kick', 'Saca a alguien del grupo (@usuario)'],
     ['!warn', 'Advertencia; a la tercera se va (@usuario)'],
     ['!mute', 'Cierra el grupo, o silencia a @usuario'],
@@ -30,14 +30,14 @@ const CATEGORIES = [
     ['!mutec', 'Silencia a @usuario en toda la comunidad'],
     ['!unmutec', 'Quita el silencio de comunidad a @usuario'],
     ['!banbot @usuario [tiempo] | list | unban @usuario', 'Ignora los comandos de @usuario en el bot (este grupo; admins)'],
-    ['!banbotc @usuario [tiempo] | list | unban @usuario', 'Ignora los comandos de @usuario en el bot en toda la comunidad (solo owners)'],
-    ['!nsfwdetector on|off (alias !nd)', 'Borra fotos, documentos de imagen, stickers, GIFs y vídeos +18 y los reenvía a las alertas (admins; apagado por defecto)'],
-    ['!nd check', 'Responde a un archivo para ver si es +18 según la API y si está en las excepciones (admins)'],
-    ['!nd exeption add', 'Responde a un archivo para que el detector +18 no lo borre en ningún grupo (staff del bot)'],
-    ['!nd exeption del', 'Responde a un archivo o usa !nd exeption del <número> para quitar la excepción (staff del bot)'],
-    ['!nd exeption list', 'Muestra las excepciones +18 globales (staff del bot)'],
+    ['!banbotc @usuario [tiempo] | list | unban @usuario', 'Ignora los comandos de @usuario en el bot en toda la comunidad'],
+    ['!nsfwdetector on|off (alias !nd)', 'Borra fotos, documentos de imagen, stickers, GIFs y vídeos +18 y los reenvía a las alertas (apagado por defecto)'],
+    ['!nd check', 'Responde a un archivo para ver si es +18 según la API y si está en las excepciones'],
+    ['!nd exeption add', 'Responde a un archivo para que el detector +18 no lo borre en ningún grupo'],
+    ['!nd exeption del', 'Responde a un archivo o usa !nd exeption del <número> para quitar la excepción'],
+    ['!nd exeption list', 'Muestra las excepciones +18 globales'],
   ] },
-  { key: 'filtros', title: '🚫 Filtros', items: [
+  { key: 'filtros', title: 'Filtros', items: [
     ['!banword', 'Prohíbe palabras a @usuario'],
     ['!unbanword', 'Quita las prohibiciones de @usuario'],
     ['!banwordgroup', 'Prohíbe una palabra en todo el grupo'],
@@ -45,16 +45,16 @@ const CATEGORIES = [
     ['!listbanwords', 'Lista las palabras prohibidas'],
     ['!check', 'Responde a un mensaje para ver por qué está baneado'],
   ] },
-  { key: 'stickers', title: '🎭 Stickers', items: [
-    ['!bansticker', 'Prohíbe un sticker (admins en su grupo; owners: sin ámbito/"grupo", "comunidad" o "global"; responde al sticker; nowarn para no dar #warn)'],
-    ['!unbansticker', 'Quita la prohibición (solo dueña; responde al sticker)'],
-    ['!banaudio', 'Prohíbe el audio de un sticker o un audio (responde a él; no borra la imagen; owners: "global"/"com" = todos los grupos)'],
+  { key: 'stickers', title: 'Stickers', items: [
+    ['!bansticker', 'Prohíbe un sticker (ámbitos: grupo, comunidad o global; responde al sticker; nowarn para no dar #warn)'],
+    ['!unbansticker', 'Quita la prohibición (responde al sticker)'],
+    ['!banaudio', 'Prohíbe el audio de un sticker o un audio (responde a él; no borra la imagen; ámbito "global" o "com" para todos los grupos)'],
     ['!unbanaudio', 'Quita la prohibición de un audio (responde al sticker o al audio)'],
-    ['!banimagen', 'Prohíbe una imagen (responde a la imagen; dueña en todos los grupos, admins en el suyo; nowarn = sin #warn)'],
+    ['!banimagen', 'Prohíbe una imagen (responde a la imagen; nowarn = sin #warn)'],
     ['!unbanimagen', 'Quita la prohibición de una imagen (responde a la imagen)'],
-    ['!bannedimages', 'Te envía en privado las imágenes baneadas del grupo (admins)'],
-    ['!stickerwarns', 'Activa/desactiva los #warn por stickers baneados en el grupo (on/off, admins)'],
-    ['!bannedstickers', 'Muestra un menú para ver los stickers baneados: este grupo, comunidad o global (owners)'],
+    ['!bannedimages', 'Te envía en privado las imágenes baneadas del grupo'],
+    ['!stickerwarns', 'Activa o desactiva los #warn por stickers baneados en el grupo (on/off)'],
+    ['!bannedstickers', 'Muestra los stickers baneados: este grupo, comunidad o global'],
     ['!addcmd', 'Registra un sticker como comando: !addcmd !comando'],
     ['!delcmd', 'Elimina un sticker-comando (responde al sticker)'],
     ['!listcmd', 'Lista los sticker-comandos'],
@@ -65,7 +65,7 @@ const CATEGORIES = [
     ['!sa', 'Sticker con sonido (audio + foto/video/sticker)'],
     ['!sav', 'Sticker con el audio de un video'],
   ] },
-  { key: 'stickerscustom', title: '🖼️ Stickers Custom', items: [
+  { key: 'stickerscustom', title: 'Stickers Custom', items: [
     ['!saori <texto>', 'Texto dentro del globo de Saori; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!ashppie <texto>', 'Texto dentro del globo de Ashppie; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!cloe <texto>', 'Texto dentro del globo de Cloe; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
@@ -73,14 +73,14 @@ const CATEGORIES = [
     ['!mkenia <texto>', 'Texto dentro del globo de Mkenia; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!punky <texto>', 'Texto dentro del globo de Punky; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!veronica <texto>', 'Texto dentro del globo de Verónica; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
-    ['!stickercustom add waos', 'Guarda tu personaje en la plantilla oficial como comando !s<nombre> (responde a la imagen; máx. 10 letras; dueña y owners: sin la s)'],
+    ['!stickercustom add waos', 'Guarda tu personaje en la plantilla oficial como comando !s<nombre> (responde a la imagen; máx. 10 letras; sin la s para el dueño)'],
     ['!stickercustom check', 'Responde a una imagen para ver el área donde iría el texto del sticker custom'],
     ['!stickercustom plantilla', 'Envía la plantilla oficial para dibujar tu personaje'],
     ['!scustom @usuario texto', 'Sticker en caliente con la foto de perfil y el nombre del usuario (no se guarda; responde a un medio si quieres)'],
     ['!stickercustom list', 'Lista los stickers custom'],
     ['!stickercustom del <número>', 'Borra un sticker custom (número de !stickercustom list)'],
   ] },
-  { key: 'audio', title: '🎵 Audio', items: [
+  { key: 'audio', title: 'Audio', items: [
     ['!fast <factor>', 'Acelera un audio o vídeo respondido: !fast 1.25x (de 1 a 10)'],
     ['!slow <factor>', 'Ralentiza un audio o vídeo respondido: !slow 1.5x (de 1 a 10)'],
     ['!modvoice', 'Cambia el tono de un audio: aguda/grave 1-12'],
@@ -91,8 +91,8 @@ const CATEGORIES = [
     ['!replace', 'Reemplaza el audio de un vídeo: responde a un vídeo con !replace y luego a un audio (o al revés)'],
     ['!videoeditor', 'Editor de vídeo por pasos: responde a un vídeo con !videoeditor; usa recortar, velocidad, volumen, insertar, addaudio, mezclar, saturar, ia (lenguaje natural) y luego aplicar'],
   ] },
-  { key: 'multimedia', title: '📥 Multimedia y descargas', items: [
-    ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). Cualquiera puede usarlo y no se guarda; la dueña puede usar !download save <enlace> para guardarlo'],
+  { key: 'multimedia', title: 'Multimedia y descargas', items: [
+    ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). No se guarda; !download save <enlace> lo guarda'],
     ['!ttmp3', 'Descarga el audio de un video de TikTok en MP3: !ttmp3 <enlace>'],
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
     ['!ytmp4', 'Descarga video de YouTube: !ytmp4 <nombre o enlace>'],
@@ -104,9 +104,9 @@ const CATEGORIES = [
     ['!repack', 'Reempaca un pack citado con otro nombre y autor: !repack <descripción> | <Autor>'],
     ['!apk', 'Busca una app y envía su APK: !apk <nombre>'],
   ] },
-  { key: 'juegos', title: '🎮 Juegos', items: [
-    ['!buscaminas', 'facil / medio / dificil / multi (A1 e · A1 b)'],
-    ['!triviamath', 'Trivia (rank / stop) · alias !tm'],
+  { key: 'juegos', title: 'Juegos', items: [
+    ['!buscaminas', 'facil / medio / dificil / multi (ej. A1 e, A1 b)'],
+    ['!triviamath', 'Trivia (rank / stop), alias !tm'],
     ['!ruletarusa', 'create / unirme / iniciar / stop (bang en tu turno)'],
     ['!ruletafake', 'Ruleta sin expulsar'],
     ['!conecta4', 'unirme / iniciar / stop (6x7, 2 jugadores)'],
@@ -118,7 +118,7 @@ const CATEGORIES = [
     ['!buckshot', 'Buckshot Roulette con objetos: !buckshot [reales fogueo] (ej. !buckshot 1 9)'],
     ['!buckinfo', 'Explica un artilugio de Buckshot (ej. !buckinfo lupa)'],
   ] },
-  { key: 'maker', title: '🎨 Maker', items: [
+  { key: 'maker', title: 'Maker', items: [
     ['!blur', 'Difumina la foto de perfil (@usuario o tú)'],
     ['!hornycard', 'Tarjeta "horny" con la foto de perfil'],
     ['!itssostupid', 'Meme "it\'s so stupid" con texto (!itssostupid texto)'],
@@ -127,19 +127,19 @@ const CATEGORIES = [
     ['!pixel', 'Pixela tu foto de perfil (!pixel comentario)'],
     ['!ytcomment', 'Comentario falso de YouTube (!ytcomment texto)'],
     ['!txt', 'Escribe texto en un cristal empañado (!txt texto o responde a un mensaje)'],
-    ['!qc', 'Convierte un mensaje citado en sticker tipo chat (con foto de perfil); si citas un audio, sticker animado con sonido. Dueña: !qc +número "alias" mensaje (o responder a audio) para cualquier número'],
+    ['!qc', 'Convierte un mensaje citado en sticker tipo chat (con foto de perfil); si citas un audio, sticker animado con sonido. Con !qc +número "alias" mensaje se puede usar con cualquier número'],
   ] },
-  { key: 'grupo', title: '👥 Grupo (admins)', items: [
+  { key: 'grupo', title: 'Grupo', items: [
     ['!tagall', 'Menciona a todos (con texto opcional)'],
     ['!hidetag', 'Menciona a todos sin mostrar la lista'],
     ['!promote', 'Hace admin a @usuario'],
-    ['!demote', 'Quita admin a @usuario (no owners ni VIP)'],
+    ['!demote', 'Quita admin a @usuario'],
     ['!infogrupo', 'Información del grupo'],
     ['!bienvenida', 'on / off / texto <mensaje> / ver (usa {user} y {grupo})'],
     ['!despedida', 'on / off / texto <mensaje> / ver (usa {user} y {grupo})'],
-    ['!autorespuesta', 'palabra | respuesta · del <palabra> · list (admins)'],
+    ['!autorespuesta', 'palabra | respuesta, del <palabra>, list'],
   ] },
-  { key: 'economia', title: '💰 Economía', items: [
+  { key: 'economia', title: 'Economía', items: [
     ['!economy on/off', 'Activa la economía en el grupo (admins; apagada por defecto)'],
     ['!bal', 'Cartera y banco (alias !balance, !wallet)'],
     ['!dep <cantidad|all>', 'Mete dinero de la cartera al banco (alias !deposit)'],
@@ -163,7 +163,7 @@ const CATEGORIES = [
     ['!dice <cantidad>', 'Tira un dado contra el bot (alias !dado)'],
   ] },
 
-  { key: 'gacha', title: '🎴 Gacha', items: [
+  { key: 'gacha', title: 'Gacha', items: [
     ['!rw', 'Gira la ruleta y sale una waifu de AniList (alias !rollwaifu), cada 5 min'],
     ['!rg', 'Gira la ruleta y sale un videojuego de RAWG para coleccionar (alias !rollgame), cada 5 min'],
     ['!c', 'Responde al !rw o !rg para reclamar el resultado (alias !claim). Waifus y juegos tienen cooldown de 5 min cada uno'],
@@ -177,16 +177,16 @@ const CATEGORIES = [
     ['!ainfo <fuente>', 'Lista los personajes de una misma obra del grupo, del mayor valor al menor'],
     ['!winfo <nombre>', 'Vista previa de una waifu, sin posibilidad de reclamarla'],
     ['!wimage <nombre>', 'Busca en AniList el personaje con nombre más parecido y muestra su vista previa'],
-    ['!gacha del <nombre>', 'Owner: borra un personaje personalizado del gacha en todos los grupos'],
-    ['!gacha edit <nombre> <campo> <valor>', 'Owner: cambia nombre, fuente, valor, genero o probabilidad (1/N) de un personalizado'],
-    ['!gacha ajustar', 'Owner: pasa a 1/500 los personajes personalizados con probabilidad menor a 1/150'],
-    ['!gacha reset', 'Owner principal: reinicia el progreso del gacha en este grupo (dueños, valores, cooldowns)'],
-    ['!gacha restore', 'Owner principal: deshace el último !gacha reset del grupo'],
+    ['!gacha del <nombre>', 'Borra un personaje personalizado del gacha en todos los grupos'],
+    ['!gacha edit <nombre> <campo> <valor>', 'Cambia nombre, fuente, valor, genero o probabilidad (1/N) de un personalizado'],
+    ['!gacha ajustar', 'Pasa a 1/500 los personajes personalizados con probabilidad menor a 1/150'],
+    ['!gacha reset', 'Reinicia el progreso del gacha en este grupo (dueños, valores, cooldowns)'],
+    ['!gacha restore', 'Deshace el último !gacha reset del grupo'],
     ['!gacha probs', 'Muestra el nombre y la probabilidad (1/N) de cada personaje personalizado'],
     ['!gacha on/off', 'Admins: activa o apaga el gacha en este grupo (apagado por defecto)'],
   ] },
-  { key: 'diversion', title: '🎉 Diversión', items: [
-    ['!puertas [meta]', 'Juego de 2 jugadores: gana quien llega antes a la meta de vidas (1-50, por defecto 10). Owners y VIP gestionan las situaciones'],
+  { key: 'diversion', title: 'Diversión', items: [
+    ['!puertas [meta]', 'Juego de 2 jugadores: gana quien llega antes a la meta de vidas (1-50, por defecto 10)'],
     ['!dado', 'Tira un dado (!dado [caras])'],
     ['!moneda', 'Cara o cruz'],
     ['!8ball', 'Bola mágica: !8ball <pregunta>'],
@@ -196,68 +196,69 @@ const CATEGORIES = [
     ['!qr', 'Genera un código QR de un texto o enlace'],
     ['!recordar', 'Recordatorio: !recordar 10m <texto> (máx. 7d)'],
   ] },
-  { key: 'utilidades', title: '⚙️ Utilidades', items: [
-    ['!blockcmd', 'Bloquea un comando en el grupo (solo creadora)'],
+  { key: 'utilidades', title: 'Utilidades', items: [
+    ['!blockcmd', 'Bloquea un comando en el grupo'],
     ['!unblockcmd', 'Desbloquea un comando en el grupo'],
     ['!blockcmdlist', 'Lista los comandos bloqueados'],
-    ['!setmod', 'Define el bot de moderación que lee !warnlimit (solo creadora; off = quitar)'],
-    ['!warnlimit', 'Expulsa al llegar a N advertencias del bot de moderación (número | off; solo creadora)'],
-    ['!record', 'Graba los mensajes del grupo y envía un .txt al parar (start | stop; solo creadora)'],
-    ['!staff', 'Lista dueña principal, owners, VIP y VIP temporales con tiempo restante (solo creadora)'],
-    ['!cowners', 'Lista los comandos exclusivos de owner (owners)'],
+    ['!setmod', 'Define el bot de moderación que lee !warnlimit (off = quitar)'],
+    ['!warnlimit', 'Expulsa al llegar a N advertencias del bot de moderación (número | off)'],
+    ['!record', 'Graba los mensajes del grupo y envía un .txt al parar (start | stop)'],
+    ['!staff', 'Lista la dueña, owners, VIP y VIP temporales con tiempo restante'],
+    ['!cowners', 'Lista los comandos exclusivos de owner'],
     ['!programar', 'Programa apertura/cierre del grupo'],
     ['!delprogramar', 'Elimina una programación'],
-    ['!cooldown', 'Quita el cooldown de buscaminas (solo creadora)'],
+    ['!cooldown', 'Quita el cooldown de buscaminas'],
     ['!ping', 'Comprueba si el bot responde'],
     ['!menu', 'Este menú'],
     ['!lyrics <canción> <artista>', 'Busca la letra de una canción (alias !letra)'],
   ] },
-  { key: 'ia', title: '🧠 IA y HD', items: [
+  { key: 'ia', title: 'IA y HD', items: [
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
     ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],
     ['!distorsion', 'Distorsiona imagen, vídeo o sticker como en mala calidad y satura el audio (responde; nivel 1-10, 10 = peor)'],
-    ['!noviewoncesteal', 'Evita que otros usen .s/#s/!s en imágenes de ver una vez y borra su sticker (admins; on/off)'],
-    ['!onlyadmin', 'El bot solo responde a los admins en el grupo (admins; on/off, apagado por defecto)'],
-    ['!onlyviewonce', 'Borra las fotos y vídeos que no sean de ver una vez en el grupo (admins; on/off, apagado por defecto)'],
+    ['!noviewoncesteal', 'Evita que otros usen .s/#s/!s en imágenes de ver una vez y borra su sticker (on/off)'],
+    ['!onlyadmin', 'El bot solo responde a los admins en el grupo (on/off, apagado por defecto)'],
+    ['!onlyviewonce', 'Borra las fotos y vídeos que no sean de ver una vez en el grupo (on/off, apagado por defecto)'],
   ] },
-  { key: 'interacciones', title: '💞 Interacciones', items: INTERACCIONES.map(i => [`!${i.key} @usuario`, `!${i.alias} @usuario · ${i.g}`]) },
+  { key: 'interacciones', title: 'Interacciones', items: INTERACCIONES.map(i => [`!${i.key} @usuario`, `!${i.alias} @usuario, ${i.g}`]) },
 ];
 
 const findCategory = key => CATEGORIES.find(c => c.key === key);
 
 const PARAMS_TEXT = `*Comandos con parámetros*
 
-!kick @usuario — saca a alguien
-!warn @usuario — advertencia (3 y se va)
-!mute @usuario — silencia a alguien
-!unmute @usuario — desilencia
-!delmsg @usuario [tiempo] — borra sus mensajes (ej. !delmsg @usuario 1h)
-!mutec @usuario [tiempo] — silencia en toda la comunidad
-!unmutec @usuario — quita el silencio de comunidad
-!banbot @usuario [tiempo] — ignora sus comandos del bot en este grupo; !banbot list; !banbot unban @usuario
-!banbotc @usuario [tiempo] — igual, en toda la comunidad (solo owners); !banbotc list; !banbotc unban @usuario
-!banword @usuario palabras — prohíbe palabras
-!unbanword @usuario — quita prohibiciones
-!bansticker (responder sticker) — prohíbe sticker (owners: sin ámbito = este grupo; "comunidad" = grupos de la comunidad; "global" = todos; "nowarn" = sin #warn)
-!unbansticker (responder sticker) — lo quita (solo dueña)
-!banaudio (responder sticker o audio) — prohíbe solo el audio ("global" = todos los grupos)
-!unbanaudio (responder sticker o audio) — quita el baneo de audio
-!stickerwarns on|off — activa/desactiva los #warn por stickers baneados en el grupo
-!addcmd !comando (responder sticker) — registra sticker
-!delcmd (responder sticker) — elimina comando
-A1 e — excava la casilla A1 (durante una partida)
-A1 b — pone o quita bandera (durante una partida)
-A1e B2e C3b — varias jugadas en un mensaje
-!buscaminas multi facil — multijugador por turnos (2 a 4)
-!cooldown @usuario off — quita cooldown de buscaminas (solo creadora)
-!ytcomment texto — comentario falso de YouTube
-!txt texto — escribe texto en la imagen (o responde a un mensaje)`;
+!kick @usuario: saca a alguien
+!warn @usuario: advertencia (3 y se va)
+!mute @usuario: silencia a alguien
+!unmute @usuario: desilencia
+!delmsg @usuario [tiempo]: borra sus mensajes (ej. !delmsg @usuario 1h)
+!mutec @usuario [tiempo]: silencia en toda la comunidad
+!unmutec @usuario: quita el silencio de comunidad
+!banbot @usuario [tiempo]: ignora sus comandos del bot en este grupo; !banbot list; !banbot unban @usuario
+!banbotc @usuario [tiempo]: igual, en toda la comunidad; !banbotc list; !banbotc unban @usuario
+!banword @usuario palabras: prohíbe palabras
+!unbanword @usuario: quita prohibiciones
+!bansticker (responder sticker): prohíbe sticker (ámbitos: grupo, "comunidad" o "global"; "nowarn" = sin #warn)
+!unbansticker (responder sticker): lo quita
+!banaudio (responder sticker o audio): prohíbe solo el audio ("global" = todos los grupos)
+!unbanaudio (responder sticker o audio): quita el baneo de audio
+!stickerwarns on|off: activa o desactiva los #warn por stickers baneados en el grupo
+!addcmd !comando (responder sticker): registra sticker
+!delcmd (responder sticker): elimina comando
+A1 e: excava la casilla A1 (durante una partida)
+A1 b: pone o quita bandera (durante una partida)
+A1e B2e C3b: varias jugadas en un mensaje
+!buscaminas multi facil: multijugador por turnos (2 a 4)
+!cooldown @usuario off: quita cooldown de buscaminas
+!ytcomment texto: comentario falso de YouTube
+!txt texto: escribe texto en la imagen (o responde a un mensaje)`;
 
 const mainBody = () =>
-  '📋 *Lista de comandos*\n\n' +
+  '*Lista de comandos*\n\n' +
   CATEGORIES.map(c => `${c.title} → !menu ${c.key}`).join('\n') + '\n\n' +
-  'Toca el botón para verlos por categoría 👇\n' +
+  'Elige una categoría con el botón.\n' +
   `Prefijo: ${U.getPrefix()}`;
+
 
 const categoryBody = c =>
   `*${c.title}*\n\n` + c.items.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n');
@@ -302,7 +303,7 @@ module.exports = {
 
     // Si no es la dueña, cae al menú normal sin revelar que existe
     if (arg === 'founder' && U.esPrincipalReal(senderJid, senderPn)) {
-      return reply({ text: U.aPrefijo(`🔐 *Comandos de la dueña*\n\n` + FOUNDER.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n')) });
+      return reply({ text: U.aPrefijo(`*Comandos principales*\n\n` + FOUNDER.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n')) });
     }
 
     const category = findCategory(arg);
