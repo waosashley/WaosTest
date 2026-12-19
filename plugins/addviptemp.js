@@ -11,7 +11,7 @@ module.exports = {
     const ms = durToken ? Mutes.parseDuracion(durToken) : null;
     if (!target || !ms) return reply({ text: 'Uso: !addviptemp @usuario <tiempo> (ej. 60s, 1h, 1d)' });
     if (U.esPrincipalReal(target)) return reply({ text: 'ℹ️ Esa persona ya es la dueña principal.' });
-    U.addTempOwner(await U.jidsDeUsuario(sock, target), ms);
+    U.addTempVip(await U.jidsDeUsuario(sock, target), ms);
     return reply({ text: `⏳ @${U.userNum(target)} es VIP temporal por ${Mutes.formatoRestante(ms)}.`, mentions: [target] });
   },
 };
