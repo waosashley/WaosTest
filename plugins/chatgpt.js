@@ -3,10 +3,9 @@ const { consultar } = require('../lib/stellarwa');
 module.exports = {
   name: 'chatgpt',
   public: true,
-  aliases: ['ia'],
   run: async ({ args, reply }) => {
     const pregunta = args.join(' ').trim();
-    if (!pregunta) return reply({ text: 'Uso: *!chatgpt <pregunta>* (o *!ia <pregunta>*)' });
+    if (!pregunta) return reply({ text: 'Uso: *!chatgpt <pregunta>*' });
 
     try {
       const { json } = await consultar('/ai/chatgpt', { text: pregunta });

@@ -64,6 +64,7 @@ const Hitos = require('./lib/hitos');
 const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
+const Historial = require('./lib/historial');
 const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
@@ -289,6 +290,10 @@ async function startBot() {
     if (!msg.message) return;
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
+    if (groupJid?.endsWith('@g.us') && text) {
+      try { Historial.registrar(groupJid, msg.key.fromMe ? 'Bot' : msg.pushName, text); }
+      catch (e) { console.error('[HISTORIAL]', e.message); }
+    }
     if (msg.key.fromMe) {
       if (groupJid?.endsWith('@g.us')) {
         try { Record.registrar(msg, groupJid, text, sock.user?.id); }
