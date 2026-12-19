@@ -254,15 +254,19 @@ A1e B2e C3b: varias jugadas en un mensaje
 !ytcomment texto: comentario falso de YouTube
 !txt texto: escribe texto en la imagen (o responde a un mensaje)`;
 
-const mainBody = () =>
-  '*Lista de comandos*\n\n' +
-  CATEGORIES.map(c => `${c.title} → !menu ${c.key}`).join('\n') + '\n\n' +
-  'Elige una categoría con el botón.\n' +
-  `Prefijo: ${U.getPrefix()}`;
+const ICONOS = { moderacion: '🛡️', filtros: '🚫', stickers: '🖼️', stickerscustom: '🎨', audio: '🎵', multimedia: '📥', juegos: '🎮', maker: '🛠️', grupo: '👥', economia: '💰', gacha: '🎴', diversion: '🎉', utilidades: '🧰', ia: '🤖', interacciones: '💬' };
+const icono = c => ICONOS[c.key] || '📁';
+const ENCABEZADO = t => `╔═══════════════════════╗\n   ${t}\n╚═══════════════════════╝`;
 
+const mainBody = () =>
+  `${ENCABEZADO('📜 LISTA DE COMANDOS')}\n\n` +
+  CATEGORIES.map(c => `${icono(c)} *${c.title}*\n   ╰➤ ${U.getPrefix()}menu ${c.key}`).join('\n\n') +
+  `\n\n⌨️ *Con parámetros*\n   ╰➤ ${U.getPrefix()}menu params\n\n✨ Prefijo: ${U.getPrefix()}`;
 
 const categoryBody = c =>
-  `*${c.title}*\n\n` + c.items.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n');
+  `${ENCABEZADO(`${icono(c)} ${c.title.toUpperCase()}`)}\n\n` +
+  c.items.map(([cmd, d]) => `▸ *${cmd}*\n   _${d}_`).join('\n\n') +
+  `\n\n🔙 Volver: ${U.getPrefix()}menu`;
 
 // Baileys 7.0.0-rc14: sendMessage no soporta listMessage/interactiveMessage,
 // así que se envía con relayMessage + nodo biz (single_select nativo).
@@ -309,23 +313,9 @@ module.exports = {
 
     const category = findCategory(arg);
     if (category) {
-      const rows = category.items.map(([cmd, d]) => ({ title: cmd, description: d, id: cmd }));
-      rows.push({ title: '🔙 Volver', description: 'Volver a las categorías', id: '!menu' });
-      return sendMenu({
-        sock, groupJid,
-        body: categoryBody(category),
-        buttonTitle: '📋 Elegir comando',
-        sections: [{ title: category.title, rows }],
-      });
+      return reply({ text: U.aPrefijo(categoryBody(category)) });
     }
 
-    const rows = CATEGORIES.map(c => ({ title: c.title, description: `${c.items.length} comandos`, id: `!menu ${c.key}` }));
-    rows.push({ title: '⌨️ Con parámetros', description: 'Comandos que llevan @usuario u otros datos', id: '!menu params' });
-    return sendMenu({
-      sock, groupJid,
-      body: mainBody(),
-      buttonTitle: '📖 Ver categorías',
-      sections: [{ title: 'Categorías', rows }],
-    });
+    return reply({ text: U.aPrefijo(mainBody()) });
   },
 };
