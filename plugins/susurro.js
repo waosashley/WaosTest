@@ -16,7 +16,9 @@ module.exports = {
     }
     const objetivo = U.getMentionedJid(msg);
     const texto = commandText.replace(/^\S+\s*/, '').replace(/^@\S+\s*/, '').trim();
-    const citado = U.getQuotedMedia(msg);
+    const ctx = msg.message?.extendedTextMessage?.contextInfo;
+    const qStickerConAudio = ctx?.quotedMessage?.audioStickerMessage?.message?.stickerMessage;
+    const citado = qStickerConAudio ? { type: 'sticker', media: qStickerConAudio } : U.getQuotedMedia(msg);
     if (!objetivo || (!texto && !citado)) return reply({ text: 'Uso: !susurro @usuario <texto> (o responde a un medio)' });
     const contenido = citado ? { [`${citado.type}Message`]: citado.media } : { extendedTextMessage: { text: texto } };
     try {
@@ -25,7 +27,6 @@ module.exports = {
       console.error('[SUSURRO]', e.message);
       return reply({ text: '❌' });
     }
-    const ctx = msg.message?.extendedTextMessage?.contextInfo;
     const borrar = [{ remoteJid: groupJid, fromMe: false, id: msg.key.id, participant: msg.key.participant }];
     if (citado && ctx?.stanzaId) borrar.push({ remoteJid: groupJid, fromMe: false, id: ctx.stanzaId, participant: ctx.participant });
     for (const key of borrar) await sock.sendMessage(groupJid, { delete: key }).catch(() => {});
