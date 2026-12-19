@@ -9,13 +9,7 @@ module.exports = {
     const texto = commandText.replace(/^\S+\s*/, '').replace(/^@\S+\s*/, '').trim();
     if (!objetivo || !texto) return reply({ text: 'Uso: !susurro @usuario <texto>' });
     try {
-      await U.relayPrivadoEnGrupo(sock, groupJid, objetivo, {
-        viewOnceMessageV2Extension: {
-          message: {
-            extendedTextMessage: { text: texto, viewOnce: true },
-          },
-        },
-      });
+      await U.relayPrivadoEnGrupo(sock, groupJid, objetivo, { extendedTextMessage: { text: texto } });
     } catch (e) {
       console.error('[SUSURRO]', e.message);
       return reply({ text: '❌' });
