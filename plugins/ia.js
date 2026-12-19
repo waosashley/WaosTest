@@ -17,6 +17,31 @@ function construirPrompt(grupo, preguntante, admins, mensajes) {
   ].join('\n');
 }
 
+// IDs de los mensajes que la IA ha enviado; las respuestas a estos mensajes también se contestan
+const respuestasIA = new Set();
+const MAX_RESPUESTAS = 1000;
+
+function recordarRespuesta(id) {
+  if (!id) return;
+  respuestasIA.add(id);
+  if (respuestasIA.size > MAX_RESPUESTAS) respuestasIA.delete(respuestasIA.values().next().value);
+}
+
+async function preguntar({ sock, groupJid, senderJid, pregunta }) {
+  const meta = await sock.groupMetadata(groupJid);
+  const admins = [];
+  for (const p of meta.participants.filter(p => p.admin)) {
+    admins.push(await Nombres.obtener(sock, p.id) || U.userNum(p.id));
+  }
+  const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
+
+  const sinHistorial = construirPrompt(meta.subject, preguntante, admins, '');
+  const mensajes = Historial.recientes(groupJid, MAX_HISTORIAL - sinHistorial.length);
+  const prompt = construirPrompt(meta.subject, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)');
+
+  return (await gptPrompt(prompt, pregunta)).slice(0, 4000);
+}
+
 module.exports = {
   name: 'ia',
   public: true,
@@ -26,22 +51,18 @@ module.exports = {
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia solo funciona en grupos.' });
 
     try {
-      const meta = await sock.groupMetadata(groupJid);
-      const admins = [];
-      for (const p of meta.participants.filter(p => p.admin)) {
-        admins.push(await Nombres.obtener(sock, p.id) || U.userNum(p.id));
-      }
-      const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
-
-      const sinHistorial = construirPrompt(meta.subject, preguntante, admins, '');
-      const mensajes = Historial.recientes(groupJid, MAX_HISTORIAL - sinHistorial.length);
-      const prompt = construirPrompt(meta.subject, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)');
-
-      const respuesta = await gptPrompt(prompt, pregunta);
-      return reply({ text: respuesta.slice(0, 4000) });
+      const enviado = await reply({ text: await preguntar({ sock, groupJid, senderJid, pregunta }) });
+      recordarRespuesta(enviado?.key?.id);
     } catch (e) {
       console.error('[IA]', e.message);
       await reply({ text: `❌ !ia falló: ${e.message}` });
     }
+  },
+  esRespuestaIA: id => !!id && respuestasIA.has(id),
+  responderCita: async ({ sock, groupJid, senderJid, texto, reply }) => {
+    const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
+    if (!pregunta) return;
+    const enviado = await reply({ text: await preguntar({ sock, groupJid, senderJid, pregunta }) });
+    recordarRespuesta(enviado?.key?.id);
   },
 };

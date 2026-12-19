@@ -65,6 +65,7 @@ const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
 const Historial = require('./lib/historial');
+const IA = require('./plugins/ia');
 const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
@@ -543,7 +544,15 @@ async function startBot() {
     }
 
     if (!commandText && U.esComando(text)) commandText = U.normalizarComando(text);
-    if (!commandText) return;
+    if (!commandText) {
+      const citada = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
+      if (groupJid?.endsWith('@g.us') && IA.esRespuestaIA(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt)) {
+        const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
+        try { await IA.responderCita({ sock, groupJid, senderJid, texto: text, reply }); }
+        catch (e) { console.error('[IA-CITA]', e.message); }
+      }
+      return;
+    }
 
     const command = commandText.slice(1).split(' ')[0].toLowerCase();
     const args = commandText.slice(1).split(' ').slice(1);
