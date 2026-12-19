@@ -3,8 +3,8 @@ const Historial = require('../lib/historial');
 const Nombres = require('../lib/nombres');
 const U = require('../lib/utils');
 
-// La API de Stellarwa responde 414 con URLs de ~8 KB; se deja margen bajo ese límite
-const LIMITE_URL = 7500;
+// Límite del historial en el prompt: el POST aguanta ~100000 caracteres; se deja mucho margen
+const MAX_HISTORIAL = 20000;
 const MAX_PREGUNTA = 1000;
 
 function construirPrompt(grupo, preguntante, admins, mensajes) {
@@ -34,8 +34,7 @@ module.exports = {
       const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
 
       const sinHistorial = construirPrompt(meta.subject, preguntante, admins, '');
-      const presupuesto = LIMITE_URL - new URLSearchParams({ text: pregunta, prompt: sinHistorial, key: process.env.STELLARWA_KEY || '' }).toString().length;
-      const mensajes = Historial.recientes(groupJid, presupuesto);
+      const mensajes = Historial.recientes(groupJid, MAX_HISTORIAL - sinHistorial.length);
       const prompt = construirPrompt(meta.subject, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)');
 
       const respuesta = await gptPrompt(prompt, pregunta);
