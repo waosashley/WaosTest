@@ -298,6 +298,10 @@ async function startBot() {
     }
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
     if (groupJid?.endsWith('@g.us')) MensajesDia.registrar(groupJid);
+    if (groupJid?.endsWith('@g.us') && Only.hayEspejo(groupJid)) {
+      try { await Only.reenviarGrupo(sock, msg, groupJid); }
+      catch (e) { console.error('[SUSURRO-ESPEJO]', e.message); }
+    }
     const esGrupo = groupJid?.endsWith('@g.us');
     Nombres.registrar([msg.key.participant, msg.key.participantAlt, !esGrupo && groupJid, msg.key.remoteJidAlt], msg.pushName);
     if (groupJid?.endsWith('@g.us')) {
