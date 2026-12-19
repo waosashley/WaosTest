@@ -7,7 +7,7 @@ function replacer(_, valor) {
 
 module.exports = {
   name: 'this',
-  run: async ({ sock, msg, groupJid, senderJid, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, destinoPrivado, reply }) => {
     const ctx = msg.message?.extendedTextMessage?.contextInfo
       || msg.message?.interactiveResponseMessage?.contextInfo;
     const q = ctx?.quotedMessage;
@@ -32,7 +32,7 @@ module.exports = {
     const buffer = Buffer.from(lineas.join('\n'), 'utf8');
 
     try {
-      await sock.sendMessage(senderJid, {
+      await sock.sendMessage(destinoPrivado || senderJid, {
         document: buffer,
         mimetype: 'text/plain',
         fileName: `this-${Date.now()}.txt`,
