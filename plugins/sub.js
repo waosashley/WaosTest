@@ -6,7 +6,6 @@ const USO = 'Uso: !sub add @usuario · !sub del @usuario · !sub list';
 // Solo la dueña (y owners) gestionan quién puede usar los comandos del subbot. Es global.
 module.exports = {
   name: 'sub',
-  aliases: ['subbot'],
   run: async ({ sock, msg, groupJid, senderJid, senderPn, args, getTarget, reply }) => {
     if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña puede usar este comando.' });
     const accion = (args[0] || 'list').toLowerCase();
