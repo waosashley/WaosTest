@@ -1,0 +1,25 @@
+{
+  "120363431010613366@g.us": {
+    "on": true,
+    "usuarios": {
+      "30395936559146": {
+        "wallet": 64762,
+        "bank": 0,
+        "inv": {},
+        "ultimoTrabajo": 1797272052555,
+        "ultimoMendigar": 0,
+        "ultimoCrimen": 1797272105827,
+        "ultimoArriesgado": 1797272078825,
+        "ultimoRobo": 0,
+        "ultimoDiario": 1797265688328,
+        "rachaDiaria": 1,
+        "ultimoSemanal": 0,
+        "rachaSemanal": 0,
+        "ultimoMensual": 0,
+        "escudoActivo": false,
+        "ganzuaActiva": false,
+        "nombre": "WAOS"
+      }
+    }
+  }
+}

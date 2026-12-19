@@ -1,0 +1,42 @@
+{
+  "risasshizuko": {
+    "nombre": "risasshizuko",
+    "audios": [
+      {
+        "nombre": "Risa1",
+        "archivo": "117af33c-5c65-425c-8954-6e2159905524.ogg",
+        "mimetype": "audio/ogg; codecs=opus"
+      },
+      {
+        "nombre": "Risa2",
+        "archivo": "27434735-75f0-4f9a-8b96-f17ed2a4339f.ogg",
+        "mimetype": "audio/ogg; codecs=opus"
+      },
+      {
+        "nombre": "risa3",
+        "archivo": "ee701709-0d9b-495b-8af5-5d6bd5616939.ogg",
+        "mimetype": "audio/ogg; codecs=opus"
+      }
+    ]
+  },
+  "risa": {
+    "nombre": "risa",
+    "audios": [
+      {
+        "nombre": "mía bien xD",
+        "archivo": "07324ea2-6c74-441d-894c-cc688a18bfb0.ogg",
+        "mimetype": "audio/ogg; codecs=opus"
+      }
+    ]
+  },
+  "ashley": {
+    "nombre": "ashley",
+    "audios": [
+      {
+        "nombre": "mememench",
+        "archivo": "fc7281dd-de67-4cd3-9330-6ae435526319.ogg",
+        "mimetype": "audio/ogg; codecs=opus"
+      }
+    ]
+  }
+}

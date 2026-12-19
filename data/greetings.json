@@ -1,0 +1,8 @@
+{
+  "120363423184821309@g.us": {
+    "bienvenida": {
+      "on": false,
+      "texto": "👋 Bienvenido/a {user} a {grupo}!"
+    }
+  }
+}

@@ -1,0 +1,288 @@
+{
+  "siguiente": 49,
+  "situaciones": [
+    {
+      "id": 1,
+      "tipo": "positivo",
+      "texto": "Kenia te estaba esperando para continuar con tu partida no pierdes ninguna vida",
+      "vidas": 1
+    },
+    {
+      "id": 2,
+      "tipo": "negativo",
+      "texto": "ASHP̸̪̪̫͌͘̕P̴̡͙̘͋͝I̸͚̪͙̐̓̽E̴͕͙̻͊͐͝ te hizo /tp a la india al Rio Ganges, las infecciones eran tantas que perdiste 2 vidas",
+      "vidas": 2
+    },
+    {
+      "id": 3,
+      "tipo": "negativo",
+      "texto": "Entraste a la puerta equivocada en la que te esperó un caimán para devotarte, fuiste comido vivo",
+      "vidas": 1
+    },
+    {
+      "id": 4,
+      "tipo": "positivo",
+      "texto": "Entraste en la buena y encontraste una posición aumentadora de 2 vidas",
+      "vidas": 1
+    },
+    {
+      "id": 5,
+      "tipo": "negativo",
+      "texto": "Estás pendejo, perdiste vidas, pinche pendejo",
+      "vidas": 2
+    },
+    {
+      "id": 6,
+      "tipo": "positivo",
+      "texto": "Pum ahora eres peruano",
+      "vidas": 1
+    },
+    {
+      "id": 7,
+      "tipo": "positivo",
+      "texto": "Entraste a la puerta correcta y te encontraste con un árbol gigante y te dio una manzana que te recuperó una vida",
+      "vidas": 1
+    },
+    {
+      "id": 8,
+      "tipo": "positivo",
+      "texto": "Saliste en un curi de Punky_64 estabas enferm@ pero como eres famoso ahora un doctor recién graduado te atendió gratis y por suerte si lo logro obteniendo 1 vida",
+      "vidas": 1
+    },
+    {
+      "id": 10,
+      "tipo": "negativo",
+      "texto": "Te secuestraron y te llevaron a la casa de los famosos, perdiste 2 vidas por el aburrimiento",
+      "vidas": 2
+    },
+    {
+      "id": 12,
+      "tipo": "negativo",
+      "texto": "Estabas por detonar con Kenia pero se hechó agua caliente y el detonado fuiste tu, perdiendo una vida",
+      "vidas": 1
+    },
+    {
+      "id": 13,
+      "tipo": "negativo",
+      "texto": "Cruzaste la puerta y te encontraste con una tipa glicheada que te tiro un rayo y te hizo furro, fue tanta la humillación que perdiste una vida",
+      "vidas": 1
+    },
+    {
+      "id": 15,
+      "tipo": "negativo",
+      "texto": "Te visito el Rayo McQueen y te hizo cuchau dejándote cieg@ y perdiendo 1 vida",
+      "vidas": 1
+    },
+    {
+      "id": 16,
+      "tipo": "positivo",
+      "texto": "Misi te dió un Chocomilk que te elevó la vida",
+      "vidas": 2
+    },
+    {
+      "id": 17,
+      "tipo": "positivo",
+      "texto": "ROTOSCOPIA 🗣🔥🔥🔥",
+      "vidas": 2
+    },
+    {
+      "id": 18,
+      "tipo": "negativo",
+      "texto": "Te proyectaste con Antonio y ahora estás sad por pendej@",
+      "vidas": 1
+    },
+    {
+      "id": 19,
+      "tipo": "positivo",
+      "texto": "Cruzaste la puerta correcta y te encontraste con Monika que te dijo \"Nos vemos después~\" Desapareció y te curó",
+      "vidas": 1
+    },
+    {
+      "id": 20,
+      "tipo": "positivo",
+      "texto": "Ashley te contrató para traficar curis, al final te recompensó con 2 vidas",
+      "vidas": 2
+    },
+    {
+      "id": 22,
+      "tipo": "negativo",
+      "texto": "Se te fe la luz y ahora el 5 noches con Alfredo va por ti",
+      "vidas": 2,
+      "media": {
+        "archivo": "6f6ed746f5b0ca79.ogg",
+        "tipo": "audio",
+        "mimetype": "audio/ogg; codecs=opus"
+      }
+    },
+    {
+      "id": 23,
+      "tipo": "negativo",
+      "texto": "Entraste a una dimensión extraña y BlackHoleCat vio, fue a saludarte y te absorbió por accidente perdiendo 2 vidas",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 24,
+      "tipo": "negativo",
+      "texto": "Es una pena terrible, te cayó un meteorito mientras caminaba por la calle",
+      "vidas": 1,
+      "media": {
+        "archivo": "4dcc75ce1652c1b1.ogg",
+        "tipo": "audio",
+        "mimetype": "audio/ogg; codecs=opus"
+      }
+    },
+    {
+      "id": 25,
+      "tipo": "negativo",
+      "texto": "se oscureció todo y apareciste como un invocado en otro mundo, feliz isekai, extrañamente te llamas Pico 👀",
+      "vidas": 1,
+      "media": null
+    },
+    {
+      "id": 26,
+      "tipo": "negativo",
+      "texto": "Al abrir la puerta se oscureció todo y apareciste como un invocado en otro mundo, así perdiendo 1 vida en un isekai genérico",
+      "vidas": 1,
+      "media": null
+    },
+    {
+      "id": 27,
+      "tipo": "negativo",
+      "texto": "Pasaste por la puerta y te hicieron la de Jacinta",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 29,
+      "tipo": "positivo",
+      "texto": "te sentaste en la silla y te comiste el pastel",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 30,
+      "tipo": "positivo",
+      "texto": "Encontraste un pase VIP al cielo y te hiciste amigo del arcángel Miguel otorgándote así 2 vidas",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 31,
+      "tipo": "positivo",
+      "texto": "Cruzaste la puerta y fuiste reclutado por Fanny y Missi. Dejaron que vivieras en su club",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 33,
+      "tipo": "negativo",
+      "texto": "te mandaron a chambear con Saori perdiendo 2 vidas",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 34,
+      "tipo": "positivo",
+      "texto": "Encontraste un cine dónde están pasando el gameplay entero del GTA VII, terminaste la función con la mejor experiencia de tu vida ganando así 2 vidas",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 35,
+      "tipo": "positivo",
+      "texto": "empezaste a bailar cumbias con Natasha una persona pensó que eran mendigos y les tiro 1 vida",
+      "vidas": 1,
+      "media": null
+    },
+    {
+      "id": 36,
+      "tipo": "negativo",
+      "texto": "Le debías plata a Monica y te dió un escopetazo 2 vidas",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 37,
+      "tipo": "positivo",
+      "texto": "abriste una puerta con olor a carbón y un hincha de Boca te ofrece un choripan 2 vidas",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 38,
+      "tipo": "positivo",
+      "texto": "Entraste al patio de una prisión alienigena y ahora los presos te ven como un dios dándote así 2 vidas",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 40,
+      "tipo": "negativo",
+      "texto": "Entraste al estudio privado de Antonio mientras dibujaba y ahora eres su esclavo por toda la eternidad quitandote así 2 vidas",
+      "vidas": 2,
+      "media": null
+    },
+    {
+      "id": 42,
+      "tipo": "negativo",
+      "texto": "Hiciste competencia con un gato por ver quién bailaba mas chipi chipi chapa chapa y el gato ganó quitándote 1 vida",
+      "vidas": 1,
+      "media": {
+        "archivo": "dfb50d443efc31c9.webp",
+        "tipo": "sticker",
+        "mimetype": "image/webp"
+      }
+    },
+    {
+      "id": 43,
+      "tipo": "negativo",
+      "texto": "te encontraste con los corruptos Z y te golpearon sin parar",
+      "vidas": 1,
+      "media": null
+    },
+    {
+      "id": 44,
+      "tipo": "positivo",
+      "texto": "te encontraste con Verónica ella te ofrece unirte al fandom del p-club y te ofrece 2 vidas",
+      "vidas": 2,
+      "media": {
+        "archivo": "2c1b7058d66f6c56.webp",
+        "tipo": "sticker",
+        "mimetype": "image/webp"
+      }
+    },
+    {
+      "id": 45,
+      "tipo": "positivo",
+      "texto": "Deimos te conto que chika es la única animatronica que... Pero no pusiste atención, miraste al suelo y encontraste 1 vida tirada",
+      "vidas": 1,
+      "media": null
+    },
+    {
+      "id": 46,
+      "tipo": "positivo",
+      "texto": "encontraste el mango que se le perdió a Saori, se lo diste y ella te dió un manual de como escapar de latinoamerica ganando 1 vida",
+      "vidas": 1,
+      "media": {
+        "archivo": "affd678eab3691b1.webp",
+        "tipo": "sticker",
+        "mimetype": "image/webp"
+      }
+    },
+    {
+      "id": 47,
+      "tipo": "negativo",
+      "texto": "Te topaste con Mr. Cat y ahora eres su sirviente por toda su vida perdiendo así 1 vida",
+      "vidas": 1,
+      "media": null
+    },
+    {
+      "id": 48,
+      "tipo": "positivo",
+      "texto": "Te encontraste con mistel bist y te dio mil billones de dólares así consiguiendo vivir 2 vidas",
+      "vidas": 2,
+      "media": null
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "120363431010613366@g.us": {
+    "on": false,
+    "usuarios": {
+      "30395936559146": {
+        "saldo": 1458,
+        "banco": 0,
+        "ultimoDiario": 0,
+        "ultimoTrabajo": 1797186145331,
+        "ultimoRobo": 0,
+        "ultimoCrimen": 1797186149152,
+        "nombre": "WAOS"
+      },
+      "15466848366748": {
+        "saldo": 0,
+        "banco": 82,
+        "ultimoDiario": 0,
+        "ultimoTrabajo": 1797186118008,
+        "ultimoRobo": 0,
+        "ultimoCrimen": 0,
+        "nombre": "ꭑᨵᩚ𝗑𝗁ꪱ 𝗍𝗁𝖾ᩚ ᑯᨵᩚ𝗀𝗀𐔤"
+      }
+    }
+  },
+  "120363424391185753@g.us": {
+    "on": false,
+    "usuarios": {}
+  },
+  "120363424536060632@g.us": {
+    "on": true,
+    "usuarios": {
+      "30395936559146": {
+        "saldo": 269,
+        "banco": 128,
+        "ultimoDiario": 0,
+        "ultimoTrabajo": 1797217296123,
+        "ultimoRobo": 0,
+        "ultimoCrimen": 1797261963359,
+        "nombre": "WAOS"
+      },
+      "36559382438074": {
+        "saldo": 0,
+        "banco": 89,
+        "ultimoDiario": 0,
+        "ultimoTrabajo": 1797199032648,
+        "ultimoRobo": 0,
+        "ultimoCrimen": 1797199017219,
+        "nombre": "Anderzon 😶"
+      }
+    }
+  },
+  "120363414904467120@g.us": {
+    "on": true,
+    "usuarios": {
+      "30395936559146": {
+        "saldo": 85,
+        "banco": 0,
+        "ultimoDiario": 0,
+        "ultimoTrabajo": 1797190220121,
+        "ultimoRobo": 0,
+        "ultimoCrimen": 1797190227533,
+        "nombre": "WAOS"
+      }
+    }
+  },
+  "120363427431525962@g.us": {
+    "on": false,
+    "usuarios": {}
+  }
+}

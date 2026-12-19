@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "groupJid": "120363424536060632@g.us",
+    "action": "apertura",
+    "time": "10:00",
+    "countdown": false,
+    "tag": true,
+    "message": "Apuesten 🤑🗣️🔥",
+    "lastRun": "2026-12-19"
+  },
+  {
+    "id": 2,
+    "groupJid": "120363424536060632@g.us",
+    "action": "cierre",
+    "time": "11:00",
+    "countdown": true,
+    "tag": false,
+    "message": "Hoy no fio mañana si 🤑🗣️🔥",
+    "lastRun": "2026-12-19"
+  },
+  {
+    "id": 3,
+    "groupJid": "120363424536060632@g.us",
+    "action": "apertura",
+    "time": "16:00",
+    "countdown": false,
+    "tag": true,
+    "message": "[Inserte apuesta aquí]",
+    "lastRun": "2026-12-18"
+  },
+  {
+    "id": 4,
+    "groupJid": "120363424536060632@g.us",
+    "action": "cierre",
+    "time": "17:00",
+    "countdown": true,
+    "tag": false,
+    "message": "Dineron't? 🥀",
+    "lastRun": "2026-12-18"
+  },
+  {
+    "id": 5,
+    "groupJid": "120363424536060632@g.us",
+    "action": "apertura",
+    "time": "22:00",
+    "countdown": false,
+    "tag": true,
+    "message": "Apuesta nocturna? A poco crees que de noche hay más suerte XD",
+    "lastRun": "2026-12-18"
+  },
+  {
+    "id": 6,
+    "groupJid": "120363424536060632@g.us",
+    "action": "cierre",
+    "time": "23:00",
+    "countdown": true,
+    "tag": false,
+    "message": "Zzzzzzzz",
+    "lastRun": "2026-12-18"
+  }
+]
