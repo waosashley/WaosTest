@@ -4,15 +4,21 @@ const U = require('../lib/utils');
 module.exports = {
   name: 'susurro',
   run: async ({ sock, msg, groupJid, senderJid, senderPn, commandText, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: 'A1' });
     const objetivo = U.getMentionedJid(msg);
     const texto = commandText.replace(/^\S+\s*/, '').replace(/^@\S+\s*/, '').trim();
     if (!objetivo || !texto) return reply({ text: 'Uso: !susurro @usuario <texto>' });
     try {
-      await U.relayPrivadoEnGrupo(sock, groupJid, objetivo, { extendedTextMessage: { text: texto } });
+      await U.relayPrivadoEnGrupo(sock, groupJid, objetivo, {
+        viewOnceMessage: {
+          message: {
+            extendedTextMessage: { text: texto },
+          },
+        },
+      });
     } catch (e) {
       console.error('[SUSURRO]', e.message);
-      return reply({ text: '❌ No pude enviar el mensaje privado dentro del grupo.' });
+      return reply({ text: '❌' });
     }
   },
 };
