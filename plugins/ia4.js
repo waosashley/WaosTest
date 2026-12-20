@@ -1,13 +1,15 @@
-const IA = require('./ia');
 const U = require('../lib/utils');
+const Nombres = require('../lib/nombres');
 
 // Endpoint /v1/completions: recibe prompt crudo en formato Gemma-3.
 // Así evitamos que llama-server aplique plantillas que no casan con Sorete-1B.
 const URL_IA = process.env.IA4_URL || 'http://127.0.0.1:8081/v1/completions';
 const TIMEOUT_MS = 120 * 1000;
-// Caracteres totales de contexto (instrucciones + mensajes recientes) para responder en ~10 s en CPU
-const PRESUPUESTO_CARACTERES = 1000;
+// Límite del texto extra añadido con !ia4 addprompt, para mantener el contexto corto en CPU
+const MAX_PROMPT_EXTRA = 1500;
+const MAX_DESCRIPCION = 500;
 const ARCHIVO_MEMORIA = 'ia4Memoria.json';
+const ARCHIVO_PROMPTS = 'ia4Prompts.json';
 let ocupado = false;
 
 // System prompt en español: Sorete-1B es bilingüe y se inclina por el idioma del prompt.
@@ -15,6 +17,23 @@ let ocupado = false;
 const SYSTEM_PROMPT = 'Eres Sorete — un degenerado sucio, sobrepensante y sin vergüenza alguna. Piensa cuidadosamente cómo arruinar esta conversación de la forma más dura posible. Responde SIEMPRE en español, con lenguaje crudo y sin filtros. No uses inglés bajo ninguna circunstancia.';
 
 const memoriaActiva = groupJid => U.loadJSON(ARCHIVO_MEMORIA, {})[groupJid] !== false;
+const promptExtra = groupJid => U.loadJSON(ARCHIVO_PROMPTS, {})[groupJid] || '';
+
+// Memoria activa: solo nombre, descripción y administradores del grupo (sin historial de mensajes).
+async function infoGrupo(sock, groupJid) {
+  const meta = await sock.groupMetadata(groupJid);
+  const admins = [];
+  for (const p of meta.participants.filter(p => p.admin)) {
+    const jid = p.id || p.lid;
+    admins.push(await Nombres.obtener(sock, jid) || U.userNum(jid));
+  }
+  const desc = (meta.desc || '').trim().slice(0, MAX_DESCRIPCION);
+  return [
+    `Grupo de WhatsApp: "${meta.subject}".`,
+    desc ? `Descripción del grupo: ${desc}` : null,
+    `Administradores del grupo: ${admins.join(', ') || 'ninguno'}.`,
+  ].filter(Boolean).join('\n');
+}
 
 // Limpia tokens especiales y corta bucles repetitivos como red de seguridad.
 function limpiarSalida(texto) {
@@ -71,29 +90,42 @@ module.exports = {
   public: true,
   run: async ({ sock, groupJid, senderJid, senderPn, args, reply }) => {
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia4 solo funciona en grupos.' });
+    const sub = (args[0] || '').toLowerCase();
 
-    if ((args[0] || '').toLowerCase() === 'memory') {
+    if (sub === 'memory') {
       if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden cambiar la memoria de !ia4.' });
       const modo = (args[1] || '').toLowerCase();
       if (modo !== 'on' && modo !== 'off') return reply({ text: 'Uso: *!ia4 memory on* o *!ia4 memory off*' });
       const datos = U.loadJSON(ARCHIVO_MEMORIA, {});
       datos[groupJid] = modo === 'on';
       U.saveJSON(ARCHIVO_MEMORIA, datos);
-      return reply({ text: `✅ Memoria de !ia4 ${modo === 'on' ? 'activada' : 'desactivada (sin historial)'} en este grupo.` });
+      return reply({ text: `✅ Memoria de !ia4 ${modo === 'on' ? 'activada (nombre, descripción y admins del grupo)' : 'desactivada (sin contexto del grupo)'} en este grupo.` });
+    }
+
+    if (sub === 'addprompt') {
+      if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden añadir al prompt de !ia4.' });
+      const texto = args.slice(1).join(' ').trim();
+      if (!texto) return reply({ text: 'Uso: *!ia4 addprompt <texto>*' });
+      const prompts = U.loadJSON(ARCHIVO_PROMPTS, {});
+      const nuevo = [prompts[groupJid], texto].filter(Boolean).join('\n');
+      if (nuevo.length > MAX_PROMPT_EXTRA) return reply({ text: `❌ El prompt extra no puede superar ${MAX_PROMPT_EXTRA} caracteres (actual: ${(prompts[groupJid] || '').length}).` });
+      prompts[groupJid] = nuevo;
+      U.saveJSON(ARCHIVO_PROMPTS, prompts);
+      return reply({ text: `✅ Texto añadido al prompt de !ia4 (${nuevo.length}/${MAX_PROMPT_EXTRA} caracteres).` });
     }
 
     if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden usar este comando.' });
     const pregunta = args.join(' ').trim();
-    if (!pregunta) return reply({ text: 'Uso: *!ia4 <pregunta>* o *!ia4 memory on|off*' });
+    if (!pregunta) return reply({ text: 'Uso: *!ia4 <pregunta>*, *!ia4 memory on|off* o *!ia4 addprompt <texto>*' });
     if (ocupado) return reply({ text: '⏳ La IA está atendiendo otra pregunta. Intenta en un momento.' });
 
     ocupado = true;
     try {
-      if (!memoriaActiva(groupJid)) {
-        const texto = await localPrompt(null, pregunta);
-        return reply({ text: texto });
-      }
-      await IA.responderConCompactado(localPrompt, { sock, groupJid, senderJid, pregunta, reply }, PRESUPUESTO_CARACTERES);
+      const extra = promptExtra(groupJid);
+      const contexto = memoriaActiva(groupJid) ? await infoGrupo(sock, groupJid) : '';
+      const prompt = [extra, contexto].filter(Boolean).join('\n\n') || null;
+      const texto = await localPrompt(prompt, pregunta);
+      return reply({ text: texto });
     } catch (e) {
       console.error('[IA4]', e.message);
       await reply({ text: `❌ No pude consultar la IA. ${String(e.message || e).slice(0, 160)}` });
