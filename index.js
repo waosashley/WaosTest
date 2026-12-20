@@ -292,7 +292,7 @@ async function startBot() {
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us') && text) {
-      try { Historial.registrar(groupJid, msg.key.fromMe ? 'Bot' : msg.pushName, text); }
+      try { Historial.registrar(groupJid, msg.key.fromMe ? 'Bot' : msg.pushName, text, msg.key.fromMe ? null : U.userNum(U.getSenderJid(msg))); }
       catch (e) { console.error('[HISTORIAL]', e.message); }
     }
     if (msg.key.fromMe) {
