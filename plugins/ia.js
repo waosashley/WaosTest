@@ -260,6 +260,7 @@ module.exports = {
   },
   esRespuestaIA: id => !!id && respuestasIA.has(id),
   responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false, sinLimite: true }),
+  responderConCompactado: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false, sinLimite: false }),
   responderCita: async ({ sock, groupJid, senderJid, texto, reply }) => {
     const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
     if (!pregunta) return;
