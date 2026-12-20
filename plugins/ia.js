@@ -1,21 +1,54 @@
 const { gptPrompt } = require('../lib/stellarwa');
 const Historial = require('../lib/historial');
+const IaPerfiles = require('../lib/iaPerfiles');
 const Nombres = require('../lib/nombres');
 const U = require('../lib/utils');
 
 // Con texto variado la API deja de responder hacia 60000 caracteres; 40000 deja margen
 const MAX_HISTORIAL = 40000;
 const MAX_PREGUNTA = 1000;
+// Cuando el historial crudo supera LIMITE_CRUDO, los mensajes más antiguos (de CHUNK caracteres) se resumen y se archivan
+const LIMITE_CRUDO = 30000;
+const CHUNK = 10000;
+const MAX_RESUMEN = 6000;
+const MAX_RESUMENES = 12000;
 
-function construirPrompt(grupo, preguntante, admins, mensajes) {
-  return [
+function construirPrompt(grupo, preguntante, admins, mensajes, resumen = '') {
+  const lineas = [
     `Eres la IA de ${grupo}. Responde a ${preguntante} usando la información del historial.`,
     'Si la respuesta no está en los datos, dilo sin inventar.',
     'Para mencionar a alguien, escribe @ seguido de su nombre tal como aparece en los datos.',
     `Administradores del grupo: ${admins.join(', ') || 'ninguno'}.`,
-    'Mensajes recientes del grupo (de más antiguo a más reciente):',
-    mensajes,
+  ];
+  if (resumen) lineas.push('Resumen de mensajes anteriores (datos importantes ya archivados):', resumen);
+  lineas.push('Mensajes recientes del grupo (de más antiguo a más reciente):', mensajes);
+  return lineas.join('\n');
+}
+
+async function resumirMensajes(anterior, texto) {
+  const instrucciones = [
+    'Eres un asistente que mantiene la memoria de un grupo de WhatsApp.',
+    'Recibirás el resumen anterior (puede estar vacío) y mensajes nuevos que se van a archivar.',
+    'Devuelve un resumen actualizado que conserve los datos importantes: hechos, decisiones, acuerdos, planes, nombres, fechas, reglas y temas en curso.',
+    'Omite saludos, charla sin valor y mensajes repetidos.',
+    `Responde solo con el resumen, en máximo ${MAX_RESUMEN} caracteres.`,
   ].join('\n');
+  const entrada = `Resumen anterior:\n${anterior || '(vacío)'}\n\nMensajes a archivar:\n${texto}`;
+  const resultado = await gptPrompt(instrucciones, entrada);
+  return resultado.slice(0, MAX_RESUMEN);
+}
+
+// Archiva mensajes antiguos de cada fuente. Si falla la API, se sigue con los datos que hay.
+async function compactarFuentes(fuentes) {
+  for (const f of fuentes) {
+    try {
+      for (let i = 0; i < 5 && Historial.tamanoCrudo(f.jid) > LIMITE_CRUDO; i++) {
+        if (!await Historial.compactar(f.jid, CHUNK, resumirMensajes)) break;
+      }
+    } catch (e) {
+      console.error('[IA-RESUMEN]', e.message);
+    }
+  }
 }
 
 // IDs de los mensajes que la IA ha enviado (persistidos para sobrevivir reinicios); las respuestas a estos mensajes también se contestan
@@ -30,6 +63,11 @@ function recordarRespuesta(id) {
 }
 
 async function preguntar({ sock, groupJid, senderJid, pregunta }) {
+  const perfil = IaPerfiles.seleccionado();
+  if (perfil) {
+    return { texto: (await gptPrompt(perfil, pregunta)).slice(0, 4000), mentions: [] };
+  }
+
   const meta = await sock.groupMetadata(groupJid);
   const comunidad = await U.comunidadDe(sock, groupJid).catch(() => null);
   const todosGrupos = Object.values(await sock.groupFetchAllParticipating().catch(() => ({})));
@@ -52,9 +90,18 @@ async function preguntar({ sock, groupJid, senderJid, pregunta }) {
   });
   const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
 
-  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '');
+  await compactarFuentes(fuentes);
+  const resumenes = fuentes
+    .map(f => {
+      const r = Historial.leerResumen(f.jid).trim();
+      return r && (fuentes.length > 1 ? `[${f.nombre}] ${r}` : r);
+    })
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, MAX_RESUMENES);
+  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenes);
   const mensajes = Historial.recientes(fuentes, MAX_HISTORIAL - sinHistorial.length);
-  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)');
+  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenes);
 
   let texto = (await gptPrompt(prompt, pregunta)).slice(0, 4000);
   const mentions = [];
@@ -71,13 +118,83 @@ async function preguntar({ sock, groupJid, senderJid, pregunta }) {
   return { texto, mentions };
 }
 
+const MENSAJE_AYUDA = [
+  '*!ia <pregunta>* — pregunta a la IA',
+  '*!ia add <nombre>* — crea un perfil (envía el prompt en varios mensajes y termina con *!ia stop*)',
+  '*!ia extend <nombre>* — añade texto a un perfil (termina con *!ia stop*)',
+  '*!ia stop* — guarda el perfil en curso',
+  '*!ia list* — lista los perfiles',
+  '*!ia sel <nombre>* — usa ese perfil e ignora el historial (*!ia sel off* vuelve al historial)',
+  '*!ia del <nombre>* — borra un perfil',
+].join('\n');
+
+const SUBCOMANDOS_ADMIN = ['add', 'extend', 'stop', 'del', 'sel'];
+
+async function gestionar({ sub, args, groupJid, senderJid, isAdmin, reply }) {
+  if (sub === 'list') {
+    const lista = IaPerfiles.listar();
+    if (!lista.length) return reply({ text: 'No hay perfiles guardados.' });
+    const lineas = lista.map(p => `${p.seleccionado ? '🎯' : '•'} *${p.nombre}* (${p.caracteres} caracteres)`);
+    const activo = IaPerfiles.nombreSeleccionado();
+    return reply({ text: `📚 *Perfiles de !ia*\n${lineas.join('\n')}\n\n${activo ? `Activo: *${activo}*` : 'Modo historial (sin perfil activo).'}` });
+  }
+  if (!isAdmin) return reply({ text: '❌ Solo los admins pueden usar este comando.' });
+
+  if (sub === 'stop') {
+    const fin = IaPerfiles.terminarSesion(groupJid, senderJid);
+    if (!fin) return reply({ text: '❌ No tienes ninguna recolección de perfil en curso.' });
+    if (!fin.caracteres) return reply({ text: 'Recolección cancelada: no llegó ningún texto.' });
+    return reply({ text: `✅ Perfil *${fin.nombre}* guardado (${fin.caracteres} caracteres).` });
+  }
+
+  const nombre = args[1] || '';
+  if (sub === 'sel') {
+    if (!nombre) {
+      const activo = IaPerfiles.nombreSeleccionado();
+      return reply({ text: activo ? `🎯 Perfil activo: *${activo}*` : 'Modo historial (sin perfil activo).' });
+    }
+    if (['off', 'none'].includes(nombre.toLowerCase())) {
+      IaPerfiles.seleccionar(null);
+      return reply({ text: '✅ Perfil desactivado. !ia vuelve a usar el historial.' });
+    }
+    if (!IaPerfiles.obtener(nombre)) return reply({ text: `❌ No existe el perfil *${nombre}*.` });
+    IaPerfiles.seleccionar(nombre);
+    return reply({ text: `🎯 Perfil *${nombre}* activado. !ia ignora el historial mientras esté activo.` });
+  }
+
+  if (!nombre) return reply({ text: `Uso:\n${MENSAJE_AYUDA}` });
+  if (sub === 'add') {
+    if (!IaPerfiles.nombreValido(nombre)) return reply({ text: '❌ Nombre no válido: usa letras, números, _ o - (máx. 30) y no uses palabras reservadas.' });
+    if (IaPerfiles.obtener(nombre)) return reply({ text: `❌ Ya existe el perfil *${nombre}*. Usa *!ia extend ${nombre}* para añadir texto.` });
+    IaPerfiles.iniciarSesion(groupJid, senderJid, nombre, false);
+    return reply({ text: `📝 Envía el prompt de *${nombre}* en uno o varios mensajes. Termina con *!ia stop*.` });
+  }
+  if (sub === 'extend') {
+    const actual = IaPerfiles.obtener(nombre);
+    if (!actual) return reply({ text: `❌ No existe el perfil *${nombre}*.` });
+    IaPerfiles.iniciarSesion(groupJid, senderJid, nombre, true);
+    return reply({ text: `📝 Añade texto a *${nombre}* (ahora tiene ${actual.length} caracteres). Termina con *!ia stop*.` });
+  }
+  if (sub === 'del') {
+    if (!IaPerfiles.obtener(nombre)) return reply({ text: `❌ No existe el perfil *${nombre}*.` });
+    IaPerfiles.eliminar(nombre);
+    return reply({ text: `🗑️ Perfil *${nombre}* eliminado.` });
+  }
+}
+
 module.exports = {
   name: 'ia',
   public: true,
-  run: async ({ sock, groupJid, senderJid, args, reply }) => {
-    const pregunta = args.join(' ').trim().slice(0, MAX_PREGUNTA);
-    if (!pregunta) return reply({ text: 'Uso: *!ia <pregunta>* (funciona en grupos)' });
+  run: async ctx => {
+    const { sock, groupJid, senderJid, args, reply } = ctx;
+    const sub = (args[0] || '').toLowerCase();
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia solo funciona en grupos.' });
+    if (['list', ...SUBCOMANDOS_ADMIN].includes(sub)) {
+      return gestionar({ ...ctx, sub });
+    }
+
+    const pregunta = args.join(' ').trim().slice(0, MAX_PREGUNTA);
+    if (!pregunta) return reply({ text: `Uso:\n${MENSAJE_AYUDA}` });
 
     try {
       const { texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta });
@@ -88,6 +205,16 @@ module.exports = {
       await reply({ text: `❌ !ia falló: ${e.message}` });
     }
   },
+  // Recolecta el texto de quien tiene una sesión !ia add/extend activa. Devuelve true si el mensaje se consumió.
+  capturarPrompt: async ({ groupJid, senderJid, text, reply }) => {
+    if (!IaPerfiles.sesionActiva(groupJid, senderJid) || U.esComando(text)) return false;
+    const resultado = IaPerfiles.anadirTexto(groupJid, senderJid, text);
+    if (resultado.limite) {
+      const fin = IaPerfiles.terminarSesion(groupJid, senderJid);
+      await reply({ text: `⚠️ Se alcanzó el límite de ${IaPerfiles.MAX_PERFIL} caracteres. Perfil *${fin.nombre}* guardado.` });
+    }
+    return true;
+  },
   esRespuestaIA: id => !!id && respuestasIA.has(id),
   responderCita: async ({ sock, groupJid, senderJid, texto, reply }) => {
     const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
@@ -97,3 +224,4 @@ module.exports = {
     recordarRespuesta(enviado?.key?.id);
   },
 };
+
