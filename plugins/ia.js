@@ -164,10 +164,11 @@ const MENSAJE_AYUDA = [
   '*!ia stop* — guarda el perfil en curso',
   '*!ia list* — lista los perfiles',
   '*!ia sel <nombre>* — usa ese perfil e ignora el historial (*!ia sel off* vuelve al historial)',
+  '*!ia disable* — desactiva el perfil activo (vuelve al historial)',
   '*!ia del <nombre>* — borra un perfil',
 ].join('\n');
 
-const SUBCOMANDOS_ADMIN = ['add', 'extend', 'stop', 'del', 'sel'];
+const SUBCOMANDOS_ADMIN = ['add', 'extend', 'stop', 'del', 'sel', 'disable'];
 
 async function gestionar({ sub, args, groupJid, senderJid, isAdmin, reply }) {
   if (sub === 'list') {
@@ -178,6 +179,11 @@ async function gestionar({ sub, args, groupJid, senderJid, isAdmin, reply }) {
     return reply({ text: `📚 *Perfiles de !ia*\n${lineas.join('\n')}\n\n${activo ? `Activo: *${activo}*` : 'Modo historial (sin perfil activo).'}` });
   }
   if (!isAdmin) return reply({ text: '❌ Solo los admins pueden usar este comando.' });
+
+  if (sub === 'disable') {
+    IaPerfiles.seleccionar(null);
+    return reply({ text: '✅ Perfil desactivado. !ia vuelve a usar el historial.' });
+  }
 
   if (sub === 'stop') {
     const fin = IaPerfiles.terminarSesion(groupJid, senderJid);
