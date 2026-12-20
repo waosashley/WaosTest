@@ -8,13 +8,16 @@ const USO_DUENA = `${USO}\nDueña: *!download save <enlace>*, *!download list*, 
 const SUBCOMANDOS_DUENA = ['list', 'get', 'delete'];
 const MB = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
+// WhatsApp limita los videos enviados como video (64–100 MB); más grandes se envían como documento (hasta 2 GB)
+const LIMITE_VIDEO_BYTES = 64 * 1024 * 1024;
+
 // media: Buffer o { stream } (los archivos grandes se envían por stream para no cargarlos en RAM)
-async function enviarArchivo(sock, groupJid, msg, { media, nombre, mimetype, tipo }, { detalles = true } = {}) {
+async function enviarArchivo(sock, groupJid, msg, { media, nombre, mimetype, tipo, bytes = 0 }, { detalles = true } = {}) {
   const opciones = { quoted: msg };
   const caption = detalles ? `📎 ${nombre}` : undefined;
   if (tipo === 'audio') return sock.sendMessage(groupJid, { audio: media, mimetype }, opciones);
   if (tipo === 'image') return sock.sendMessage(groupJid, { image: media, caption }, opciones);
-  if (tipo === 'video') return sock.sendMessage(groupJid, { video: media, mimetype: mimetype.startsWith('video/') ? mimetype : 'video/mp4', caption }, opciones);
+  if (tipo === 'video' && bytes <= LIMITE_VIDEO_BYTES) return sock.sendMessage(groupJid, { video: media, mimetype: mimetype.startsWith('video/') ? mimetype : 'video/mp4', caption }, opciones);
   return sock.sendMessage(groupJid, { document: media, mimetype, fileName: detalles ? nombre : undefined, caption }, opciones);
 }
 
@@ -25,7 +28,7 @@ module.exports = {
     const enviarGuardado = (nombre, ruta, { mimetype, tipo }) => Procesos.seguir('descarga', { grupo: groupJid, usuario: senderJid, detalle: `enviando ${nombre}` }, async proceso => {
       proceso.verificar();
       proceso.actualizar(null, `enviando ${nombre}`);
-      return enviarArchivo(sock, groupJid, msg, { media: { stream: fs.createReadStream(ruta) }, nombre, mimetype, tipo });
+      return enviarArchivo(sock, groupJid, msg, { media: { stream: fs.createReadStream(ruta) }, nombre, mimetype, tipo, bytes: fs.statSync(ruta).size });
     }).catch(e => reply({ text: `❌ No pude enviar ${nombre}. ${String(e.message || e).slice(0, 160)}` }));
 
     const esDuena = U.esPrincipalReal(senderJid, senderPn);
@@ -75,7 +78,7 @@ module.exports = {
         temp = null;
         return reply({ text: `✅ Guardado como #${item.id}: ${item.nombre} (${item.tipo}, ${MB(item.bytes)}).\nEnviar con *!download get ${item.id}*.` });
       }
-      return await enviarArchivo(sock, groupJid, msg, { media: fs.readFileSync(temp.ruta), nombre: temp.nombre, mimetype: temp.mimetype, tipo: temp.tipo }, { detalles: false });
+      return await enviarArchivo(sock, groupJid, msg, { media: fs.readFileSync(temp.ruta), nombre: temp.nombre, mimetype: temp.mimetype, tipo: temp.tipo, bytes: temp.bytes }, { detalles: false });
     } catch (e) {
       const detalle = /unsupported url/i.test(e.message || '')
         ? 'Ese enlace no es de un sitio soportado (Facebook, TikTok, X/Twitter, Instagram…).'
