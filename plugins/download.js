@@ -26,9 +26,12 @@ module.exports = {
 
     if (sub === 'list') {
       const items = D.listar();
-      if (!items.length) return reply({ text: 'ℹ️ No hay archivos descargados.' });
-      const lineas = items.map(i => `#${i.id} ${i.nombre} (${i.tipo}, ${MB(i.bytes)})`);
-      return reply({ text: `📥 *Descargas*\n${lineas.join('\n')}` });
+      const externos = D.listarExternos();
+      if (!items.length && !externos.length) return reply({ text: 'ℹ️ No hay archivos descargados.' });
+      const secciones = [];
+      if (items.length) secciones.push(items.map(i => `#${i.id} ${i.nombre} (${i.tipo}, ${MB(i.bytes)})`).join('\n'));
+      if (externos.length) secciones.push(`📂 *En /root/Downloads*\n${externos.map(e => `• ${e.nombre} (${e.tipo}, ${MB(e.bytes)})`).join('\n')}`);
+      return reply({ text: `📥 *Descargas*\n${secciones.join('\n\n')}` });
     }
 
     if (sub === 'delete') {
