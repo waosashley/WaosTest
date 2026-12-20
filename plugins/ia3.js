@@ -1,3 +1,4 @@
+const IA = require('./ia');
 const U = require('../lib/utils');
 
 // Servidor llama.cpp local (API compatible con OpenAI) que corre con PM2
@@ -5,10 +6,32 @@ const URL_IA = process.env.IA3_URL || 'http://127.0.0.1:8080/v1/chat/completions
 const TIMEOUT_MS = 120 * 1000;
 let ocupado = false;
 
+// Backend con la misma firma que deepseekPrompt(prompt, texto) usada por !ia2
+async function localPrompt(prompt, texto) {
+  const res = await fetch(URL_IA, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messages: [{ role: 'system', content: prompt }, { role: 'user', content: texto }],
+      max_tokens: 1024,
+      temperature: 0.7,
+      chat_template_kwargs: { enable_thinking: false },
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error?.message || `servidor local respondió ${res.status}`);
+  const resultado = json?.choices?.[0]?.message?.content?.trim();
+  if (!resultado) throw new Error('la IA local no devolvió respuesta');
+  return resultado;
+}
+
 module.exports = {
   name: 'ia3',
-  run: async ({ senderJid, senderPn, args, reply }) => {
+  public: true,
+  run: async ({ sock, groupJid, senderJid, senderPn, args, reply }) => {
     if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden usar este comando.' });
+    if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia3 solo funciona en grupos.' });
 
     const pregunta = args.join(' ').trim();
     if (!pregunta) return reply({ text: 'Uso: *!ia3 <pregunta>*' });
@@ -16,20 +39,13 @@ module.exports = {
 
     ocupado = true;
     try {
-      const res = await fetch(URL_IA, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: pregunta }], max_tokens: 1024, temperature: 0.7, chat_template_kwargs: { enable_thinking: false } }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (!res.ok) throw new Error(`el servidor respondió ${res.status}`);
-      const data = await res.json();
-      const texto = data.choices?.[0]?.message?.content?.trim();
-      return reply({ text: texto || 'No obtuve respuesta.' });
+      await IA.responderConCompactado(localPrompt, { sock, groupJid, senderJid, pregunta, reply });
     } catch (e) {
-      return reply({ text: `❌ No pude consultar la IA. ${String(e.message || e).slice(0, 160)}` });
+      console.error('[IA3]', e.message);
+      await reply({ text: `❌ No pude consultar la IA. ${String(e.message || e).slice(0, 160)}` });
     } finally {
       ocupado = false;
     }
   },
 };
+
