@@ -9,7 +9,7 @@ const MAX_PREGUNTA = 1000;
 
 function construirPrompt(grupo, preguntante, admins, mensajes) {
   return [
-    `Eres la IA del grupo de WhatsApp "${grupo}". Responde a ${preguntante} usando la información de este grupo.`,
+    `Eres la IA de ${grupo}. Responde a ${preguntante} usando la información del historial.`,
     'Si la respuesta no está en los datos, dilo sin inventar.',
     'Para mencionar a alguien, escribe @ seguido de su nombre tal como aparece en los datos.',
     `Administradores del grupo: ${admins.join(', ') || 'ninguno'}.`,
@@ -31,6 +31,15 @@ function recordarRespuesta(id) {
 
 async function preguntar({ sock, groupJid, senderJid, pregunta }) {
   const meta = await sock.groupMetadata(groupJid);
+  const comunidad = await U.comunidadDe(sock, groupJid).catch(() => null);
+  const todosGrupos = Object.values(await sock.groupFetchAllParticipating().catch(() => ({})));
+  let descripcion = `el grupo de WhatsApp "${meta.subject}"`;
+  let fuentes = [{ jid: groupJid, nombre: meta.subject }];
+  if (comunidad) {
+    const nombreComunidad = todosGrupos.find(g => g.id === comunidad)?.subject || meta.subject;
+    descripcion = `la comunidad de WhatsApp "${nombreComunidad}" (mensajes de todos sus grupos)`;
+    fuentes = todosGrupos.filter(g => g.id === groupJid || g.linkedParent === comunidad).map(g => ({ jid: g.id, nombre: g.subject }));
+  }
   const participantes = [];
   for (const p of meta.participants) {
     const jid = p.id || p.lid;
@@ -43,9 +52,9 @@ async function preguntar({ sock, groupJid, senderJid, pregunta }) {
   });
   const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
 
-  const sinHistorial = construirPrompt(meta.subject, preguntante, admins, '');
-  const mensajes = Historial.recientes(groupJid, MAX_HISTORIAL - sinHistorial.length);
-  const prompt = construirPrompt(meta.subject, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)');
+  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '');
+  const mensajes = Historial.recientes(fuentes, MAX_HISTORIAL - sinHistorial.length);
+  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)');
 
   let texto = (await gptPrompt(prompt, pregunta)).slice(0, 4000);
   const mentions = [];
