@@ -5,6 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const U = require('./lib/utils');
 
+// Baileys escribe las subidas grandes en os.tmpdir(); se usa la carpeta temporal del bot para no llenar /tmp
+process.env.TMPDIR = U.TMP_DIR;
+
 // Comprueba si un JID (número o LID) corresponde a la owner. Ante la duda, protege.
 async function esOwnerEnGrupo(sock, groupJid, jid) {
   if (U.isBotOwner(jid)) return true;
