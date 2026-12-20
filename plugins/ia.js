@@ -62,10 +62,13 @@ function recordarRespuesta(id) {
   U.saveJSON('iaRespuestas.json', [...respuestasIA]);
 }
 
-async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt }) {
+// Con sinLimite no se recorta el texto ni el historial enviado a la IA
+const limitar = (texto, max, sinLimite) => (sinLimite ? texto : texto.slice(0, max));
+
+async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, sinLimite = false }) {
   const perfil = IaPerfiles.seleccionado();
   if (perfil) {
-    return { texto: (await ia(perfil, pregunta)).slice(0, 4000), mentions: [] };
+    return { texto: limitar(await ia(perfil, pregunta), 4000, sinLimite), mentions: [] };
   }
 
   const meta = await sock.groupMetadata(groupJid);
@@ -97,13 +100,13 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt }
       return r && (fuentes.length > 1 ? `[${f.nombre}] ${r}` : r);
     })
     .filter(Boolean)
-    .join('\n')
-    .slice(0, MAX_RESUMENES);
-  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenes);
-  const mensajes = Historial.recientes(fuentes, MAX_HISTORIAL - sinHistorial.length);
-  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenes);
+    .join('\n');
+  const resumenesLimitados = limitar(resumenes, MAX_RESUMENES, sinLimite);
+  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenesLimitados);
+  const mensajes = Historial.recientes(fuentes, sinLimite ? Infinity : MAX_HISTORIAL - sinHistorial.length);
+  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenesLimitados);
 
-  let texto = (await ia(prompt, pregunta)).slice(0, 4000);
+  let texto = limitar(await ia(prompt, pregunta), 4000, sinLimite);
   const mentions = [];
   const conteo = new Map();
   for (const x of participantes) conteo.set(x.nombre.toLowerCase(), (conteo.get(x.nombre.toLowerCase()) || 0) + 1);
@@ -139,14 +142,14 @@ async function buscarReproduccion(pregunta, ia) {
 
 // Responde a una pregunta: si pide una canción, ejecuta !playaudio; si no, contesta con la IA
 // "ia" es el backend de IA (por defecto Stellarwa). "citable" indica si las respuestas se pueden continuar respondiendo citándolas.
-async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, citable = true }) {
+async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, citable = true, sinLimite = false }) {
   const busqueda = await buscarReproduccion(pregunta, ia);
   if (busqueda) {
     await reply({ text: `🎵 Reproduciendo *${busqueda}*...` });
     const [ytmp3] = require('./ytmp').filter(p => p.name === 'ytmp3');
     return ytmp3.run({ args: [busqueda], reply });
   }
-  const { texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta, ia });
+  const { texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta, ia, sinLimite });
   const enviado = await reply({ text: texto, mentions });
   if (citable) recordarRespuesta(enviado?.key?.id);
 }
@@ -247,7 +250,7 @@ module.exports = {
     return true;
   },
   esRespuestaIA: id => !!id && respuestasIA.has(id),
-  responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false }),
+  responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false, sinLimite: true }),
   responderCita: async ({ sock, groupJid, senderJid, texto, reply }) => {
     const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
     if (!pregunta) return;

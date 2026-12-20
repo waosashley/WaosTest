@@ -9,7 +9,7 @@ module.exports = {
     const { sock, groupJid, senderJid, args, reply } = ctx;
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia2 solo funciona en grupos.' });
 
-    const pregunta = args.join(' ').trim().slice(0, 1000);
+    const pregunta = args.join(' ').trim();
     if (!pregunta) return reply({ text: 'Uso: *!ia2 <pregunta>*' });
 
     try {
