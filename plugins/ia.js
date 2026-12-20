@@ -93,8 +93,9 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, 
   });
   const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
 
-  await compactarFuentes(fuentes);
-  const resumenes = fuentes
+  // Con sinLimite (!ia2) se usa el historial completo sin resúmenes; !ia sigue con historial compactado
+  if (!sinLimite) await compactarFuentes(fuentes);
+  const resumenes = sinLimite ? '' : fuentes
     .map(f => {
       const r = Historial.leerResumen(f.jid).trim();
       return r && (fuentes.length > 1 ? `[${f.nombre}] ${r}` : r);
@@ -103,7 +104,9 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, 
     .join('\n');
   const resumenesLimitados = limitar(resumenes, MAX_RESUMENES, sinLimite);
   const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenesLimitados);
-  const mensajes = Historial.recientes(fuentes, sinLimite ? Infinity : MAX_HISTORIAL - sinHistorial.length);
+  const mensajes = sinLimite
+    ? Historial.recientes(fuentes, Infinity, true)
+    : Historial.recientes(fuentes, MAX_HISTORIAL - sinHistorial.length);
   const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenesLimitados);
 
   let texto = limitar(await ia(prompt, pregunta), 4000, sinLimite);
