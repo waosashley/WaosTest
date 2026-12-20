@@ -214,7 +214,7 @@ const CATEGORIES = [
     ['!lyrics <canción> <artista>', 'Busca la letra de una canción (alias !letra)'],
   ] },
   { key: 'ia', title: 'IA y HD', items: [
-    ['!ia <pregunta>', 'Responde con la IA usando el historial del grupo o el perfil activo (!ia add/sel/list)'],
+    ['!ia <pregunta>', 'Responde con la IA usando el historial del grupo o el perfil activo (!ia add/sel/list). Si pides "reproduce <canción>", envía el audio'],
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
     ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],
     ['!distorsion', 'Distorsiona imagen, vídeo o sticker como en mala calidad y satura el audio (responde; nivel 1-10, 10 = peor)'],

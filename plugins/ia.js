@@ -118,6 +118,38 @@ async function preguntar({ sock, groupJid, senderJid, pregunta }) {
   return { texto, mentions };
 }
 
+const PALABRAS_REPRODUCIR = /\b(reproduc\w*|pon(?:me|le|los)?|toca\w*|play|escuch\w*)\b/i;
+const INSTRUCCIONES_REPRODUCIR = [
+  'Decides si el usuario pide reproducir una canción o audio.',
+  'Si lo pide, indica la búsqueda exacta para encontrarla en YouTube (título y artista, sin la palabra "reproduce" ni otras órdenes).',
+  'Responde SOLO con JSON, sin texto extra: {"reproducir": true|false, "busqueda": "texto"}.',
+].join('\n');
+
+// Si la pregunta pide reproducir algo, devuelve la búsqueda para !playaudio; si no, null
+async function buscarReproduccion(pregunta) {
+  if (!PALABRAS_REPRODUCIR.test(pregunta)) return null;
+  const respuesta = await gptPrompt(INSTRUCCIONES_REPRODUCIR, pregunta);
+  const json = respuesta.match(/\{[\s\S]*\}/);
+  if (!json) return null;
+  try {
+    const { reproducir, busqueda } = JSON.parse(json[0]);
+    return reproducir && typeof busqueda === 'string' && busqueda.trim() ? busqueda.trim().slice(0, 200) : null;
+  } catch { return null; }
+}
+
+// Responde a una pregunta: si pide una canción, ejecuta !playaudio; si no, contesta con la IA
+async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply }) {
+  const busqueda = await buscarReproduccion(pregunta);
+  if (busqueda) {
+    await reply({ text: `🎵 Reproduciendo *${busqueda}*...` });
+    const [ytmp3] = require('./ytmp').filter(p => p.name === 'ytmp3');
+    return ytmp3.run({ args: [busqueda], reply });
+  }
+  const { texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta });
+  const enviado = await reply({ text: texto, mentions });
+  recordarRespuesta(enviado?.key?.id);
+}
+
 const MENSAJE_AYUDA = [
   '*!ia <pregunta>* — pregunta a la IA',
   '*!ia add <nombre>* — crea un perfil (envía el prompt en varios mensajes y termina con *!ia stop*)',
@@ -197,9 +229,7 @@ module.exports = {
     if (!pregunta) return reply({ text: `Uso:\n${MENSAJE_AYUDA}` });
 
     try {
-      const { texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta });
-      const enviado = await reply({ text: texto, mentions });
-      recordarRespuesta(enviado?.key?.id);
+      await responderPregunta({ sock, groupJid, senderJid, pregunta, reply });
     } catch (e) {
       console.error('[IA]', e.message);
       await reply({ text: `❌ !ia falló: ${e.message}` });
@@ -219,9 +249,7 @@ module.exports = {
   responderCita: async ({ sock, groupJid, senderJid, texto, reply }) => {
     const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
     if (!pregunta) return;
-    const { texto: respuesta, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta });
-    const enviado = await reply({ text: respuesta, mentions });
-    recordarRespuesta(enviado?.key?.id);
+    await responderPregunta({ sock, groupJid, senderJid, pregunta, reply });
   },
 };
 
