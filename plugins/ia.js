@@ -94,8 +94,8 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, 
   const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
 
   // Con sinLimite (!ia2) se usa el historial completo sin resúmenes; !ia sigue con historial compactado
-  if (!sinLimite && !presupuesto) await compactarFuentes(fuentes);
-  const resumenes = sinLimite || presupuesto ? '' : fuentes
+  if (!sinLimite && presupuesto === null) await compactarFuentes(fuentes);
+  const resumenes = sinLimite || presupuesto !== null ? '' : fuentes
     .map(f => {
       const r = Historial.leerResumen(f.jid).trim();
       return r && (fuentes.length > 1 ? `[${f.nombre}] ${r}` : r);

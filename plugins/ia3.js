@@ -6,7 +6,10 @@ const URL_IA = process.env.IA3_URL || 'http://127.0.0.1:8080/v1/chat/completions
 const TIMEOUT_MS = 120 * 1000;
 // Caracteres totales de contexto (instrucciones + mensajes recientes) para responder en ~10 s en CPU
 const PRESUPUESTO_CARACTERES = 1000;
+const ARCHIVO_MEMORIA = 'ia3Memoria.json';
 let ocupado = false;
+
+const memoriaActiva = groupJid => U.loadJSON(ARCHIVO_MEMORIA, {})[groupJid] !== false;
 
 // Backend con la misma firma que deepseekPrompt(prompt, texto) usada por !ia2
 async function localPrompt(prompt, texto) {
@@ -32,16 +35,27 @@ module.exports = {
   name: 'ia3',
   public: true,
   run: async ({ sock, groupJid, senderJid, senderPn, args, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden usar este comando.' });
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia3 solo funciona en grupos.' });
 
+    if ((args[0] || '').toLowerCase() === 'memory') {
+      if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden cambiar la memoria de !ia3.' });
+      const modo = (args[1] || '').toLowerCase();
+      if (modo !== 'on' && modo !== 'off') return reply({ text: 'Uso: *!ia3 memory on* o *!ia3 memory off*' });
+      const datos = U.loadJSON(ARCHIVO_MEMORIA, {});
+      datos[groupJid] = modo === 'on';
+      U.saveJSON(ARCHIVO_MEMORIA, datos);
+      return reply({ text: `✅ Memoria de !ia3 ${modo === 'on' ? 'activada' : 'desactivada (sin historial)'} en este grupo.` });
+    }
+
+    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden usar este comando.' });
     const pregunta = args.join(' ').trim();
-    if (!pregunta) return reply({ text: 'Uso: *!ia3 <pregunta>*' });
+    if (!pregunta) return reply({ text: 'Uso: *!ia3 <pregunta>* o *!ia3 memory on|off*' });
     if (ocupado) return reply({ text: '⏳ La IA está atendiendo otra pregunta. Intenta en un momento.' });
 
     ocupado = true;
     try {
-      await IA.responderConCompactado(localPrompt, { sock, groupJid, senderJid, pregunta, reply }, PRESUPUESTO_CARACTERES);
+      const presupuesto = memoriaActiva(groupJid) ? PRESUPUESTO_CARACTERES : 0;
+      await IA.responderConCompactado(localPrompt, { sock, groupJid, senderJid, pregunta, reply }, presupuesto);
     } catch (e) {
       console.error('[IA3]', e.message);
       await reply({ text: `❌ No pude consultar la IA. ${String(e.message || e).slice(0, 160)}` });
@@ -50,4 +64,5 @@ module.exports = {
     }
   },
 };
+
 
