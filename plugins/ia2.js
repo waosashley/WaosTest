@@ -1,4 +1,5 @@
 const IA = require('./ia');
+const U = require('../lib/utils');
 const { deepseekPrompt } = require('../lib/deepseek');
 
 // Misma IA y mismo contexto que !ia (historial del grupo y perfiles), pero con DeepSeek como backend
@@ -6,7 +7,8 @@ module.exports = {
   name: 'ia2',
   public: true,
   run: async ctx => {
-    const { sock, groupJid, senderJid, args, reply } = ctx;
+    const { sock, groupJid, senderJid, senderPn, args, reply } = ctx;
+    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 !ia2 es solo para owners y VIP.' });
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia2 solo funciona en grupos.' });
 
     const pregunta = args.join(' ').trim();
