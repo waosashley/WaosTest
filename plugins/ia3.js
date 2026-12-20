@@ -19,7 +19,7 @@ module.exports = {
       const res = await fetch(URL_IA, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [{ role: 'user', content: pregunta }], max_tokens: 512, temperature: 0.7 }),
+        body: JSON.stringify({ messages: [{ role: 'user', content: pregunta }], max_tokens: 1024, temperature: 0.7, chat_template_kwargs: { enable_thinking: false } }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`el servidor respondió ${res.status}`);
