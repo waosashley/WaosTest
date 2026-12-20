@@ -145,8 +145,8 @@ async function buscarReproduccion(pregunta, ia) {
 
 // Responde a una pregunta: si pide una canción, ejecuta !playaudio; si no, contesta con la IA
 // "ia" es el backend de IA (por defecto Stellarwa). "citable" indica si las respuestas se pueden continuar respondiendo citándolas.
-async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, citable = true, sinLimite = false }) {
-  const busqueda = await buscarReproduccion(pregunta, ia);
+async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, citable = true, sinLimite = false, reproducir = true }) {
+  const busqueda = reproducir ? await buscarReproduccion(pregunta, ia) : null;
   if (busqueda) {
     await reply({ text: `🎵 Reproduciendo *${busqueda}*...` });
     const [ytmp3] = require('./ytmp').filter(p => p.name === 'ytmp3');
@@ -260,7 +260,7 @@ module.exports = {
   },
   esRespuestaIA: id => !!id && respuestasIA.has(id),
   responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false, sinLimite: true }),
-  responderConCompactado: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false, sinLimite: false }),
+  responderConCompactado: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false, sinLimite: false, reproducir: false }),
   responderCita: async ({ sock, groupJid, senderJid, texto, reply }) => {
     const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
     if (!pregunta) return;
