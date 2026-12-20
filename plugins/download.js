@@ -30,7 +30,7 @@ module.exports = {
       if (!items.length && !externos.length) return reply({ text: 'ℹ️ No hay archivos descargados.' });
       const secciones = [];
       if (items.length) secciones.push(items.map(i => `#${i.id} ${i.nombre} (${i.tipo}, ${MB(i.bytes)})`).join('\n'));
-      if (externos.length) secciones.push(`📂 *En /root/Downloads*\n${externos.map(e => `• ${e.nombre} (${e.tipo}, ${MB(e.bytes)})`).join('\n')}`);
+      if (externos.length) secciones.push(`📂 *En /root/Downloads*\n${externos.map(e => `#${e.ref} ${e.nombre} (${e.tipo}, ${MB(e.bytes)})`).join('\n')}`);
       return reply({ text: `📥 *Descargas*\n${secciones.join('\n\n')}` });
     }
 
@@ -38,6 +38,12 @@ module.exports = {
       const id = Number(args[1]);
       if (!Number.isInteger(id) || !D.eliminar(id)) return reply({ text: 'Uso: !download delete <número de la lista>' });
       return reply({ text: `🗑️ Descarga #${id} eliminada.` });
+    }
+
+    if (sub === 'get' && /^r\d+$/i.test(args[1] || '')) {
+      const externo = D.obtenerExterno(args[1]);
+      if (!externo) return reply({ text: 'Uso: !download get <número de la lista>' });
+      return enviarArchivo(sock, groupJid, msg, { buffer: fs.readFileSync(externo.ruta), nombre: externo.nombre, mimetype: externo.mimetype, tipo: externo.tipo });
     }
 
     if (sub === 'get') {
