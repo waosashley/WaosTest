@@ -62,10 +62,10 @@ function recordarRespuesta(id) {
   U.saveJSON('iaRespuestas.json', [...respuestasIA]);
 }
 
-async function preguntar({ sock, groupJid, senderJid, pregunta }) {
+async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt }) {
   const perfil = IaPerfiles.seleccionado();
   if (perfil) {
-    return { texto: (await gptPrompt(perfil, pregunta)).slice(0, 4000), mentions: [] };
+    return { texto: (await ia(perfil, pregunta)).slice(0, 4000), mentions: [] };
   }
 
   const meta = await sock.groupMetadata(groupJid);
@@ -103,7 +103,7 @@ async function preguntar({ sock, groupJid, senderJid, pregunta }) {
   const mensajes = Historial.recientes(fuentes, MAX_HISTORIAL - sinHistorial.length);
   const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenes);
 
-  let texto = (await gptPrompt(prompt, pregunta)).slice(0, 4000);
+  let texto = (await ia(prompt, pregunta)).slice(0, 4000);
   const mentions = [];
   const conteo = new Map();
   for (const x of participantes) conteo.set(x.nombre.toLowerCase(), (conteo.get(x.nombre.toLowerCase()) || 0) + 1);
@@ -126,9 +126,9 @@ const INSTRUCCIONES_REPRODUCIR = [
 ].join('\n');
 
 // Si la pregunta pide reproducir algo, devuelve la búsqueda para !playaudio; si no, null
-async function buscarReproduccion(pregunta) {
+async function buscarReproduccion(pregunta, ia) {
   if (!PALABRAS_REPRODUCIR.test(pregunta)) return null;
-  const respuesta = await gptPrompt(INSTRUCCIONES_REPRODUCIR, pregunta);
+  const respuesta = await ia(INSTRUCCIONES_REPRODUCIR, pregunta);
   const json = respuesta.match(/\{[\s\S]*\}/);
   if (!json) return null;
   try {
@@ -138,16 +138,17 @@ async function buscarReproduccion(pregunta) {
 }
 
 // Responde a una pregunta: si pide una canción, ejecuta !playaudio; si no, contesta con la IA
-async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply }) {
-  const busqueda = await buscarReproduccion(pregunta);
+// "ia" es el backend de IA (por defecto Stellarwa). "citable" indica si las respuestas se pueden continuar respondiendo citándolas.
+async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, citable = true }) {
+  const busqueda = await buscarReproduccion(pregunta, ia);
   if (busqueda) {
     await reply({ text: `🎵 Reproduciendo *${busqueda}*...` });
     const [ytmp3] = require('./ytmp').filter(p => p.name === 'ytmp3');
     return ytmp3.run({ args: [busqueda], reply });
   }
-  const { texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta });
+  const { texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta, ia });
   const enviado = await reply({ text: texto, mentions });
-  recordarRespuesta(enviado?.key?.id);
+  if (citable) recordarRespuesta(enviado?.key?.id);
 }
 
 const MENSAJE_AYUDA = [
@@ -246,6 +247,7 @@ module.exports = {
     return true;
   },
   esRespuestaIA: id => !!id && respuestasIA.has(id),
+  responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false }),
   responderCita: async ({ sock, groupJid, senderJid, texto, reply }) => {
     const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
     if (!pregunta) return;
