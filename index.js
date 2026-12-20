@@ -523,6 +523,9 @@ async function startBot() {
     // Modo solo admins: se ignora a quien no es admin ni la dueña principal (la moderación ya se ejecutó)
     if (await OnlyAdmin.debeIgnorar(sock, msg, groupJid, senderJid)) return;
 
+    // Texto de un perfil !ia add/extend en curso: se guarda y no se procesa como mensaje normal
+    if (text && await IA.capturarPrompt({ groupJid, senderJid, text, reply: content => sock.sendMessage(groupJid, content) })) return;
+
     // Respuestas automáticas por palabra (solo mensajes que no son comandos)
     if (text && !U.esComando(text)) {
       try { await AutoReply.responder(sock, msg, groupJid, text); }
