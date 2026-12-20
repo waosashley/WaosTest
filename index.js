@@ -142,7 +142,10 @@ async function respaldarAudioBaneado(stickerMsg, mensaje, groupJid) {
 // Borra un sticker baneado (de cualquiera) y, si está configurado, avisa con #warn. La dueña y los admins quedan exentos del aviso.
 async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada, plantilla = U.STICKER_WARN_TEMPLATE) {
   if (Alertas.MODO_BORRADO === 'alerta' && plantilla === U.STICKER_WARN_TEMPLATE) {
-    return Alertas.borrarConAlerta(sock, msg, groupJid, senderJid, 'ha enviado este sticker y se borró porque está baneado');
+    // El botón solo aparece si el grupo permite #warn; al pulsarlo, !dwarn envía el #warn en el grupo de origen
+    const avisoPermitido = plantilla && entrada?.nowarn !== true && !U.stickerWarnsOff[groupJid];
+    const boton = avisoPermitido ? { display_text: '⚠️ Dar Warn', id: `!dwarn ${groupJid} ${senderJid}` } : null;
+    return Alertas.borrarConAlerta(sock, msg, groupJid, senderJid, 'ha enviado este sticker y se borró porque está baneado', boton);
   }
   try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[STICKER-DELETE]', e.message); }
   const sinAviso = entrada?.nowarn === true || U.stickerWarnsOff[groupJid];
