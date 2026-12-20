@@ -1,6 +1,7 @@
 const fs = require('fs');
 const U = require('../lib/utils');
 const D = require('../lib/descargas');
+const Procesos = require('../lib/procesos');
 
 const USO = 'Uso: *!download <enlace>* (Facebook, TikTok, X/Twitter, Instagram y más). Alias: *!tt*, *!fb*, *!ig*, *!x*. Sin guardar; la dueña puede usar *!download save <enlace>* para guardarlo.';
 const USO_DUENA = `${USO}\nDueña: *!download save <enlace>*, *!download list*, *!download get <número>*, *!download delete <número>*`;
@@ -43,14 +44,26 @@ module.exports = {
     if (sub === 'get' && /^r\d+$/i.test(args[1] || '')) {
       const externo = D.obtenerExterno(args[1]);
       if (!externo) return reply({ text: 'Uso: !download get <número de la lista>' });
-      return enviarArchivo(sock, groupJid, msg, { buffer: fs.readFileSync(externo.ruta), nombre: externo.nombre, mimetype: externo.mimetype, tipo: externo.tipo });
+      return Procesos.seguir('descarga', { grupo: groupJid, usuario: senderJid, detalle: `enviando ${externo.nombre}` }, async proceso => {
+        proceso.actualizar(0, `leyendo ${externo.nombre}`);
+        const buffer = fs.readFileSync(externo.ruta);
+        proceso.verificar();
+        proceso.actualizar(null, `enviando ${externo.nombre}`);
+        return enviarArchivo(sock, groupJid, msg, { buffer, nombre: externo.nombre, mimetype: externo.mimetype, tipo: externo.tipo });
+      });
     }
 
     if (sub === 'get') {
       const id = Number(args[1]);
       const item = Number.isInteger(id) ? D.obtener(id) : null;
       if (!item) return reply({ text: 'Uso: !download get <número de la lista>' });
-      return enviarArchivo(sock, groupJid, msg, { buffer: D.leer(item), nombre: item.nombre, mimetype: item.mimetype, tipo: D.tipoDe(item.mimetype, item.nombre) });
+      return Procesos.seguir('descarga', { grupo: groupJid, usuario: senderJid, detalle: `enviando ${item.nombre}` }, async proceso => {
+        proceso.actualizar(0, `leyendo ${item.nombre}`);
+        const buffer = D.leer(item);
+        proceso.verificar();
+        proceso.actualizar(null, `enviando ${item.nombre}`);
+        return enviarArchivo(sock, groupJid, msg, { buffer, nombre: item.nombre, mimetype: item.mimetype, tipo: D.tipoDe(item.mimetype, item.nombre) });
+      });
     }
 
     if (!sub) return reply({ text: esDuena ? USO_DUENA : USO });
