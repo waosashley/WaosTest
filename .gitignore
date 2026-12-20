@@ -7,4 +7,5 @@ data/*_frases.json
 data/stickercustom/
 data/stickercustom.json
 data/historial/
+data/historial-completo/
 auth_session2/
