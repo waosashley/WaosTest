@@ -3,8 +3,8 @@ const Historial = require('../lib/historial');
 const Nombres = require('../lib/nombres');
 const U = require('../lib/utils');
 
-// Límite del historial en el prompt: 100000 funcionó y 300000 falló; se deja margen
-const MAX_HISTORIAL = 80000;
+// Con texto variado la API deja de responder hacia 60000 caracteres; 40000 deja margen
+const MAX_HISTORIAL = 40000;
 const MAX_PREGUNTA = 1000;
 
 function construirPrompt(grupo, preguntante, admins, mensajes) {
