@@ -11,13 +11,13 @@ let ocupado = false;
 
 const memoriaActiva = groupJid => U.loadJSON(ARCHIVO_MEMORIA, {})[groupJid] !== false;
 
-// Backend con la misma firma que deepseekPrompt(prompt, texto) usada por !ia2
+// Backend con la misma firma que deepseekPrompt(prompt, texto) usada por !ia2. Sin prompt, solo envía la pregunta.
 async function localPrompt(prompt, texto) {
   const res = await fetch(URL_IA, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      messages: [{ role: 'system', content: prompt }, { role: 'user', content: texto }],
+      messages: [...(prompt ? [{ role: 'system', content: prompt }] : []), { role: 'user', content: texto }],
       max_tokens: 1024,
       temperature: 0.7,
       chat_template_kwargs: { enable_thinking: false },
@@ -54,8 +54,11 @@ module.exports = {
 
     ocupado = true;
     try {
-      const presupuesto = memoriaActiva(groupJid) ? PRESUPUESTO_CARACTERES : 0;
-      await IA.responderConCompactado(localPrompt, { sock, groupJid, senderJid, pregunta, reply }, presupuesto);
+      if (!memoriaActiva(groupJid)) {
+        const texto = await localPrompt(null, pregunta);
+        return reply({ text: texto });
+      }
+      await IA.responderConCompactado(localPrompt, { sock, groupJid, senderJid, pregunta, reply }, PRESUPUESTO_CARACTERES);
     } catch (e) {
       console.error('[IA3]', e.message);
       await reply({ text: `❌ No pude consultar la IA. ${String(e.message || e).slice(0, 160)}` });
