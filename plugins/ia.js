@@ -13,15 +13,17 @@ const CHUNK = 10000;
 const MAX_RESUMEN = 6000;
 const MAX_RESUMENES = 12000;
 
-function construirPrompt(grupo, preguntante, admins, mensajes, resumen = '') {
+function construirPrompt(grupo, preguntante, admins, mensajes, resumen = '', sinMemoria = false) {
   const lineas = [
-    `Eres la IA de ${grupo}. Responde a ${preguntante} usando la información del historial.`,
+    sinMemoria
+      ? `Eres la IA de ${grupo}. Responde a ${preguntante} sin usar historial del grupo; no inventes mensajes ni datos previos.`
+      : `Eres la IA de ${grupo}. Responde a ${preguntante} usando la información del historial.`,
     'Si la respuesta no está en los datos, dilo sin inventar.',
     'Para mencionar a alguien, escribe @ seguido de su nombre tal como aparece en los datos.',
     `Administradores del grupo: ${admins.join(', ') || 'ninguno'}.`,
   ];
   if (resumen) lineas.push('Resumen de mensajes anteriores (datos importantes ya archivados):', resumen);
-  lineas.push('Mensajes recientes del grupo (de más antiguo a más reciente):', mensajes);
+  if (!sinMemoria) lineas.push('Mensajes recientes del grupo (de más antiguo a más reciente):', mensajes);
   return lineas.join('\n');
 }
 
@@ -103,11 +105,12 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, 
     .filter(Boolean)
     .join('\n');
   const resumenesLimitados = limitar(resumenes, MAX_RESUMENES, sinLimite);
-  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenesLimitados);
+  const sinMemoria = presupuesto === 0;
+  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenesLimitados, sinMemoria);
   const mensajes = sinLimite
     ? Historial.recientes(fuentes, Infinity, true)
     : Historial.recientes(fuentes, (presupuesto ?? MAX_HISTORIAL) - sinHistorial.length);
-  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenesLimitados);
+  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenesLimitados, sinMemoria);
 
   let texto = limitar(await ia(prompt, pregunta), 4000, sinLimite);
   const mentions = [];
