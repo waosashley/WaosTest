@@ -4,6 +4,8 @@ const U = require('../lib/utils');
 // Servidor llama.cpp local (API compatible con OpenAI) que corre con PM2
 const URL_IA = process.env.IA3_URL || 'http://127.0.0.1:8080/v1/chat/completions';
 const TIMEOUT_MS = 120 * 1000;
+// Caracteres totales de contexto (instrucciones + mensajes recientes) para responder en ~10 s en CPU
+const PRESUPUESTO_CARACTERES = 1000;
 let ocupado = false;
 
 // Backend con la misma firma que deepseekPrompt(prompt, texto) usada por !ia2
@@ -39,7 +41,7 @@ module.exports = {
 
     ocupado = true;
     try {
-      await IA.responderConCompactado(localPrompt, { sock, groupJid, senderJid, pregunta, reply });
+      await IA.responderConCompactado(localPrompt, { sock, groupJid, senderJid, pregunta, reply }, PRESUPUESTO_CARACTERES);
     } catch (e) {
       console.error('[IA3]', e.message);
       await reply({ text: `❌ No pude consultar la IA. ${String(e.message || e).slice(0, 160)}` });
