@@ -548,7 +548,7 @@ async function startBot() {
     // Roleplay: los mensajes de sus participantes solo van a su roleplay y la IA contesta a cada uno (no a comandos)
     if (text && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt)) {
       try {
-        const consumido = await Roleplay.procesar({ sock, msg, groupJid, senderJid, text, reply: content => sock.sendMessage(groupJid, content, { quoted: msg }) });
+        const consumido = await Roleplay.procesar({ sock, msg, groupJid, senderJid, text, botJid: sock.user?.id, reply: content => sock.sendMessage(groupJid, content, { quoted: msg }) });
         if (consumido) return;
       } catch (e) { console.error('[ROLEPLAY]', e.message); }
     }
