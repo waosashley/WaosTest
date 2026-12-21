@@ -1,6 +1,7 @@
 const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('@qadeer-xtech/rich/games');
 const U = require('../lib/utils');
 const { enviarHtml } = require('../lib/enviar-html');
+const { construirMenu } = require('../lib/menu-arcade');
 
 GAMES.hillclimb = { tab: 'Hill Climb', name: 'Hill Climb', html: require('../lib/juegos-hillclimb') };
 GAMES.temple = { tab: 'Temple Run', name: 'Temple Run', html: require('../lib/juegos-temple') };
@@ -15,6 +16,10 @@ module.exports = {
     const jid = groupJid || msg.key.remoteJid;
     const prefijo = U.getPrefix();
     const pedido = (args[0] || '').toLowerCase();
+    if (pedido === 'm' || pedido === 'menu') {
+      await enviarHtml(sock, jid, construirMenu(), { titulo: 'Arcade' });
+      return;
+    }
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
     if (GAMES[clave]) {
