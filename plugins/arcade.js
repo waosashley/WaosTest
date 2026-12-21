@@ -3,6 +3,7 @@ const { sendArcade, listText } = require('@qadeer-xtech/rich/games');
 module.exports = {
   name: 'juegos',
   aliases: ['arcade'],
+  public: true,
   run: async ({ sock, msg, groupJid, args }) => {
     const jid = groupJid || msg.key.remoteJid;
     const juego = (args[0] || '').toLowerCase();
