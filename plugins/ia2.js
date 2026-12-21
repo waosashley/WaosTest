@@ -10,8 +10,11 @@ const MENSAJE_USO = [
   '*!ia2 roleplay list* — lista los roleplays',
   '*!ia2 roleplay delete <nombre>* — borra un roleplay',
   '*!ia2 roleplay on|off* — activa o desactiva el roleplay del grupo',
-  '*!ia2 add @usuario <nombre>* — añade a alguien a un roleplay',
-  '*!ia2 remove @usuario <nombre>* — quita a alguien de un roleplay',
+  '*!ia2 roleplay bot <rol> <nombre>* — pone nombre al narrador',
+  '*!ia2 roleplay modo <rol> auto|mencion* — auto responde a todo; mencion solo si lo nombran, lo citan o lo mencionan',
+  '*!ia2 add @usuario <rol> [personaje]* — añade a alguien a un roleplay, con nombre de personaje opcional',
+  '*!ia2 rename @usuario <rol> <personaje>* — cambia el nombre de personaje',
+  '*!ia2 remove @usuario <rol>* — quita a alguien de un roleplay',
 ].join('\n');
 
 async function gestionarRoleplay({ groupJid, args, reply }) {
@@ -25,10 +28,24 @@ async function gestionarRoleplay({ groupJid, args, reply }) {
   if (sub === 'list') {
     const lista = Roleplay.listar(groupJid);
     if (!lista.length) return reply({ text: 'No hay roleplays en este grupo.' });
-    const lineas = lista.map(rp => `• *${rp.nombre}* (${rp.miembros.map(m => m.nombre).join(', ') || 'sin participantes'})`);
+    const lineas = lista.map(rp => `• *${rp.nombre}* — narrador: ${Roleplay.narradorDe(rp)}, modo: ${Roleplay.modoDe(rp)}, participantes: ${rp.miembros.map(m => m.nombre).join(', ') || 'ninguno'}`);
     return reply({ text: `🎭 *Roleplays*\n${lineas.join('\n')}` });
   }
   if (!nombre) return reply({ text: `Uso:\n${MENSAJE_USO}` });
+  if (sub === 'bot' || sub === 'modo') {
+    const valor = args[3] || '';
+    const rp = Roleplay.obtener(groupJid, nombre);
+    if (!rp) return reply({ text: `❌ No existe el roleplay *${nombre}*.` });
+    if (sub === 'bot') {
+      if (!Roleplay.nombreValido(valor)) return reply({ text: '❌ Nombre no válido: usa letras, números, _ o - (máx. 30).' });
+      Roleplay.fijarNarrador(groupJid, rp.nombre, valor);
+      return reply({ text: `🎭 El narrador de *${rp.nombre}* se llama ahora *${valor}*.` });
+    }
+    if (!Roleplay.MODOS.includes(valor)) return reply({ text: '❌ Modo no válido: usa *auto* o *mencion*.' });
+    Roleplay.fijarModo(groupJid, rp.nombre, valor);
+    const descripcion = valor === 'auto' ? 'responde a todos los mensajes de los participantes' : 'solo responde si lo nombran, lo mencionan o citan una de sus respuestas';
+    return reply({ text: `🎭 Modo de *${rp.nombre}*: *${valor}* (${descripcion}).` });
+  }
   if (sub === 'create') {
     if (!Roleplay.nombreValido(nombre)) return reply({ text: '❌ Nombre no válido: usa letras, números, _ o - (máx. 30).' });
     if (!Roleplay.crear(groupJid, nombre)) return reply({ text: `❌ Ya existe el roleplay *${nombre}*.` });
@@ -42,8 +59,12 @@ async function gestionarRoleplay({ groupJid, args, reply }) {
 }
 
 async function gestionarMiembro({ sock, groupJid, sub, args, getTarget, reply }) {
-  const nombre = args.slice(1).find(a => !a.startsWith('@')) || '';
+  const libres = args.slice(1).filter(a => !a.startsWith('@'));
+  const nombre = libres[0] || '';
+  const personaje = libres[1] || '';
   if (!nombre) return reply({ text: `Uso:\n${MENSAJE_USO}` });
+  if (personaje && !Roleplay.nombreValido(personaje)) return reply({ text: '❌ Nombre de personaje no válido: usa letras, números, _ o - (máx. 30).' });
+  if (sub === 'rename' && !personaje) return reply({ text: `Uso:\n${MENSAJE_USO}` });
   const rp = Roleplay.obtener(groupJid, nombre);
   if (!rp) return reply({ text: `❌ No existe el roleplay *${nombre}*.` });
 
@@ -57,13 +78,17 @@ async function gestionarMiembro({ sock, groupJid, sub, args, getTarget, reply })
   if (sub === 'add') {
     const otro = Roleplay.rolDe(groupJid, nums);
     if (otro) return reply({ text: `❌ Ya participa en el roleplay *${otro.nombre}*. Un usuario solo puede estar en un roleplay a la vez.` });
-    const nombreMiembro = await Nombres.obtener(sock, p.id || p.lid).catch(() => null) || U.userNum(p.id || p.lid);
+    const nombreMiembro = personaje || await Nombres.obtener(sock, p.id || p.lid).catch(() => null) || U.userNum(p.id || p.lid);
     Roleplay.agregarMiembro(groupJid, rp.nombre, nums, nombreMiembro);
     return reply({ text: `✅ *${nombreMiembro}* añadido al roleplay *${rp.nombre}*.` });
   }
 
   const miembro = Roleplay.miembroDe(rp, nums);
   if (!miembro) return reply({ text: `❌ Esa persona no está en el roleplay *${rp.nombre}*.` });
+  if (sub === 'rename') {
+    Roleplay.renombrarMiembro(groupJid, rp.nombre, nums, personaje);
+    return reply({ text: `✅ Ahora *${personaje}* es el personaje de esa persona en *${rp.nombre}*.` });
+  }
   Roleplay.quitarMiembro(groupJid, rp.nombre, nums);
   return reply({ text: `✅ *${miembro.nombre}* quitado del roleplay *${rp.nombre}*.` });
 }
@@ -81,7 +106,7 @@ module.exports = {
     const sub = (args[0] || '').toLowerCase();
     try {
       if (sub === 'roleplay') return await gestionarRoleplay({ groupJid, args, reply });
-      if (sub === 'add' || sub === 'remove') return await gestionarMiembro({ sock, groupJid, sub, args, getTarget, reply });
+      if (sub === 'add' || sub === 'remove' || sub === 'rename') return await gestionarMiembro({ sock, groupJid, sub, args, getTarget, reply });
     } catch (e) {
       console.error('[IA2-ROLEPLAY]', e.message);
       return reply({ text: `❌ !ia2 falló: ${e.message}` });
