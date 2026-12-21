@@ -2,6 +2,7 @@ const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('@qadeer-xtech/r
 const U = require('../lib/utils');
 const { enviarHtml } = require('../lib/enviar-html');
 const { conMusica } = require('../lib/musica-batalla');
+const { conCerrar } = require('../lib/ui-cerrar');
 const BATALLA = new Set(['empleo', 'corazon']);
 const { construirMenu } = require('../lib/menu-arcade');
 
@@ -10,6 +11,8 @@ GAMES.temple = { tab: 'Temple Run', name: 'Temple Run', html: require('../lib/ju
 GAMES.empleo = { tab: 'Empleo', name: 'Solicitud de Empleo', html: require('../lib/juegos-jefe') };
 GAMES.corazon = { tab: 'Corazón', name: 'Corazón', html: require('../lib/juegos-corazon') };
 GAMES.ajedrez = { tab: 'Ajedrez', name: 'Ajedrez', html: require('../lib/juegos-ajedrez') };
+GAMES.pacman = { tab: 'Pac-Man', name: 'Pac-Man', html: require('../lib/juegos-pacman') };
+GAMES.tetris = { tab: 'Tetris', name: 'Tetris', html: require('../lib/juegos-tetris') };
 const JUEGO_ALIAS = { undertale: 'corazon' };
 
 module.exports = {
@@ -27,8 +30,8 @@ module.exports = {
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
     if (GAMES[clave]) {
-      const html = BATALLA.has(clave) ? conMusica(GAMES[clave].html) : GAMES[clave].html;
-      await enviarHtml(sock, jid, html, { titulo: GAMES[clave].name });
+      const base = BATALLA.has(clave) ? conMusica(GAMES[clave].html) : GAMES[clave].html;
+      await enviarHtml(sock, jid, conCerrar(base), { titulo: GAMES[clave].name });
       return;
     }
     if (!PACKS[clave]) {
