@@ -17,6 +17,7 @@ GAMES.tetris = { tab: 'Tetris', name: 'Tetris', html: require('../lib/juegos-tet
 const TEST_AUDIO = require('../lib/test-audio');
 const TEST_CAP = require('../lib/test-capacidades');
 const TEST_CAP2 = require('../lib/test-capacidades2');
+const TEST_SCRIPTS = require('../lib/test-scripts');
 const JUEGO_ALIAS = { undertale: 'corazon' };
 
 module.exports = {
@@ -33,6 +34,10 @@ module.exports = {
     }
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
+    if (clave === 'scripts') {
+      await enviarHtml(sock, jid, TEST_SCRIPTS, { titulo: 'Test scripts' });
+      return;
+    }
     if (clave === 'cap2') {
       await enviarHtml(sock, jid, TEST_CAP2, { titulo: 'Diagnóstico 2' });
       return;
