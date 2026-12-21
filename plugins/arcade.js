@@ -36,6 +36,18 @@ module.exports = {
     }
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
+    if (clave === 'hidden') {
+      const lista = [
+        'test - audio con selector de archivo',
+        'cap - diagnóstico del visor',
+        'cap2 - diagnóstico 2 del visor',
+        'scripts - bloques script y audio',
+        'musica - reproductor de música (2 métodos)',
+        'tam50 / tam150 / tam400 - tarjetas de prueba por tamaño'
+      ].join('\n');
+      await sock.sendMessage(jid, { text: '🧪 Comandos de prueba de arcade:\n\n' + lista + '\n\nEjemplo: ' + prefijo + 'arcade cap' });
+      return;
+    }
     if (clave.startsWith('tam')) {
       const kb = parseInt(clave.slice(3), 10) || 50;
       await enviarHtml(sock, jid, TEST_TAMANO(kb), { titulo: 'Tamaño ' + kb + ' KB' });
