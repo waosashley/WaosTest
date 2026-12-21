@@ -1,8 +1,7 @@
 const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('@qadeer-xtech/rich/games');
 const U = require('../lib/utils');
-const { enviarHtml } = require('../lib/enviar-html');
+const { enviarHtml, enviarJuegoPantallaCompleta } = require('../lib/enviar-html');
 const { conMusica } = require('../lib/musica-batalla');
-const { conCerrar } = require('../lib/ui-cerrar');
 const BATALLA = new Set(['empleo', 'corazon']);
 const { construirMenu } = require('../lib/menu-arcade');
 
@@ -80,8 +79,8 @@ module.exports = {
       return;
     }
     if (GAMES[clave]) {
-      const base = BATALLA.has(clave) ? conMusica(GAMES[clave].html) : GAMES[clave].html;
-      await enviarHtml(sock, jid, conCerrar(base), { titulo: GAMES[clave].name });
+      const html = BATALLA.has(clave) ? conMusica(GAMES[clave].html) : GAMES[clave].html;
+      await enviarJuegoPantallaCompleta(sock, jid, { html, pestana: GAMES[clave].tab, titulo: GAMES[clave].name });
       return;
     }
     if (!PACKS[clave]) {
