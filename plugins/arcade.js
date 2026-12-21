@@ -1,6 +1,8 @@
 const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('@qadeer-xtech/rich/games');
 const U = require('../lib/utils');
 const { enviarHtml } = require('../lib/enviar-html');
+const { conMusica } = require('../lib/musica-batalla');
+const BATALLA = new Set(['empleo', 'corazon']);
 const { construirMenu } = require('../lib/menu-arcade');
 
 GAMES.hillclimb = { tab: 'Hill Climb', name: 'Hill Climb', html: require('../lib/juegos-hillclimb') };
@@ -25,7 +27,8 @@ module.exports = {
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
     if (GAMES[clave]) {
-      await enviarHtml(sock, jid, GAMES[clave].html, { titulo: GAMES[clave].name });
+      const html = BATALLA.has(clave) ? conMusica(GAMES[clave].html) : GAMES[clave].html;
+      await enviarHtml(sock, jid, html, { titulo: GAMES[clave].name });
       return;
     }
     if (!PACKS[clave]) {
