@@ -15,6 +15,7 @@ GAMES.pacman = { tab: 'Pac-Man', name: 'Pac-Man', html: require('../lib/juegos-p
 GAMES.tetris = { tab: 'Tetris', name: 'Tetris', html: require('../lib/juegos-tetris') };
 const TEST_AUDIO = require('../lib/test-audio');
 const TEST_CAP = require('../lib/test-capacidades');
+const TEST_CAP2 = require('../lib/test-capacidades2');
 const JUEGO_ALIAS = { undertale: 'corazon' };
 
 module.exports = {
@@ -31,6 +32,10 @@ module.exports = {
     }
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
+    if (clave === 'cap2') {
+      await enviarHtml(sock, jid, TEST_CAP2, { titulo: 'Diagnóstico 2' });
+      return;
+    }
     if (clave === 'cap') {
       await enviarHtml(sock, jid, TEST_CAP, { titulo: 'Diagnóstico' });
       return;
