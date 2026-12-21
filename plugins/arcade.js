@@ -17,7 +17,7 @@ module.exports = {
     const prefijo = U.getPrefix();
     const pedido = (args[0] || '').toLowerCase();
     if (!pedido) {
-      await enviarHtml(sock, jid, construirMenu(), { titulo: 'Arcade' });
+      await enviarHtml(sock, jid, construirMenu(U.getBotName()), { titulo: 'Arcade' });
       return;
     }
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
