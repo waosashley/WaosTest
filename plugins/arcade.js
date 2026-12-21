@@ -1,13 +1,13 @@
 const { sendArcade, listText } = require('@qadeer-xtech/rich/games');
+const U = require('../lib/utils');
 
 module.exports = {
   name: 'juegos',
   aliases: ['arcade'],
-  public: true,
-  run: async ({ sock, msg, groupJid, args }) => {
+  run: async ({ sock, msg, groupJid }) => {
     const jid = groupJid || msg.key.remoteJid;
-    const juego = (args[0] || '').toLowerCase();
-    const valido = ['all', 'palabra', 'ahorcado'].includes(juego) ? juego : 'all';
-    await sendArcade(sock, jid, valido, { prefix: '.' });
+    const prefijo = U.getPrefix();
+    await sendArcade(sock, jid, 'all', { prefix: prefijo });
+    await sock.sendMessage(jid, { text: listText(prefijo) });
   }
 };
