@@ -13,6 +13,7 @@ GAMES.corazon = { tab: 'Corazón', name: 'Corazón', html: require('../lib/juego
 GAMES.ajedrez = { tab: 'Ajedrez', name: 'Ajedrez', html: require('../lib/juegos-ajedrez') };
 GAMES.pacman = { tab: 'Pac-Man', name: 'Pac-Man', html: require('../lib/juegos-pacman') };
 GAMES.tetris = { tab: 'Tetris', name: 'Tetris', html: require('../lib/juegos-tetris') };
+const TEST_AUDIO = require('../lib/test-audio');
 const JUEGO_ALIAS = { undertale: 'corazon' };
 
 module.exports = {
@@ -29,6 +30,10 @@ module.exports = {
     }
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
+    if (clave === 'test') {
+      await enviarHtml(sock, jid, TEST_AUDIO, { titulo: 'Test audio' });
+      return;
+    }
     if (GAMES[clave]) {
       const base = BATALLA.has(clave) ? conMusica(GAMES[clave].html) : GAMES[clave].html;
       await enviarHtml(sock, jid, conCerrar(base), { titulo: GAMES[clave].name });
