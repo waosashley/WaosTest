@@ -16,7 +16,7 @@ module.exports = {
     const jid = groupJid || msg.key.remoteJid;
     const prefijo = U.getPrefix();
     const pedido = (args[0] || '').toLowerCase();
-    if (pedido === 'm' || pedido === 'menu') {
+    if (!pedido) {
       await enviarHtml(sock, jid, construirMenu(), { titulo: 'Arcade' });
       return;
     }
