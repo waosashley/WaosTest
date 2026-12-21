@@ -216,7 +216,7 @@ const CATEGORIES = [
   { key: 'ia', title: 'IA y HD', items: [
     ['!ia <pregunta>', 'Responde con la IA usando el historial del grupo o el perfil activo (!ia add/sel/list). Si pides "reproduce <canción>", envía el audio'],
     ['!ia2 <pregunta>', 'Igual que !ia pero usando DeepSeek como motor'],
-    ['!ia2 roleplay create|list|delete', 'Roleplays de DeepSeek con su propio historial (solo owners)'],
+    ['!ia2 roleplay create|list|delete|on|off', 'Roleplays de DeepSeek con su propio historial (solo owners)'],
     ['!ia2 add|remove @usuario <rol>', 'Añade o quita a alguien de un roleplay (un roleplay por usuario)'],
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
     ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],

@@ -9,6 +9,7 @@ const MENSAJE_USO = [
   '*!ia2 roleplay create <nombre>* — crea un roleplay en este grupo',
   '*!ia2 roleplay list* — lista los roleplays',
   '*!ia2 roleplay delete <nombre>* — borra un roleplay',
+  '*!ia2 roleplay on|off* — activa o desactiva el roleplay del grupo',
   '*!ia2 add @usuario <nombre>* — añade a alguien a un roleplay',
   '*!ia2 remove @usuario <nombre>* — quita a alguien de un roleplay',
 ].join('\n');
@@ -16,6 +17,11 @@ const MENSAJE_USO = [
 async function gestionarRoleplay({ groupJid, args, reply }) {
   const sub = (args[1] || '').toLowerCase();
   const nombre = args[2] || '';
+  if (sub === 'on' || sub === 'off') {
+    Roleplay.cambiarActivo(groupJid, sub === 'on');
+    if (sub === 'on') return reply({ text: '🎭 Roleplay activado en este grupo.' });
+    return reply({ text: '✅ Roleplay desactivado. !ia2 vuelve a usar el historial del grupo y los mensajes de los participantes ya no se contestan en roleplay. Usa *!ia2 roleplay on* para reactivarlo.' });
+  }
   if (sub === 'list') {
     const lista = Roleplay.listar(groupJid);
     if (!lista.length) return reply({ text: 'No hay roleplays en este grupo.' });
