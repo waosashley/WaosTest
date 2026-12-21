@@ -1,4 +1,4 @@
-const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('@qadeer-xtech/rich/games');
+const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('../lib/arcade-games');
 const U = require('../lib/utils');
 
 module.exports = {
@@ -18,6 +18,6 @@ module.exports = {
       return;
     }
 
-    await sendArcade(sock, jid, clave, { prefix: prefijo });
+    await sendArcade(sock, jid, clave, { prefix: prefijo, inline: true, quoted: msg });
   }
 };
