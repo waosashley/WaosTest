@@ -13,6 +13,7 @@ const JUEGO_ALIAS = { undertale: 'corazon' };
 module.exports = {
   name: 'juegos',
   aliases: ['arcade'],
+  public: true,
   run: async ({ sock, msg, groupJid, args }) => {
     const jid = groupJid || msg.key.remoteJid;
     const prefijo = U.getPrefix();
