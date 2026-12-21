@@ -9,6 +9,5 @@ module.exports = {
     const juego = (args[0] || '').toLowerCase();
     const valido = ['all', 'palabra', 'ahorcado'].includes(juego) ? juego : 'all';
     await sendArcade(sock, jid, valido, { prefix: '.' });
-    await sock.sendMessage(jid, { text: listText('.') });
   }
 };
