@@ -50,6 +50,12 @@ module.exports = {
   public: true,
   run: async ({ args, sock, groupJid, msg }) => {
     const key = (args[0] || '').toLowerCase();
+    if (key === 'juegos') {
+      const { sendArcade, listText } = require('@qadeer-xtech/rich/games');
+      await sendArcade(sock, groupJid, 'all', { prefix: U.getPrefix() });
+      await sock.sendMessage(groupJid, { text: listText(U.getPrefix()) });
+      return;
+    }
     if (key === 'airich') {
       // richResponseMessage exige firma de Meta (solo bots oficiales). Se usa tarjeta nativa con botones.
       return enviar(sock, groupJid,
