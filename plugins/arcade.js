@@ -7,6 +7,7 @@ GAMES.hillclimb = { tab: 'Hill Climb', name: 'Hill Climb', html: require('../lib
 GAMES.temple = { tab: 'Temple Run', name: 'Temple Run', html: require('../lib/juegos-temple') };
 GAMES.empleo = { tab: 'Empleo', name: 'Solicitud de Empleo', html: require('../lib/juegos-jefe') };
 GAMES.corazon = { tab: 'Corazón', name: 'Corazón', html: require('../lib/juegos-corazon') };
+GAMES.ajedrez = { tab: 'Ajedrez', name: 'Ajedrez', html: require('../lib/juegos-ajedrez') };
 const JUEGO_ALIAS = { undertale: 'corazon' };
 
 module.exports = {
