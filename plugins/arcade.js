@@ -1,13 +1,23 @@
-const { sendArcade, listText } = require('@qadeer-xtech/rich/games');
+const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('@qadeer-xtech/rich/games');
 const U = require('../lib/utils');
 
 module.exports = {
   name: 'juegos',
   aliases: ['arcade'],
-  run: async ({ sock, msg, groupJid }) => {
+  run: async ({ sock, msg, groupJid, args }) => {
     const jid = groupJid || msg.key.remoteJid;
     const prefijo = U.getPrefix();
-    await sendArcade(sock, jid, 'all', { prefix: prefijo });
-    await sock.sendMessage(jid, { text: listText(prefijo) });
+    const pedido = (args[0] || '').toLowerCase();
+    const clave = ALIASES[pedido] ?? pedido;
+
+    if (!PACKS[clave] && GAMES[clave]) {
+      PACKS[clave] = { title: GAMES[clave].name, games: [clave] };
+    }
+    if (!PACKS[clave]) {
+      await sock.sendMessage(jid, { text: 'Juego o pack no encontrado.\n\n' + listText(prefijo) });
+      return;
+    }
+
+    await sendArcade(sock, jid, clave, { prefix: prefijo });
   }
 };
