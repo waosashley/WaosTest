@@ -3,6 +3,7 @@ const Historial = require('../lib/historial');
 const IaPerfiles = require('../lib/iaPerfiles');
 const Nombres = require('../lib/nombres');
 const U = require('../lib/utils');
+const { deepseekPrompt } = require('../lib/deepseek');
 
 // Con texto variado la API deja de responder hacia 60000 caracteres; 40000 deja margen
 const MAX_HISTORIAL = 40000;
@@ -53,15 +54,19 @@ async function compactarFuentes(fuentes) {
   }
 }
 
-// IDs de los mensajes que la IA ha enviado (persistidos para sobrevivir reinicios); las respuestas a estos mensajes también se contestan
-const respuestasIA = new Set(U.loadJSON('iaRespuestas.json', []));
-const MAX_RESPUESTAS = 1000;
+// IDs de los mensajes que la IA ha enviado (persistidos para sobrevivir reinicios); las respuestas a estos mensajes también se contestan.
+// Cada registro usa su propio backend: "ia" (Stellarwa) e "ia2" (DeepSeek).
+const MAX_RESPUESTAS = 5000;
+const REGISTROS = {
+  ia: { archivo: 'iaRespuestas.json', ids: new Set(U.loadJSON('iaRespuestas.json', [])) },
+  ia2: { archivo: 'ia2Respuestas.json', ids: new Set(U.loadJSON('ia2Respuestas.json', [])) },
+};
 
-function recordarRespuesta(id) {
+function recordarRespuesta(registro, id) {
   if (!id) return;
-  respuestasIA.add(id);
-  if (respuestasIA.size > MAX_RESPUESTAS) respuestasIA.delete(respuestasIA.values().next().value);
-  U.saveJSON('iaRespuestas.json', [...respuestasIA]);
+  registro.ids.add(id);
+  if (registro.ids.size > MAX_RESPUESTAS) registro.ids.delete(registro.ids.values().next().value);
+  U.saveJSON(registro.archivo, [...registro.ids]);
 }
 
 // Con sinLimite no se recorta el texto ni el historial enviado a la IA
@@ -147,8 +152,8 @@ async function buscarReproduccion(pregunta, ia) {
 }
 
 // Responde a una pregunta: si pide una canción, ejecuta !playaudio; si no, contesta con la IA
-// "ia" es el backend de IA (por defecto Stellarwa). "citable" indica si las respuestas se pueden continuar respondiendo citándolas.
-async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, citable = true, sinLimite = false, reproducir = true, presupuesto = null }) {
+// "ia" es el backend de IA (por defecto Stellarwa). "registro" indica dónde guardar el ID de la respuesta para poder continuarla citándola (null = no citable).
+async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, registro = REGISTROS.ia, sinLimite = false, reproducir = true, presupuesto = null }) {
   const busqueda = reproducir ? await buscarReproduccion(pregunta, ia) : null;
   if (busqueda) {
     await reply({ text: `🎵 Reproduciendo *${busqueda}*...` });
@@ -157,7 +162,7 @@ async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, i
   }
   const { texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta, ia, sinLimite, presupuesto });
   const enviado = await reply({ text: texto, mentions });
-  if (citable) recordarRespuesta(enviado?.key?.id);
+  if (registro) recordarRespuesta(registro, enviado?.key?.id);
 }
 
 const MENSAJE_AYUDA = [
@@ -261,12 +266,15 @@ module.exports = {
     }
     return true;
   },
-  esRespuestaIA: id => !!id && respuestasIA.has(id),
-  responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, citable: false, sinLimite: true }),
-  responderConCompactado: (backend, ctx, presupuesto) => responderPregunta({ ...ctx, ia: backend, citable: false, presupuesto, reproducir: false }),
-  responderCita: async ({ sock, groupJid, senderJid, texto, reply }) => {
+  esRespuestaIA: id => !!id && (REGISTROS.ia.ids.has(id) || REGISTROS.ia2.ids.has(id)),
+  responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, registro: REGISTROS.ia2, sinLimite: true }),
+  responderConCompactado: (backend, ctx, presupuesto) => responderPregunta({ ...ctx, ia: backend, registro: null, presupuesto, reproducir: false }),
+  responderCita: async ({ sock, groupJid, senderJid, texto, reply, citada }) => {
     const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
     if (!pregunta) return;
+    if (REGISTROS.ia2.ids.has(citada)) {
+      return responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia: deepseekPrompt, registro: REGISTROS.ia2, sinLimite: true });
+    }
     await responderPregunta({ sock, groupJid, senderJid, pregunta, reply });
   },
 };

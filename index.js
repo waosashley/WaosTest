@@ -557,7 +557,7 @@ async function startBot() {
       const citada = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
       if (groupJid?.endsWith('@g.us') && IA.esRespuestaIA(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt)) {
         const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
-        try { await IA.responderCita({ sock, groupJid, senderJid, texto: text, reply }); }
+        try { await IA.responderCita({ sock, groupJid, senderJid, texto: text, reply, citada }); }
         catch (e) { console.error('[IA-CITA]', e.message); }
       }
       return;
