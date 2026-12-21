@@ -14,18 +14,12 @@ module.exports = {
   run: async ({ sock, msg, groupJid, args }) => {
     const jid = groupJid || msg.key.remoteJid;
     const prefijo = U.getPrefix();
-    if ((args[0] || '').toLowerCase() === 'html') {
-      const juego = JUEGO_ALIAS[(args[1] || '').toLowerCase()] ?? (args[1] || '').toLowerCase();
-      if (GAMES[juego]) {
-        await enviarHtml(sock, jid, GAMES[juego].html);
-        return;
-      }
-    }
     const pedido = (args[0] || '').toLowerCase();
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
-    if (!PACKS[clave] && GAMES[clave]) {
-      PACKS[clave] = { title: GAMES[clave].name, games: [clave] };
+    if (GAMES[clave]) {
+      await enviarHtml(sock, jid, GAMES[clave].html, { titulo: GAMES[clave].name });
+      return;
     }
     if (!PACKS[clave]) {
       await sock.sendMessage(jid, { text: 'Juego o pack no encontrado.\n\n' + listText(prefijo) });
