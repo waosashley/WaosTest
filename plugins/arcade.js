@@ -5,6 +5,7 @@ GAMES.hillclimb = { tab: 'Hill Climb', name: 'Hill Climb', html: require('../lib
 GAMES.temple = { tab: 'Temple Run', name: 'Temple Run', html: require('../lib/juegos-temple') };
 GAMES.empleo = { tab: 'Empleo', name: 'Solicitud de Empleo', html: require('../lib/juegos-jefe') };
 GAMES.corazon = { tab: 'Corazón', name: 'Corazón', html: require('../lib/juegos-corazon') };
+const JUEGO_ALIAS = { undertale: 'corazon' };
 
 module.exports = {
   name: 'juegos',
@@ -13,7 +14,7 @@ module.exports = {
     const jid = groupJid || msg.key.remoteJid;
     const prefijo = U.getPrefix();
     const pedido = (args[0] || '').toLowerCase();
-    const clave = ALIASES[pedido] ?? pedido;
+    const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
     if (!PACKS[clave] && GAMES[clave]) {
       PACKS[clave] = { title: GAMES[clave].name, games: [clave] };
