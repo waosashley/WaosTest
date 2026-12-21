@@ -11,6 +11,7 @@
   "dependencies": {
     "@bochilteam/scraper-images": "^5.0.0",
     "@distube/ytdl-core": "^5.2.3",
+    "@qadeer-xtech/rich": "^1.0.0",
     "@whiskeysockets/baileys": "^7.2.4",
     "ab-downloader": "^2.0.0",
     "adm-zip": "^0.5.18",
