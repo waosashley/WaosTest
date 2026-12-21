@@ -13,6 +13,7 @@ GAMES.corazon = { tab: 'Corazón', name: 'Corazón', html: require('../lib/juego
 GAMES.ajedrez = { tab: 'Ajedrez', name: 'Ajedrez', html: require('../lib/juegos-ajedrez') };
 GAMES.doom = { tab: 'Doom', name: 'Doom 3D', html: require('../lib/juegos-doom3d') };
 GAMES.angry = { tab: 'Pájaros', name: 'Pájaros Furiosos', html: require('../lib/juegos-angry') };
+PACKS.angry = { title: 'Pájaros Furiosos', games: ['angry'] };
 GAMES.pacman = { tab: 'Pac-Man', name: 'Pac-Man', html: require('../lib/juegos-pacman') };
 GAMES.tetris = { tab: 'Tetris', name: 'Tetris', html: require('../lib/juegos-tetris') };
 const TEST_AUDIO = require('../lib/test-audio');
@@ -37,6 +38,10 @@ module.exports = {
     }
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
+    if (clave === 'angry') {
+      await sendArcade(sock, jid, 'angry', { prefix: prefijo });
+      return;
+    }
     if (clave === 'hidden') {
       const lista = [
         'test - audio con selector de archivo',
