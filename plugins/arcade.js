@@ -19,6 +19,7 @@ const TEST_CAP = require('../lib/test-capacidades');
 const TEST_CAP2 = require('../lib/test-capacidades2');
 const TEST_SCRIPTS = require('../lib/test-scripts');
 const TEST_MUSICA = require('../lib/test-musica');
+const TEST_TAMANO = require('../lib/test-tamano');
 const JUEGO_ALIAS = { undertale: 'corazon' };
 
 module.exports = {
@@ -35,6 +36,11 @@ module.exports = {
     }
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
+    if (clave.startsWith('tam')) {
+      const kb = parseInt(clave.slice(3), 10) || 50;
+      await enviarHtml(sock, jid, TEST_TAMANO(kb), { titulo: 'Tamaño ' + kb + ' KB' });
+      return;
+    }
     if (clave === 'musica') {
       await enviarHtml(sock, jid, TEST_MUSICA, { titulo: 'Test música' });
       return;
