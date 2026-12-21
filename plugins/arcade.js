@@ -2,6 +2,7 @@ const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('@qadeer-xtech/r
 const U = require('../lib/utils');
 
 GAMES.hillclimb = { tab: 'Hill Climb', name: 'Hill Climb', html: require('../lib/juegos-hillclimb') };
+GAMES.temple = { tab: 'Temple Run', name: 'Temple Run', html: require('../lib/juegos-temple') };
 
 module.exports = {
   name: 'juegos',
