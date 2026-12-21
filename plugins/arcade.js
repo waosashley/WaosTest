@@ -11,6 +11,7 @@ GAMES.temple = { tab: 'Temple Run', name: 'Temple Run', html: require('../lib/ju
 GAMES.empleo = { tab: 'Empleo', name: 'Solicitud de Empleo', html: require('../lib/juegos-jefe') };
 GAMES.corazon = { tab: 'Corazón', name: 'Corazón', html: require('../lib/juegos-corazon') };
 GAMES.ajedrez = { tab: 'Ajedrez', name: 'Ajedrez', html: require('../lib/juegos-ajedrez') };
+GAMES.doom = { tab: 'Doom', name: 'Doom 3D', html: require('../lib/juegos-doom3d') };
 GAMES.pacman = { tab: 'Pac-Man', name: 'Pac-Man', html: require('../lib/juegos-pacman') };
 GAMES.tetris = { tab: 'Tetris', name: 'Tetris', html: require('../lib/juegos-tetris') };
 const TEST_AUDIO = require('../lib/test-audio');
