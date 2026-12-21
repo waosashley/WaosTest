@@ -1,6 +1,8 @@
 const { GAMES, PACKS, ALIASES, sendArcade, listText } = require('@qadeer-xtech/rich/games');
 const U = require('../lib/utils');
 
+GAMES.hillclimb = { tab: 'Hill Climb', name: 'Hill Climb', html: require('../lib/juegos-hillclimb') };
+
 module.exports = {
   name: 'juegos',
   aliases: ['arcade'],
