@@ -68,6 +68,7 @@ const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
 const Historial = require('./lib/historial');
+const Roleplay = require('./lib/roleplay');
 const IA = require('./plugins/ia');
 const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
@@ -297,7 +298,7 @@ async function startBot() {
     if (!msg.message) return;
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
-    if (groupJid?.endsWith('@g.us') && text) {
+    if (groupJid?.endsWith('@g.us') && text && !Roleplay.excluirDeHistorial(groupJid, msg, text)) {
       try { Historial.registrar(groupJid, msg.key.fromMe ? 'Bot' : msg.pushName, text); }
       catch (e) { console.error('[HISTORIAL]', e.message); }
     }
@@ -542,6 +543,14 @@ async function startBot() {
           if (await handler(sock, groupJid, senderJid, msg, text)) return;
         } catch (e) { console.error('[PASSIVE]', e); }
       }
+    }
+
+    // Roleplay: los mensajes de sus participantes solo van a su roleplay y la IA contesta a cada uno (no a comandos)
+    if (text && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt)) {
+      try {
+        const consumido = await Roleplay.procesar({ sock, msg, groupJid, senderJid, text, reply: content => sock.sendMessage(groupJid, content, { quoted: msg }) });
+        if (consumido) return;
+      } catch (e) { console.error('[ROLEPLAY]', e.message); }
     }
 
     // Voto en una encuesta del menú: se ejecuta el comando de la opción elegida

@@ -1,18 +1,88 @@
 const IA = require('./ia');
 const U = require('../lib/utils');
+const Nombres = require('../lib/nombres');
+const Roleplay = require('../lib/roleplay');
 const { deepseekPrompt } = require('../lib/deepseek');
 
-// Misma IA y mismo contexto que !ia (historial del grupo y perfiles), pero con DeepSeek como backend
+const MENSAJE_USO = [
+  '*!ia2 <pregunta>* — pregunta a la IA',
+  '*!ia2 roleplay create <nombre>* — crea un roleplay en este grupo',
+  '*!ia2 roleplay list* — lista los roleplays',
+  '*!ia2 roleplay delete <nombre>* — borra un roleplay',
+  '*!ia2 add @usuario <nombre>* — añade a alguien a un roleplay',
+  '*!ia2 remove @usuario <nombre>* — quita a alguien de un roleplay',
+].join('\n');
+
+async function gestionarRoleplay({ groupJid, args, reply }) {
+  const sub = (args[1] || '').toLowerCase();
+  const nombre = args[2] || '';
+  if (sub === 'list') {
+    const lista = Roleplay.listar(groupJid);
+    if (!lista.length) return reply({ text: 'No hay roleplays en este grupo.' });
+    const lineas = lista.map(rp => `• *${rp.nombre}* (${rp.miembros.map(m => m.nombre).join(', ') || 'sin participantes'})`);
+    return reply({ text: `🎭 *Roleplays*\n${lineas.join('\n')}` });
+  }
+  if (!nombre) return reply({ text: `Uso:\n${MENSAJE_USO}` });
+  if (sub === 'create') {
+    if (!Roleplay.nombreValido(nombre)) return reply({ text: '❌ Nombre no válido: usa letras, números, _ o - (máx. 30).' });
+    if (!Roleplay.crear(groupJid, nombre)) return reply({ text: `❌ Ya existe el roleplay *${nombre}*.` });
+    return reply({ text: `🎭 Roleplay *${nombre}* creado. Añade participantes con *!ia2 add @usuario ${nombre}*.` });
+  }
+  if (sub === 'delete') {
+    if (!Roleplay.eliminar(groupJid, nombre)) return reply({ text: `❌ No existe el roleplay *${nombre}*.` });
+    return reply({ text: `🗑️ Roleplay *${nombre}* eliminado.` });
+  }
+  return reply({ text: `Uso:\n${MENSAJE_USO}` });
+}
+
+async function gestionarMiembro({ sock, groupJid, sub, args, getTarget, reply }) {
+  const nombre = args.slice(1).find(a => !a.startsWith('@')) || '';
+  if (!nombre) return reply({ text: `Uso:\n${MENSAJE_USO}` });
+  const rp = Roleplay.obtener(groupJid, nombre);
+  if (!rp) return reply({ text: `❌ No existe el roleplay *${nombre}*.` });
+
+  const objetivo = getTarget();
+  if (!objetivo) return reply({ text: '❌ Menciona a la persona con @usuario.' });
+  const meta = await sock.groupMetadata(groupJid);
+  const p = meta.participants.find(x => [x.id, x.lid, x.phoneNumber].some(j => U.userNum(j) === U.userNum(objetivo)));
+  if (!p) return reply({ text: '❌ Esa persona no es miembro de este grupo.' });
+  const nums = Roleplay.numerosDe(objetivo, p.id, p.lid, p.phoneNumber);
+
+  if (sub === 'add') {
+    const otro = Roleplay.rolDe(groupJid, nums);
+    if (otro) return reply({ text: `❌ Ya participa en el roleplay *${otro.nombre}*. Un usuario solo puede estar en un roleplay a la vez.` });
+    const nombreMiembro = await Nombres.obtener(sock, p.id || p.lid).catch(() => null) || U.userNum(p.id || p.lid);
+    Roleplay.agregarMiembro(groupJid, rp.nombre, nums, nombreMiembro);
+    return reply({ text: `✅ *${nombreMiembro}* añadido al roleplay *${rp.nombre}*.` });
+  }
+
+  const miembro = Roleplay.miembroDe(rp, nums);
+  if (!miembro) return reply({ text: `❌ Esa persona no está en el roleplay *${rp.nombre}*.` });
+  Roleplay.quitarMiembro(groupJid, rp.nombre, nums);
+  return reply({ text: `✅ *${miembro.nombre}* quitado del roleplay *${rp.nombre}*.` });
+}
+
+// Misma IA y mismo contexto que !ia (historial del grupo y perfiles), pero con DeepSeek como backend.
+// Con "roleplay", "add" y "remove" gestiona roleplays aparte, cuyo contexto es solo su propio historial.
 module.exports = {
   name: 'ia2',
   public: true,
   run: async ctx => {
-    const { sock, groupJid, senderJid, senderPn, args, reply } = ctx;
+    const { sock, groupJid, senderJid, senderPn, args, reply, getTarget } = ctx;
     if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 !ia2 es solo para owners y VIP.' });
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia2 solo funciona en grupos.' });
 
+    const sub = (args[0] || '').toLowerCase();
+    try {
+      if (sub === 'roleplay') return await gestionarRoleplay({ groupJid, args, reply });
+      if (sub === 'add' || sub === 'remove') return await gestionarMiembro({ sock, groupJid, sub, args, getTarget, reply });
+    } catch (e) {
+      console.error('[IA2-ROLEPLAY]', e.message);
+      return reply({ text: `❌ !ia2 falló: ${e.message}` });
+    }
+
     const pregunta = args.join(' ').trim();
-    if (!pregunta) return reply({ text: 'Uso: *!ia2 <pregunta>*' });
+    if (!pregunta) return reply({ text: `Uso:\n${MENSAJE_USO}` });
 
     try {
       await IA.responderCon(deepseekPrompt, { sock, groupJid, senderJid, pregunta, reply });
