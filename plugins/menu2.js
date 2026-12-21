@@ -44,12 +44,24 @@ async function enviar(sock, groupJid, body, buttons) {
   });
 }
 
+const HTML_PRUEBA = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:16px;background:#0b0b0f;color:#f2f2f2;font-family:sans-serif}h2{margin:0 0 10px;color:#ff3b4e}button{background:#ff3b4e;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:16px;margin:4px 4px 4px 0}.caja{background:#17171f;border:1px solid #333;border-radius:10px;padding:12px;margin:8px 0}</style></head><body><h2>HTML basico</h2><p>Tarjeta AIRich de prueba enviada por el bot.</p><div class="caja">Si ves esto, el richResponseMessage se renderizó.</div></body></html>`;
+
 module.exports = {
   name: 'menu2',
   aliases: [],
   public: true,
-  run: async ({ args, sock, groupJid }) => {
+  run: async ({ args, sock, groupJid, msg }) => {
     const key = (args[0] || '').toLowerCase();
+    if (key === 'airich') {
+      const ok = await U.enviarAIRich(sock, groupJid, {
+        titulo: 'Prueba AIRich',
+        html: HTML_PRUEBA,
+        fallback: '⚠️ AIRich no soportado en este cliente. (Prueba de tarjeta HTML)',
+        quoted: msg,
+      });
+      if (ok) await sock.sendMessage(groupJid, { text: '✅ AIRich enviado (revisa si se renderizó).' }, { quoted: msg }).catch(() => {});
+      return;
+    }
     const categoria = categorias.find(c => c.key === key);
 
     if (categoria) {
