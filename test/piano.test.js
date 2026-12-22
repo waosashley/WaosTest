@@ -12,6 +12,8 @@ function conReloj(t, contenido) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', e => errores.push(e));
   const { window } = new JSDOM(contenido, { runScripts: 'dangerously', virtualConsole, beforeParse(w) {
+    w.Response = Response;
+    w.DecompressionStream = DecompressionStream;
     w.innerWidth = 390;
     w.innerHeight = 760;
     w.performance.now = () => ahora;
@@ -101,7 +103,7 @@ test('el teclado táctil afina en La=440, toca acordes y transpone por octavas',
   assert.deepEqual(errores, []);
 });
 
-test('Arcade muestra un catálogo ligero por categorías y envía cada juego a pantalla completa', async t => {
+test('Arcade abre juegos directamente desde el catálogo comprimido y conserva los comandos individuales', async t => {
   const utils = require.resolve('../lib/utils');
   const prefijo = '🎮';
   require.cache[utils] = { exports: {
@@ -144,7 +146,7 @@ test('Arcade muestra un catálogo ligero por categorías y envía cada juego a p
   assert.equal(tabClicker.tab_header, 'Núcleo Astral');
   assert.equal(tabClicker.sections[0].view_model.primitive.payload, require('../lib/juegos-clicker'));
   const catalogo = tablas[0].sections[0].view_model.primitive.payload;
-  assert.ok(Buffer.byteLength(catalogo) < 16 * 1024, 'El catálogo no debe incluir el HTML de los juegos');
+  assert.ok(Buffer.byteLength(catalogo) < 100 * 1024, 'El catálogo jugable debe mantenerse por debajo del presupuesto');
   const { $: ver, errores } = conReloj(t, catalogo);
   const secciones = [...ver('categorias').children];
   assert.ok(secciones.length >= 4);
@@ -162,14 +164,21 @@ test('Arcade muestra un catálogo ligero por categorías y envía cada juego a p
   const { GAMES } = require('@qadeer-xtech/rich/games');
   assert.deepEqual(juegos.sort(), Object.values(GAMES).map(j => j.name).sort());
   secciones.find(b => b.textContent.includes('Progreso')).click();
-  Array.from(ver('grid').children).find(b => b.textContent.includes('Núcleo Astral')).click();
+  const fichaClicker = Array.from(ver('grid').children).find(b => b.textContent.includes('Núcleo Astral'));
+  await fichaClicker.onclick({ currentTarget: fichaClicker });
   assert.equal(ver('vista').hidden, false);
-  assert.equal(ver('marco'), null);
-  assert.equal(ver('comando').value, `${prefijo}arcade clicker`);
-  await ver('copiar').onclick();
-  assert.equal(ver('comando').selectionEnd, ver('comando').value.length);
+  assert.equal(ver('marco').hidden, false);
+  assert.equal(ver('marco').srcdoc, tabClicker.sections[0].view_model.primitive.payload);
+  assert.equal(ver('marco').classList.contains('compacto'), true);
   ver('volver').click();
   assert.equal(ver('categoria').hidden, false);
+  assert.equal(ver('marco').hasAttribute('srcdoc'), false);
+  ver('volver-categorias').click();
+  secciones.find(b => b.textContent.includes('Música')).click();
+  const fichaPiano = Array.from(ver('grid').children).find(b => b.textContent.includes('Piano Arcade'));
+  await fichaPiano.onclick({ currentTarget: fichaPiano });
+  assert.equal(ver('marco').srcdoc, html);
+  assert.equal(ver('marco').classList.contains('compacto'), false);
   assert.deepEqual(errores, []);
 
   await run(['lista']);
