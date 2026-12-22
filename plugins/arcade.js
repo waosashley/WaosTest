@@ -3,7 +3,8 @@ const U = require('../lib/utils');
 const { enviarHtml, enviarJuegoPantallaCompleta } = require('../lib/enviar-html');
 const { conMusica } = require('../lib/musica-batalla');
 const BATALLA = new Set(['empleo', 'corazon']);
-const { construirMenu } = require('../lib/menu-arcade');
+const { construirMenu, seccionesArcade, textoArcade } = require('../lib/menu-arcade');
+const { sendMenu } = require('./menu');
 
 GAMES.hillclimb = { tab: 'Hill Climb', name: 'Hill Climb', html: require('../lib/juegos-hillclimb') };
 GAMES.temple = { tab: 'Temple Run', name: 'Temple Run', html: require('../lib/juegos-temple') };
@@ -27,6 +28,22 @@ const TEST_MUSICA = require('../lib/test-musica');
 const TEST_TAMANO = require('../lib/test-tamano');
 const JUEGO_ALIAS = { undertale: 'corazon', tiles: 'pianotiles', astral: 'clicker' };
 
+async function mostrarLista(sock, jid, prefijo, categoria) {
+  const sections = seccionesArcade(categoria);
+  if (!sections) return sock.sendMessage(jid, { text: `Categoría no encontrada. Usa ${prefijo}arcade lista.` });
+  try {
+    return await sendMenu({
+      sock, groupJid: jid, sections,
+      body: categoria ? '🎮 *Arcade* · Elige un juego para abrirlo.' : '🎮 *Arcade* · Elige una categoría.',
+      buttonTitle: categoria ? 'Elegir juego' : 'Ver categorías',
+      footer: '!arcade texto · Comandos de todos los juegos',
+    });
+  } catch (e) {
+    console.error('[ARCADE-LISTA]', e.message);
+    return sock.sendMessage(jid, { text: textoArcade(prefijo) });
+  }
+}
+
 module.exports = {
   name: 'juegos',
   aliases: ['arcade'],
@@ -36,9 +53,17 @@ module.exports = {
     const prefijo = U.getPrefix();
     const pedido = (args[0] || '').toLowerCase();
     if (!pedido) {
-      await enviarHtml(sock, jid, construirMenu(U.getBotName()), { titulo: 'Arcade' });
-      return;
+      try {
+        return await enviarHtml(sock, jid, construirMenu(U.getBotName(), prefijo), {
+          titulo: `🎮 Arcade · Si no abre el visor: ${prefijo}arcade lista`,
+        });
+      } catch (e) {
+        console.error('[ARCADE-CATÁLOGO]', e.message);
+        return mostrarLista(sock, jid, prefijo);
+      }
     }
+    if (pedido === 'lista') return mostrarLista(sock, jid, prefijo, args[1]?.toLowerCase());
+    if (pedido === 'texto') return sock.sendMessage(jid, { text: textoArcade(prefijo) });
     const clave = JUEGO_ALIAS[pedido] ?? ALIASES[pedido] ?? pedido;
 
     if (clave === 'angry') {

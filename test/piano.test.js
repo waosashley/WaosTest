@@ -101,13 +101,27 @@ test('el teclado táctil afina en La=440, toca acordes y transpone por octavas',
   assert.deepEqual(errores, []);
 });
 
-test('Arcade incluye el piano y el clicker en el catálogo y envía los juegos a pantalla completa', async t => {
+test('Arcade muestra un catálogo ligero por categorías y envía cada juego a pantalla completa', async t => {
   const utils = require.resolve('../lib/utils');
-  require.cache[utils] = { exports: { getPrefix: () => '!', getBotName: () => 'Arcade' } };
+  const prefijo = '🎮';
+  require.cache[utils] = { exports: {
+    getPrefix: () => prefijo,
+    getBotName: () => 'Arcade',
+    aPrefijo: texto => texto?.replace(/(^|[\s(])!(?=\S)/g, (_, pre) => pre + prefijo),
+  } };
   const arcade = require('../plugins/arcade');
+  const { partesComando } = require('../lib/ruta-comandos');
   const tablas = [];
-  const sock = { async relayMessage(_, mensaje) {
+  const listas = [];
+  const textos = [];
+  const sock = { async sendMessage(_, mensaje) { textos.push(mensaje.text); }, async relayMessage(_, mensaje) {
     const original = proto.Message.decode(proto.Message.encode(mensaje).finish());
+    if (original.interactiveMessage) {
+      const boton = original.interactiveMessage.nativeFlowMessage.buttons[0];
+      assert.equal(boton.name, 'single_select');
+      listas.push(JSON.parse(boton.buttonParamsJson).sections);
+      return;
+    }
     const inner = original.botForwardedMessage.message;
     const datos = (inner.richResponseMessage || inner.protocolMessage.editedMessage.botForwardedMessage.message.richResponseMessage).unifiedResponse.data;
     tablas.push(JSON.parse(Buffer.from(datos)));
@@ -129,7 +143,9 @@ test('Arcade incluye el piano y el clicker en el catálogo y envía los juegos a
   const tabClicker = tablas[6].embedded_screens[0].content[0].tabs[0];
   assert.equal(tabClicker.tab_header, 'Núcleo Astral');
   assert.equal(tabClicker.sections[0].view_model.primitive.payload, require('../lib/juegos-clicker'));
-  const { $: ver, errores } = conReloj(t, tablas[0].sections[0].view_model.primitive.payload);
+  const catalogo = tablas[0].sections[0].view_model.primitive.payload;
+  assert.ok(Buffer.byteLength(catalogo) < 16 * 1024, 'El catálogo no debe incluir el HTML de los juegos');
+  const { $: ver, errores } = conReloj(t, catalogo);
   const secciones = [...ver('categorias').children];
   assert.ok(secciones.length >= 4);
   assert.equal(ver('grid').childElementCount, 0);
@@ -147,12 +163,23 @@ test('Arcade incluye el piano y el clicker en el catálogo y envía los juegos a
   assert.deepEqual(juegos.sort(), Object.values(GAMES).map(j => j.name).sort());
   secciones.find(b => b.textContent.includes('Progreso')).click();
   Array.from(ver('grid').children).find(b => b.textContent.includes('Núcleo Astral')).click();
-  assert.equal(ver('marco').srcdoc, tabClicker.sections[0].view_model.primitive.payload);
   assert.equal(ver('vista').hidden, false);
+  assert.equal(ver('marco'), null);
+  assert.equal(ver('comando').value, `${prefijo}arcade clicker`);
+  await ver('copiar').onclick();
+  assert.equal(ver('comando').selectionEnd, ver('comando').value.length);
   ver('volver').click();
   assert.equal(ver('categoria').hidden, false);
-  assert.equal(ver('marco').srcdoc, '');
   assert.deepEqual(errores, []);
+
+  await run(['lista']);
+  const progreso = listas[0][0].rows.find(r => r.id.endsWith('lista progreso'));
+  await run(partesComando(progreso.id, prefijo).args);
+  const juego = listas[1][0].rows.find(r => r.id.endsWith('arcade clicker'));
+  await run(partesComando(juego.id, prefijo).args);
+  assert.deepEqual(tablas[8].embedded_screens, tablas[6].embedded_screens);
+  await run(['texto']);
+  assert.match(textos[0], /🎮arcade clicker/);
 });
 
 test('el modo Ritmo solo puntúa la nota correcta a tiempo y termina con el resultado', t => {
