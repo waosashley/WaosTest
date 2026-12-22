@@ -101,7 +101,7 @@ test('el teclado táctil afina en La=440, toca acordes y transpone por octavas',
   assert.deepEqual(errores, []);
 });
 
-test('Arcade incluye el piano en el catálogo y lo empaqueta a pantalla completa', async () => {
+test('Arcade incluye el piano y el clicker en el catálogo y envía los juegos a pantalla completa', async () => {
   const utils = require.resolve('../lib/utils');
   require.cache[utils] = { exports: { getPrefix: () => '!', getBotName: () => 'Arcade' } };
   const arcade = require('../plugins/arcade');
@@ -124,6 +124,11 @@ test('Arcade incluye el piano en el catálogo y lo empaqueta a pantalla completa
   const tabTiles = tablas[4].embedded_screens[0].content[0].tabs[0];
   assert.equal(tabTiles.tab_header, 'Piano Tiles');
   assert.equal(tabTiles.sections[0].view_model.primitive.payload, tiles);
+  assert.match(tablas[0].sections[0].view_model.primitive.payload, /"clicker":\{"name":"Núcleo Astral"/);
+  await run(['astral']);
+  const tabClicker = tablas[6].embedded_screens[0].content[0].tabs[0];
+  assert.equal(tabClicker.tab_header, 'Núcleo Astral');
+  assert.equal(tabClicker.sections[0].view_model.primitive.payload, require('../lib/juegos-clicker'));
 });
 
 test('el modo Ritmo solo puntúa la nota correcta a tiempo y termina con el resultado', t => {
