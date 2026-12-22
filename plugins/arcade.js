@@ -28,7 +28,7 @@ module.exports = {
   name: 'juegos',
   aliases: ['arcade'],
   public: true,
-  run: async ({ sock, msg, groupJid, args }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, args }) => {
     const jid = groupJid || msg.key.remoteJid;
     const prefijo = U.getPrefix();
     const pedido = (args[0] || '').toLowerCase();
@@ -55,7 +55,15 @@ module.exports = {
       return;
     }
     if (clave.startsWith('tam')) {
-      const kb = parseInt(clave.slice(3), 10) || 50;
+      if (!U.isBotOwner(senderJid, senderPn)) {
+        await sock.sendMessage(jid, { text: '🔒 Prueba de tamaño disponible solo para owners.' });
+        return;
+      }
+      const kb = /^tam\d{1,3}$/.test(clave) ? Number(clave.slice(3)) : 0;
+      if (kb < 1 || kb > 400) {
+        await sock.sendMessage(jid, { text: `Usa ${prefijo}arcade tam50, tam150 o tam400 (límite: 400 KiB).` });
+        return;
+      }
       await enviarHtml(sock, jid, TEST_TAMANO(kb), { titulo: 'Tamaño ' + kb + ' KB' });
       return;
     }

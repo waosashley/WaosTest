@@ -69,7 +69,7 @@ function recordarRespuesta(registro, id) {
   U.saveJSON(registro.archivo, [...registro.ids]);
 }
 
-// Con sinLimite no se recorta el texto ni el historial enviado a la IA
+// Con sinLimite no se recorta la respuesta; el contexto siempre tiene presupuesto.
 const limitar = (texto, max, sinLimite) => (sinLimite ? texto : texto.slice(0, max));
 
 async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, sinLimite = false, presupuesto = null }) {
@@ -100,7 +100,7 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, 
   });
   const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
 
-  // Con sinLimite (!ia2) se usa el historial completo sin resúmenes; !ia sigue con historial compactado
+  // !ia2 consulta el historial sin resúmenes, pero respeta el mismo presupuesto de contexto.
   if (!sinLimite && presupuesto === null) await compactarFuentes(fuentes);
   const resumenes = sinLimite || presupuesto !== null ? '' : fuentes
     .map(f => {
@@ -112,9 +112,7 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, 
   const resumenesLimitados = limitar(resumenes, MAX_RESUMENES, sinLimite);
   const sinMemoria = presupuesto === 0;
   const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenesLimitados, sinMemoria);
-  const mensajes = sinLimite
-    ? Historial.recientes(fuentes, Infinity, true)
-    : Historial.recientes(fuentes, (presupuesto ?? MAX_HISTORIAL) - sinHistorial.length);
+  const mensajes = Historial.recientes(fuentes, (presupuesto ?? MAX_HISTORIAL) - sinHistorial.length, sinLimite);
   const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenesLimitados, sinMemoria);
 
   let texto = limitar(await ia(prompt, pregunta), 4000, sinLimite);

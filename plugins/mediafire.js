@@ -4,6 +4,7 @@ const D = require('../lib/descargas');
 // Solo la dueña principal. Guarda en la misma lista que !download (usa !download list / get).
 module.exports = {
   name: 'mediafire',
+  segundoPlano: true,
   run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
     if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
     const enlace = args.join(' ').trim();
