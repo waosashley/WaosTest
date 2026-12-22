@@ -3,6 +3,35 @@ const assert = require('node:assert/strict');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { proto } = require('@whiskeysockets/baileys');
 const html = require('../lib/juegos-piano');
+const tiles = require('../lib/juegos-piano-tiles');
+const { canciones } = require('../lib/juegos-piano-ritmo');
+
+function conReloj(t, contenido) {
+  let ahora = 0, siguiente;
+  const errores = [];
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', e => errores.push(e));
+  const { window } = new JSDOM(contenido, { runScripts: 'dangerously', virtualConsole, beforeParse(w) {
+    w.innerWidth = 390;
+    w.innerHeight = 760;
+    w.performance.now = () => ahora;
+    w.requestAnimationFrame = f => { siguiente = f; return 1; };
+    w.cancelAnimationFrame = () => { siguiente = null; };
+  } });
+  t.after(() => window.close());
+  return {
+    $: id => window.document.getElementById(id),
+    avance(ms) {
+      ahora += ms;
+      const actual = siguiente;
+      siguiente = null;
+      actual?.(ahora);
+    },
+    tecla(key) { window.dispatchEvent(new window.KeyboardEvent('keydown', { key })); },
+    teclasVisibles: () => [...window.document.querySelectorAll('#teclas button:not([hidden])')],
+    errores,
+  };
+}
 
 test('el teclado táctil afina en La=440, toca acordes y transpone por octavas', t => {
   const osciladores = [];
@@ -91,4 +120,58 @@ test('Arcade incluye el piano en el catálogo y lo empaqueta a pantalla completa
   assert.equal(tab.tab_header, 'Piano');
   assert.equal(tab.sections[0].view_model.primitive.payload, html);
   assert.deepEqual(tablas[3], tablas[2]);
+  await run(['tiles']);
+  const tabTiles = tablas[4].embedded_screens[0].content[0].tabs[0];
+  assert.equal(tabTiles.tab_header, 'Piano Tiles');
+  assert.equal(tabTiles.sections[0].view_model.primitive.payload, tiles);
+});
+
+test('el modo Ritmo solo puntúa la nota correcta a tiempo y termina con el resultado', t => {
+  const { $, avance, tecla, teclasVisibles, errores } = conReloj(t, html);
+  const { notas, bpm } = canciones[0];
+  $('modo-ritmo').click();
+  assert.match($('cancion').selectedOptions[0].textContent, /Silent Night/);
+  assert.deepEqual(teclasVisibles().map(b => Number(b.dataset.nota)), [...new Set(notas.map(([i]) => i))].sort((a,b) => a-b));
+  $('velocidad').value = 'normal';
+  $('iniciar-ritmo').click();
+  teclasVisibles()[0].click();
+  assert.match($('juicio').textContent, /Fuera de tiempo/);
+  avance(1800);
+  const atajos = 'awsedftgyhujk1234567890-=';
+  for (const [i, duracion] of notas) {
+    tecla(atajos[i]);
+    avance(duracion * 60000 / bpm);
+  }
+  assert.match($('marcador').textContent, new RegExp(`^${notas.length * 100} pts`));
+  assert.match($('juicio').textContent, /100 % de aciertos/);
+  assert.equal($('pista').children.length, 0);
+
+  $('iniciar-ritmo').click();
+  avance(1970);
+  assert.match($('juicio').textContent, /Se escapó/);
+  assert.match($('marcador').textContent, /^0 pts/);
+  $('modo-ritmo').click();
+  assert.equal(teclasVisibles().length, 13);
+  assert.equal($('pista').hidden, true);
+  assert.deepEqual(errores, []);
+});
+
+test('Piano Tiles completa una canción al acertar y pierde por ficha clara o escapada', t => {
+  const { $, avance, errores } = conReloj(t, tiles);
+  const total = canciones[0].notas.length;
+  $('inicio').click();
+  for (let i=0;i<total;i++) {
+    const correcta = $('tablero').querySelector('.activa');
+    assert.ok(correcta, 'Debe haber una ficha oscura alcanzable');
+    correcta.click();
+    if (i<total-1)avance(25/(.036+Math.min(i+1,45)*.0008));
+  }
+  assert.match($('estado').textContent, new RegExp(`Canción completada.*${total}/${total}`));
+  $('inicio').click();
+  $('tablero').firstElementChild.querySelector('.celda:not(.oscura)').click();
+  assert.match($('estado').textContent, /ficha clara/);
+  $('inicio').click();
+  avance(1100);
+  assert.match($('estado').textContent, /Se escapó/);
+  assert.deepEqual(errores, []);
 });

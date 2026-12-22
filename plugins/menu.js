@@ -106,7 +106,8 @@ const CATEGORIES = [
     ['!apk', 'Busca una app y envía su APK: !apk <nombre>'],
   ] },
   { key: 'juegos', title: 'Juegos', items: [
-    ['!arcade piano', 'Piano táctil con notas afinadas, acordes y dos timbres sintetizados'],
+    ['!arcade piano', 'Piano libre y modo Ritmo con villancicos y melodías retro'],
+    ['!arcade pianotiles', 'Toca las fichas oscuras en orden antes de que caigan'],
     ['!buscaminas', 'facil / medio / dificil / multi (ej. A1 e, A1 b)'],
     ['!triviamath', 'Trivia (rank / stop), alias !tm'],
     ['!ruletarusa', 'create / unirme / iniciar / stop (bang en tu turno)'],

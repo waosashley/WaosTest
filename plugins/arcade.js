@@ -17,13 +17,14 @@ GAMES.pacman = { tab: 'Pac-Man', name: 'Pac-Man', html: require('../lib/juegos-p
 GAMES.tetris = { tab: 'Tetris', name: 'Tetris', html: require('../lib/juegos-tetris') };
 GAMES.pvz = { tab: 'Plantas', name: 'Plantas vs Zombis', html: require('../lib/juegos-pvz') };
 GAMES.piano = { tab: 'Piano', name: 'Piano Arcade', html: require('../lib/juegos-piano') };
+GAMES.pianotiles = { tab: 'Piano Tiles', name: 'Piano Tiles Arcade', html: require('../lib/juegos-piano-tiles') };
 const TEST_AUDIO = require('../lib/test-audio');
 const TEST_CAP = require('../lib/test-capacidades');
 const TEST_CAP2 = require('../lib/test-capacidades2');
 const TEST_SCRIPTS = require('../lib/test-scripts');
 const TEST_MUSICA = require('../lib/test-musica');
 const TEST_TAMANO = require('../lib/test-tamano');
-const JUEGO_ALIAS = { undertale: 'corazon' };
+const JUEGO_ALIAS = { undertale: 'corazon', tiles: 'pianotiles' };
 
 module.exports = {
   name: 'juegos',
