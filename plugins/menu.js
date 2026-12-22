@@ -272,9 +272,28 @@ const categoryBody = c =>
   c.items.map(([cmd, d]) => `▸ *${cmd}*\n   _${d}_`).join('\n\n') +
   `\n\n🔙 Volver: ${U.getPrefix()}menu`;
 
+const MAX_FILAS = 10;
+const recortar = (texto, limite) => {
+  const letras = Array.from(texto);
+  return letras.length <= limite ? texto : `${letras.slice(0, limite - 1).join('')}…`;
+};
+const fila = (title, description, id) => ({
+  title: recortar(U.aPrefijo(title), 24),
+  description: recortar(U.aPrefijo(description), 72),
+  id,
+});
+
+function secciones(titulo, filas) {
+  const salida = [];
+  for (let i = 0; i < filas.length; i += MAX_FILAS) {
+    salida.push({ title: i ? `${titulo} · ${salida.length + 1}` : titulo, rows: filas.slice(i, i + MAX_FILAS) });
+  }
+  return salida;
+}
+
 // Baileys 7.0.0-rc14: sendMessage no soporta listMessage/interactiveMessage,
 // así que se envía con relayMessage + nodo biz (single_select nativo).
-async function sendMenu({ sock, groupJid, body, buttonTitle, sections }) {
+async function sendMenu({ sock, groupJid, body, buttonTitle, sections, footer }) {
   const secciones = sections.map(s => ({
     ...s,
     rows: s.rows.map(r => ({ ...r, title: U.aPrefijo(r.title), description: U.aPrefijo(r.description), id: U.aPrefijo(r.id) })),
@@ -284,6 +303,7 @@ async function sendMenu({ sock, groupJid, body, buttonTitle, sections }) {
     interactiveMessage: {
       header: { title: U.getBotName(), hasMediaAttachment: false },
       body: { text: U.aPrefijo(body) },
+      ...(footer ? { footer: { text: U.aPrefijo(footer) } } : {}),
       nativeFlowMessage: { buttons: [{ name: 'single_select', buttonParamsJson }] },
     },
   }, {
@@ -299,16 +319,27 @@ async function sendMenu({ sock, groupJid, body, buttonTitle, sections }) {
   });
 }
 
+async function tarjeta(ctx, opciones, respaldo) {
+  try {
+    return await sendMenu({ sock: ctx.sock, groupJid: ctx.groupJid, ...opciones });
+  } catch (e) {
+    console.error('[MENU-LISTA]', e.message);
+    return ctx.reply({ text: U.aPrefijo(respaldo) });
+  }
+}
+
 module.exports = {
   name: 'menu',
   aliases: ['help', 'comandos'],
   public: true,
   categorias: CATEGORIES,
   sendMenu,
-  run: async ({ args, reply, sock, groupJid, senderJid, senderPn }) => {
+  run: async ctx => {
+    const { args, reply, senderJid, senderPn } = ctx;
     const arg = (args[0] || '').toLowerCase();
 
     if (arg === 'params') return reply({ text: U.aPrefijo(PARAMS_TEXT) });
+    if (arg === 'texto') return reply({ text: U.aPrefijo(mainBody()) });
 
     // Si no es la dueña, cae al menú normal sin revelar que existe
     if (arg === 'founder' && U.esPrincipalReal(senderJid, senderPn)) {
@@ -317,9 +348,43 @@ module.exports = {
 
     const category = findCategory(arg);
     if (category) {
-      return reply({ text: U.aPrefijo(categoryBody(category)) });
+      if (args[1]?.toLowerCase() === 'texto') return reply({ text: U.aPrefijo(categoryBody(category)) });
+      const base = `!menu ${category.key}`;
+      const seleccionado = /^[1-9]\d*$/.test(args[1] || '') ? category.items[Number(args[1]) - 1] : null;
+      if (seleccionado) {
+        const [cmd, descripcion] = seleccionado;
+        const body = `${ENCABEZADO(`${icono(category)} ${category.title.toUpperCase()}`)}\n\n⌨️ *${cmd}*\n${descripcion}`;
+        return tarjeta(ctx, {
+          body,
+          buttonTitle: '🧭 Navegar',
+          sections: [{ title: 'Navegación', rows: [
+            fila('↩️ Volver a la categoría', category.title, base),
+            fila('🏠 Menú principal', 'Ver todas las categorías', '!menu'),
+          ] }],
+        }, `${body}\n\n🔙 ${base}`);
+      }
+
+      const filas = category.items.map(([cmd, desc], i) => fila(cmd, desc, `${base} ${i + 1}`));
+      return tarjeta(ctx, {
+        body: `${ENCABEZADO(`${icono(category)} ${category.title.toUpperCase()}`)}\n\n📋 *${filas.length} comandos* · toca uno para ver cómo se usa.`,
+        buttonTitle: '📋 Ver comandos',
+        sections: [...secciones('Comandos', filas), { title: 'Navegación', rows: [
+          fila('🏠 Menú principal', 'Ver todas las categorías', '!menu'),
+          fila('📝 Ver en texto', 'Ver la categoría completa', `${base} texto`),
+        ] }],
+      }, categoryBody(category));
     }
 
-    return reply({ text: U.aPrefijo(mainBody()) });
+    const filas = CATEGORIES.map(c => fila(`${icono(c)} ${c.title}`, `${c.items.length} comandos`, `!menu ${c.key}`));
+    const total = CATEGORIES.reduce((suma, c) => suma + c.items.length, 0);
+    return tarjeta(ctx, {
+      body: `${ENCABEZADO('✦ MENÚ DE COMANDOS ✦')}\n\n📚 *${filas.length} categorías* · *${total} comandos*\nElige una categoría para explorar el bot.`,
+      footer: `✨ Prefijo: ${U.getPrefix()} · !menu texto`,
+      buttonTitle: '📂 Elegir categoría',
+      sections: [...secciones('Categorías', filas), { title: 'Ayuda', rows: [
+        fila('⌨️ Con parámetros', 'Ejemplos de comandos con argumentos', '!menu params'),
+        fila('📝 Ver en texto', 'Abrir la versión clásica del menú', '!menu texto'),
+      ] }],
+    }, mainBody());
   },
 };
