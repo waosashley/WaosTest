@@ -101,7 +101,7 @@ test('el teclado táctil afina en La=440, toca acordes y transpone por octavas',
   assert.deepEqual(errores, []);
 });
 
-test('Arcade incluye el piano y el clicker en el catálogo y envía los juegos a pantalla completa', async () => {
+test('Arcade incluye el piano y el clicker en el catálogo y envía los juegos a pantalla completa', async t => {
   const utils = require.resolve('../lib/utils');
   require.cache[utils] = { exports: { getPrefix: () => '!', getBotName: () => 'Arcade' } };
   const arcade = require('../plugins/arcade');
@@ -129,6 +129,30 @@ test('Arcade incluye el piano y el clicker en el catálogo y envía los juegos a
   const tabClicker = tablas[6].embedded_screens[0].content[0].tabs[0];
   assert.equal(tabClicker.tab_header, 'Núcleo Astral');
   assert.equal(tabClicker.sections[0].view_model.primitive.payload, require('../lib/juegos-clicker'));
+  const { $: ver, errores } = conReloj(t, tablas[0].sections[0].view_model.primitive.payload);
+  const secciones = [...ver('categorias').children];
+  assert.ok(secciones.length >= 4);
+  assert.equal(ver('grid').childElementCount, 0);
+  const juegos = [];
+  for (const boton of secciones) {
+    boton.click();
+    do {
+      juegos.push(...Array.from(ver('grid').children, carta => carta.querySelector('.nm').textContent));
+      if (ver('siguiente').disabled) break;
+      ver('siguiente').click();
+    } while (true);
+    ver('volver-categorias').click();
+  }
+  const { GAMES } = require('@qadeer-xtech/rich/games');
+  assert.deepEqual(juegos.sort(), Object.values(GAMES).map(j => j.name).sort());
+  secciones.find(b => b.textContent.includes('Progreso')).click();
+  Array.from(ver('grid').children).find(b => b.textContent.includes('Núcleo Astral')).click();
+  assert.equal(ver('marco').srcdoc, tabClicker.sections[0].view_model.primitive.payload);
+  assert.equal(ver('vista').hidden, false);
+  ver('volver').click();
+  assert.equal(ver('categoria').hidden, false);
+  assert.equal(ver('marco').srcdoc, '');
+  assert.deepEqual(errores, []);
 });
 
 test('el modo Ritmo solo puntúa la nota correcta a tiempo y termina con el resultado', t => {

@@ -55,10 +55,12 @@ function nucleo(t, { semilla, local = true, azar = .5 } = {}) {
     $, reloj: ms => { ahora += ms; reloj(); },
     compra: id => window.document.querySelector(`[data-mejora="${id}"]`),
     estado() {
+      $('ver-progreso').click();
       $('exportar').click();
       return JSON.parse(window.atob($('codigo').value));
     },
     importar(obj) {
+      $('ver-progreso').click();
       $('codigo').value = window.btoa(JSON.stringify(obj));
       $('importar').click();
     },
@@ -68,10 +70,23 @@ function nucleo(t, { semilla, local = true, azar = .5 } = {}) {
 
 test('Núcleo Astral combina compras, automatización, turbo, cometas y logros', t => {
   const { $, reloj, compra, estado, errores } = nucleo(t);
+  assert.match($('energia').textContent, /^\$0 USD$/);
+  assert.equal($('pantalla-mejoras').hidden, true);
+  $('ver-mejoras').click();
+  assert.equal($('pantalla-mejoras').hidden, false);
+  assert.equal($('pantalla-nucleo').hidden, true);
+  assert.match(compra('sonda').querySelector('.precio').textContent, /^\$30/);
+  assert.equal(compra('reactor').hidden, true);
+  $('mejoras-siguiente').click();
+  assert.equal(compra('reactor').hidden, false);
+  assert.equal(compra('sonda').hidden, true);
+  $('mejoras-anterior').click();
   assert.equal(compra('sonda').disabled, true);
+  $('ver-nucleo').click();
   for (let i = 0; i < 25; i++) $('nucleo').click();
   assert.match($('combo').textContent, /×2/);
   assert.equal($('turbo').disabled, false);
+  $('ver-mejoras').click();
   $('lote').click();
   assert.equal(compra('sonda').disabled, true);
   $('lote').click();
@@ -81,6 +96,7 @@ test('Núcleo Astral combina compras, automatización, turbo, cometas y logros',
   assert.ok(comprada.energia < 30 * Math.pow(1.19, comprada.mejoras.sonda));
   reloj(2000);
   assert.equal(estado().energia, comprada.energia + 2 * comprada.mejoras.sonda);
+  $('ver-nucleo').click();
   $('turbo').click();
   const turbo = estado();
   assert.equal(turbo.carga, 0);
@@ -88,6 +104,7 @@ test('Núcleo Astral combina compras, automatización, turbo, cometas y logros',
   reloj(10000);
   assert.equal(estado().energia, turbo.energia + (8 * 3 + 2) * comprada.mejoras.sonda);
   reloj(12000);
+  $('ver-nucleo').click();
   assert.equal($('cometa').hidden, false);
   $('cometa').click();
   const atrapado = estado();
@@ -118,6 +135,7 @@ test('Núcleo Astral restaura sin almacenamiento y solo asciende tras confirmar'
   assert.deepEqual(ascendida.mejoras, {});
   assert.deepEqual(ascendida.logros, ['energia', 'ascenso']);
   const antes = ascendida.energia;
+  $('ver-nucleo').click();
   $('nucleo').click();
   assert.ok(Math.abs(estado().energia - antes - 1.575) < 1e-8);
   assert.deepEqual(errores, []);
@@ -129,7 +147,8 @@ test('Núcleo Astral recupera hasta dos horas de producción automática local',
     toques: 0, combo: 0, cometas: 0, turbos: 0, estrellas: 0, carga: 0, sonido: false,
   };
   const { $, estado, errores } = nucleo(t, { semilla });
-  assert.match($('evento').textContent, /mientras no estabas/);
+  assert.match($('evento').textContent, /\+\$7\.2K mientras no estabas/);
+  assert.match($('energia').textContent, /^\$7\.22K USD$/);
   assert.equal(estado().energia, 7220);
   assert.deepEqual(errores, []);
 });
