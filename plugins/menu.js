@@ -295,7 +295,7 @@ function secciones(titulo, filas) {
 
 // Baileys 7.0.0-rc14: sendMessage no soporta listMessage/interactiveMessage,
 // así que se envía con relayMessage + nodo biz (single_select nativo).
-async function sendMenu({ sock, groupJid, body, buttonTitle, sections, footer, header }) {
+async function sendMenu({ sock, groupJid, body, buttonTitle, sections, footer }) {
   const secciones = sections.map(s => ({
     ...s,
     rows: s.rows.map(r => ({ ...r, title: U.aPrefijo(r.title), description: U.aPrefijo(r.description), id: U.aPrefijo(r.id) })),
@@ -303,7 +303,7 @@ async function sendMenu({ sock, groupJid, body, buttonTitle, sections, footer, h
   const buttonParamsJson = JSON.stringify({ title: buttonTitle, sections: secciones });
   return await sock.relayMessage(groupJid, {
     interactiveMessage: {
-      header: header ?? { title: U.getBotName(), hasMediaAttachment: false },
+      header: { title: U.getBotName(), hasMediaAttachment: false },
       body: { text: U.aPrefijo(body) },
       ...(footer ? { footer: { text: U.aPrefijo(footer) } } : {}),
       nativeFlowMessage: { buttons: [{ name: 'single_select', buttonParamsJson }] },
