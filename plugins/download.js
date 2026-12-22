@@ -24,6 +24,8 @@ async function enviarArchivo(sock, groupJid, msg, { media, nombre, mimetype, tip
 module.exports = {
   name: 'download',
   aliases: ['tt', 'fb', 'ig', 'x'],
+  subbotPublic: true,
+  segundoPlano: true,
   run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
     const enviarGuardado = (nombre, ruta, { mimetype, tipo }) => Procesos.seguir('descarga', { grupo: groupJid, usuario: senderJid, detalle: `enviando ${nombre}` }, async proceso => {
       proceso.verificar();
@@ -78,7 +80,7 @@ module.exports = {
         temp = null;
         return reply({ text: `✅ Guardado como #${item.id}: ${item.nombre} (${item.tipo}, ${MB(item.bytes)}).\nEnviar con *!download get ${item.id}*.` });
       }
-      return await enviarArchivo(sock, groupJid, msg, { media: fs.readFileSync(temp.ruta), nombre: temp.nombre, mimetype: temp.mimetype, tipo: temp.tipo, bytes: temp.bytes }, { detalles: false });
+      return await enviarArchivo(sock, groupJid, msg, { media: { url: temp.ruta }, nombre: temp.nombre, mimetype: temp.mimetype, tipo: temp.tipo, bytes: temp.bytes }, { detalles: false });
     } catch (e) {
       const detalle = /unsupported url/i.test(e.message || '')
         ? 'Ese enlace no es de un sitio soportado (Facebook, TikTok, X/Twitter, Instagram…).'

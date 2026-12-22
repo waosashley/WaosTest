@@ -5,6 +5,7 @@ const U = require('../lib/utils');
 const execFileAsync = promisify(execFile);
 const DIR_BOT = '/root/mi-bot-admin';
 const PROCESO_PM2 = 'ashp-bot';
+const opciones = { cwd: DIR_BOT, timeout: 10 * 60 * 1000, maxBuffer: 10 * 1024 * 1024 };
 let ocupado = false;
 
 // Solo la dueña principal. Descarga los cambios y reinicia el bot con pm2.
@@ -16,9 +17,13 @@ module.exports = {
     if (ocupado) return;
     ocupado = true;
     try {
-      await execFileAsync('sh', ['-c', 'git pull origin main && npm install --omit=dev'], {
-        cwd: DIR_BOT, timeout: 10 * 60 * 1000, maxBuffer: 10 * 1024 * 1024,
-      });
+      const { stdout: anterior } = await execFileAsync('git', ['rev-parse', 'HEAD'], opciones);
+      await execFileAsync('git', ['pull', '--ff-only', 'origin', 'main'], opciones);
+      const { stdout: dependencias } = await execFileAsync('git', [
+        'diff', '--name-only', anterior.trim(), 'HEAD', '--', 'package.json', 'package-lock.json',
+      ], opciones);
+      if (dependencias.trim()) await execFileAsync('npm', ['ci', '--omit=dev'], opciones);
+      await execFileAsync('npm', ['test'], opciones);
       await sock.sendMessage(groupJid, { react: { text: '✅', key: msg.key } }).catch(() => {});
       // Desacoplado: pm2 mata este proceso al reiniciarlo, así que el reinicio sigue por su cuenta
       spawn('pm2', ['restart', PROCESO_PM2, '--update-env'], { detached: true, stdio: 'ignore' }).unref();

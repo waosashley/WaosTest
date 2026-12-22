@@ -4,6 +4,7 @@ const pino = require('pino');
 const fs = require('fs');
 const path = require('path');
 const U = require('./lib/utils');
+const { partesComando, permiteComando, colaPorChat } = require('./lib/ruta-comandos');
 
 // Baileys escribe las subidas grandes en os.tmpdir(); se usa la carpeta temporal del bot para no llenar /tmp
 process.env.TMPDIR = U.TMP_DIR;
@@ -136,10 +137,10 @@ const passiveHandlers = [
 ];
 
 // Stickers baneados antes de guardar su audio: al volver a llegar, se guarda el audio que traen
-async function respaldarAudioBaneado(stickerMsg, mensaje, groupJid) {
+async function respaldarAudioBaneado(descargarSticker, mensaje, groupJid) {
   const audio = AudioSticker.obtenerAudioSticker(mensaje);
   if (!audio) return;
-  const hash = U.sha256Hex(await U.downloadStickerBuffer(stickerMsg));
+  const hash = U.sha256Hex(await descargarSticker());
   if (StickerBans.entradaEn(groupJid, hash) && !AudioSticker.leerAudioSticker(hash)) await AudioSticker.guardarAudioSticker(hash, audio);
 }
 
@@ -148,7 +149,7 @@ async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada, p
   if (Alertas.MODO_BORRADO === 'alerta' && plantilla === U.STICKER_WARN_TEMPLATE) {
     // El botón solo aparece si el grupo permite #warn; al pulsarlo, !dwarn envía el #warn en el grupo de origen
     const avisoPermitido = plantilla && entrada?.nowarn !== true && !U.stickerWarnsOff[groupJid];
-    const boton = avisoPermitido ? { display_text: '⚠️ Dar Warn', id: `!dwarn ${groupJid} ${senderJid}` } : null;
+    const boton = avisoPermitido ? { display_text: '⚠️ Dar Warn', id: `${U.getPrefix()}dwarn ${groupJid} ${senderJid}` } : null;
     return Alertas.borrarConAlerta(sock, msg, groupJid, senderJid, 'ha enviado este sticker y se borró porque está baneado', boton);
   }
   try { await sock.sendMessage(groupJid, { delete: msg.key }); } catch (e) { console.error('[STICKER-DELETE]', e.message); }
@@ -286,16 +287,13 @@ async function startBot() {
   sock.ev.on('messages.upsert', ({ messages, type }) => {
     if (type !== 'notify' && type !== 'append') return;
     const ahora = Date.now() / 1000;
-    for (const m of messages) {
+    for (const m of messages || []) {
       if (ahora - Number(m.messageTimestamp || 0) > 120) continue;
       Alertas.procesar(sock, m).catch(e => console.error('[ALERTAS]', e.message));
     }
   });
 
-  sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
-    const msg = messages[0];
-    if (!msg.message) return;
+  sock.ev.on('messages.upsert', colaPorChat(async msg => {
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us') && text && !Roleplay.excluirDeHistorial(groupJid, msg, text)) {
@@ -365,11 +363,11 @@ async function startBot() {
       }
       // Comandos marcados con privado: true también se ejecutan desde el chat privado (solo owner llega aquí)
       const textoComando = U.normalizarComando(text);
-      if (U.esComando(textoComando)) {
-        const command = textoComando.slice(1).split(' ')[0].toLowerCase();
+      const partes = partesComando(textoComando, U.getPrefix());
+      if (partes) {
+        const { command, args } = partes;
         const plugin = plugins.get(command);
-        if (plugin?.privado) {
-          const args = textoComando.slice(1).split(' ').slice(1);
+        if (plugin && permiteComando(plugin, { isOwner: U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt), privadoPrincipal: true })) {
           const seg = Reaccion.seguimiento(sock, groupJid, msg.key);
           const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
           let huboError = false;
@@ -412,6 +410,8 @@ async function startBot() {
     const stickerMsg = AudioSticker.obtenerStickerMessage(msg.message);
     const emisorEsOwner = U.isBotOwner(senderJid, msg.key.participantAlt) && !U.estaSinProteccion(senderJid, msg.key.participantAlt);
     if (stickerMsg?.fileSha256) {
+      let descarga;
+      const descargarSticker = () => descarga ??= U.downloadStickerBuffer(stickerMsg);
       const fileSha = U.hashToHex(stickerMsg.fileSha256);
       // Sticker con sonido que llega directo: se guarda su audio indexado por fileSha256 (así !tomp3 lo recupera al citarlo)
       const audioDirecto = AudioSticker.obtenerAudioSticker(msg.message);
@@ -437,7 +437,6 @@ async function startBot() {
             for (const id of fps) {
               const ref = AudioFp.leerHuella(id.slice(3));
               const r = ref ? AudioFp.coincide(ref, huella) : null;
-              console.error('[DIAG-FP]', 'pares_ref=', ref?.length, 'pares_entrante=', huella.length, 'votos=', r?.votos, 'base=', r?.base, 'match=', r?.match);
               if (r?.match) { baneoFp = StickerBans.entradaEn(groupJid, id); break; }
             }
           } catch (e) { console.error('[STICKER-HUELLA]', e.message); }
@@ -449,12 +448,12 @@ async function startBot() {
       }
       const baneoSha = emisorEsOwner ? null : StickerBans.entradaEn(groupJid, fileSha);
       if (baneoSha) {
-        await respaldarAudioBaneado(stickerMsg, msg.message, groupJid).catch(e => console.error('[STICKER-AUDIO]', e.message));
+        await respaldarAudioBaneado(descargarSticker, msg.message, groupJid).catch(e => console.error('[STICKER-AUDIO]', e.message));
         await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoSha);
         return;
       }
       try {
-        const hashesVisuales = emisorEsOwner ? [] : await StickerHash.esBaneadoVisual(await U.downloadStickerBuffer(stickerMsg));
+        const hashesVisuales = emisorEsOwner ? [] : await StickerHash.esBaneadoVisual(await descargarSticker());
         const baneoVisual = hashesVisuales.map(h => StickerBans.entradaEn(groupJid, h)).find(Boolean);
         if (baneoVisual) {
           await eliminarStickerBaneado(sock, msg, groupJid, senderJid, baneoVisual);
@@ -462,12 +461,13 @@ async function startBot() {
         }
       } catch (e) { console.error('[STICKER-VISUAL]', e.message); }
       try {
-        if (await AutoRemove.procesar(sock, msg, groupJid)) return;
+        if (await AutoRemove.procesar(sock, msg, groupJid, descargarSticker)) return;
       } catch (e) { console.error('[AUTOREMOVE]', e.message); }
       let entry = U.stickerCommands[fileSha] || null;
       // El mismo sticker reenviado cambia fileSha; el hash del contenido lo reconoce con o sin cita
       let contentHash = null;
-      try { contentHash = U.sha256Hex(await U.downloadStickerBuffer(stickerMsg)); } catch (e) {}
+      try { contentHash = U.sha256Hex(await descargarSticker()); }
+      catch (e) { console.error('[STICKER-CONTENIDO]', e.message); }
       if (contentHash) {
         if (!entry && U.stickerCommands[contentHash]) entry = U.stickerCommands[contentHash];
         const baneoContenido = emisorEsOwner ? null : StickerBans.entradaEn(groupJid, contentHash);
@@ -488,7 +488,7 @@ async function startBot() {
         return;
       }
       if (entry) {
-        commandText = U.getPrefix() + entry.cmd.slice(1);
+        commandText = U.getPrefix() + entry.cmd.replace(/^./u, '');
         if (ctx?.participant) mentionOverride = ctx.participant;
       }
     }
@@ -561,6 +561,7 @@ async function startBot() {
       try { commandText = JSON.parse(msg.message.interactiveResponseMessage.nativeFlowResponseMessage?.paramsJson || '{}').id || null; } catch { commandText = null; }
     }
 
+    const esRespuestaMenu = !!commandText;
     if (!commandText && U.esComando(text)) commandText = U.normalizarComando(text);
     if (!commandText) {
       const citada = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
@@ -572,8 +573,9 @@ async function startBot() {
       return;
     }
 
-    const command = commandText.slice(1).split(' ')[0].toLowerCase();
-    const args = commandText.slice(1).split(' ').slice(1);
+    const partes = partesComando(commandText, U.getPrefix()) || (esRespuestaMenu && partesComando(commandText, '!'));
+    if (!partes) return;
+    const { command, args } = partes;
     const plugin = plugins.get(command) || StickerCustom.buscar(command);
     if (!plugin) return;
 
@@ -589,7 +591,7 @@ async function startBot() {
     }
 
     const isAdmin = isOwner || await U.isSenderAdmin(sock, groupJid, senderJid);
-    if (!isAdmin && !plugin.public) return;
+    if (!permiteComando(plugin, { isOwner, isAdmin })) return;
 
     const seg = Reaccion.seguimiento(sock, groupJid, msg.key);
     const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
@@ -605,14 +607,18 @@ async function startBot() {
       },
     };
 
-    let huboError = false;
-    try { await plugin.run(ctx); }
-    catch (e) { huboError = true; console.error(`[PLUGIN ${command}]`, e); }
-    await seg.terminar(huboError);
-    if (msg.message.listResponseMessage || msg.message.interactiveResponseMessage || msg.message.templateButtonReplyMessage) {
-      await borrarRespuestaInteractiva(sock, msg, groupJid);
-    }
-  });
+    const ejecutar = async () => {
+      let huboError = false;
+      try { await plugin.run(ctx); }
+      catch (e) { huboError = true; console.error(`[PLUGIN ${command}]`, e); }
+      await seg.terminar(huboError);
+      if (msg.message.listResponseMessage || msg.message.interactiveResponseMessage || msg.message.templateButtonReplyMessage) {
+        await borrarRespuestaInteractiva(sock, msg, groupJid);
+      }
+    };
+    if (plugin.segundoPlano) ejecutar().catch(e => console.error(`[PLUGIN ${command}]`, e.message));
+    else await ejecutar();
+  }, e => console.error('[MENSAJE]', e.message)));
 }
 
 startBot().catch(e => console.error('Error fatal:', e));

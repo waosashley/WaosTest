@@ -9,3 +9,5 @@ data/stickercustom.json
 data/historial/
 data/historial-completo/
 auth_session2/
+/.bot-data/
+/.bot-data-migracion-*/
