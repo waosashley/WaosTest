@@ -107,7 +107,7 @@ const CATEGORIES = [
   ] },
   { key: 'juegos', title: 'Juegos', items: [
     ['!arcade piano', 'Piano libre y modo Ritmo con villancicos y melodías retro'],
-    ['!arcade pianotiles', 'Toca las fichas oscuras en orden antes de que caigan'],
+    ['!arcade pianotiles', 'Toca fichas oscuras sin fin y cada vez más rápido'],
     ['!buscaminas', 'facil / medio / dificil / multi (ej. A1 e, A1 b)'],
     ['!triviamath', 'Trivia (rank / stop), alias !tm'],
     ['!ruletarusa', 'create / unirme / iniciar / stop (bang en tu turno)'],

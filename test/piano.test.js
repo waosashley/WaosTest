@@ -156,19 +156,43 @@ test('el modo Ritmo solo puntúa la nota correcta a tiempo y termina con el resu
   assert.deepEqual(errores, []);
 });
 
-test('Piano Tiles completa una canción al acertar y pierde por ficha clara o escapada', t => {
+test('Piano Tiles sigue tras varias vueltas y acelera sin acumular filas', t => {
   const { $, avance, errores } = conReloj(t, tiles);
-  const total = canciones[0].notas.length;
+  const total = Math.max(220, canciones[0].notas.length * 3);
+  const tablero = $('tablero');
+  const tiempos = [];
   $('inicio').click();
-  for (let i=0;i<total;i++) {
-    const correcta = $('tablero').querySelector('.activa');
-    assert.ok(correcta, 'Debe haber una ficha oscura alcanzable');
+  for (let i = 0; i < total; i++) {
+    let ms = 0;
+    let correcta = tablero.querySelector('.activa');
+    while ((!correcta || parseFloat(correcta.parentElement.style.top) < 85) && ms < 800) {
+      avance(10);
+      ms += 10;
+      correcta = tablero.querySelector('.activa');
+    }
+    assert.ok(correcta && ms < 800, `Debe llegar la ficha ${i + 1}`);
+    assert.ok(tablero.childElementCount <= 5, 'Las filas viejas deben salir del tablero');
     correcta.click();
-    if (i<total-1)avance(25/(.036+Math.min(i+1,45)*.0008));
+    tiempos.push(ms);
   }
-  assert.match($('estado').textContent, new RegExp(`Canción completada.*${total}/${total}`));
+  assert.equal($('marcador').textContent, `${total} fichas`);
+  assert.equal($('cancion').disabled, true);
+  const tramo = desde => tiempos.slice(desde, desde + 10).reduce((a, b) => a + b);
+  assert.ok(tramo(2) > tramo(55) && tramo(55) > tramo(100) && tramo(100) > tramo(200));
+  avance(1100);
+  assert.match($('estado').textContent, /Se escapó/);
+  assert.ok($('estado').textContent.includes(`${total} fichas`));
+  assert.deepEqual(errores, []);
+});
+
+test('Piano Tiles reinicia la puntuación y aún pierde por ficha clara o escapada', t => {
+  const { $, avance, errores } = conReloj(t, tiles);
   $('inicio').click();
-  $('tablero').firstElementChild.querySelector('.celda:not(.oscura)').click();
+  $('tablero').querySelector('.activa').click();
+  $('inicio').click();
+  $('inicio').click();
+  assert.equal($('marcador').textContent, '0 fichas');
+  $('tablero').querySelector('.activa').parentElement.querySelector('.celda:not(.oscura)').click();
   assert.match($('estado').textContent, /ficha clara/);
   $('inicio').click();
   avance(1100);
