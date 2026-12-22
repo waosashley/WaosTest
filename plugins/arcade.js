@@ -15,6 +15,7 @@ GAMES.angry = { tab: 'Pájaros', name: 'Pájaros Furiosos', html: require('../li
 PACKS.angry = { title: 'Pájaros Furiosos', games: ['angry'] };
 GAMES.pacman = { tab: 'Pac-Man', name: 'Pac-Man', html: require('../lib/juegos-pacman') };
 GAMES.tetris = { tab: 'Tetris', name: 'Tetris', html: require('../lib/juegos-tetris') };
+GAMES.pvz = { tab: 'Plantas', name: 'Plantas vs Zombis', html: require('../lib/juegos-pvz') };
 const TEST_AUDIO = require('../lib/test-audio');
 const TEST_CAP = require('../lib/test-capacidades');
 const TEST_CAP2 = require('../lib/test-capacidades2');
