@@ -3,6 +3,7 @@ const { consultar, esInapropiado } = require('../lib/stellarwa');
 const { prepararSticker } = require('../lib/telegram-sticker');
 const { enviarPack, enParalelo, aWebp } = require('../lib/stickerpack');
 const { seguir } = require('../lib/procesos');
+const { getPrefix } = require('../lib/utils');
 const { sendMenu } = require('./menu');
 
 const POR_PAGINA = 30;
@@ -103,7 +104,7 @@ module.exports = {
   run: async ctx => {
     const { args, reply, sock, groupJid } = ctx;
     const texto = args.join(' ').trim();
-    if (!texto) return reply({ text: 'Uso: */tsearch <texto>*' });
+    if (!texto) return reply({ text: `Uso: *${getPrefix()}tsearch <texto>*` });
     if (args[0] === '|pack') {
       if (args.length === 2 && CODIGO_PACK.test(args[1])) return enviar(args[1], ctx);
       return reply({ text: '❌ El pack de Telegram no es válido.' });
@@ -123,10 +124,10 @@ module.exports = {
       const rows = packs.slice((numero - 1) * POR_PAGINA, numero * POR_PAGINA).map(p => ({
         title: recortar(titulo(p), 24),
         description: recortar(`${p.stickerCount ?? '?'} stickers${['animated', 'video'].includes(p.type) ? ' animados' : ''} · Telegram`, 72),
-        id: `/tsearch |pack ${p.codigo}`,
+        id: `!tsearch |pack ${p.codigo}`,
       }));
       if (numero < total) {
-        rows.push({ title: '➡️ Página siguiente', description: `Página ${numero + 1} de ${total}`, id: `/tsearch ${query} |pag ${numero + 1}` });
+        rows.push({ title: '➡️ Página siguiente', description: `Página ${numero + 1} de ${total}`, id: `!tsearch ${query} |pag ${numero + 1}` });
       }
       const sections = [];
       for (let i = 0; i < rows.length; i += MAX_FILAS) {
