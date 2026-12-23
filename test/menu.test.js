@@ -74,3 +74,73 @@ test('conserva los parámetros, la ayuda de dueña y el respaldo en texto', asyn
   assert.match(textos[3], /!bansticker/);
   assert.equal(avisos.length, 1);
 });
+
+test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', async () => {
+  const prefijo = '🎮';
+  const { menu } = cargar(prefijo);
+  const module = { exports: {} };
+  const llamadas = [];
+  const respuestas = [];
+  const enviados = [];
+  const sharp = require('sharp');
+  const buffer = await sharp({ create: { width: 2, height: 2, channels: 4, background: 'red' } }).webp().toBuffer();
+  const links = Array.from({ length: 3 }, (_, i) => ({ url: `https://api.fstik.app/sticker${i}`, status: 200 }));
+  vm.runInNewContext(fs.readFileSync(require.resolve('../plugins/tsearch'), 'utf8'), {
+    module, AbortController, console,
+    require(id) {
+      if (id === './menu') return menu;
+      if (id === '../lib/telegram-sticker') return { prepararSticker: async s => {
+        assert.ok(links.includes(s));
+        return { buffer, isAnimated: false };
+      } };
+      if (id === '../lib/stickerpack') return {
+        ...require(id),
+        enviarPack: async (sock, jid, pack) => enviados.push({ jid, pack }),
+      };
+      if (id === '../lib/stellarwa') return {
+        esInapropiado: (...textos) => textos.includes('bloqueado'),
+        async consultar(ruta, params) {
+          llamadas.push({ ruta, ...params });
+          if (ruta === '/telegram/search') {
+            const results = Array.from({ length: 32 }, (_, i) => ({
+              title: `Gatos ${i}`, addUrl: `https://t.me/addstickers/Gatos_${i}`, stickerCount: 3,
+            }));
+            return { json: { result: { results: [...results, { ...results[0] }, { title: 'bloqueado', addUrl: 'https://t.me/addstickers/bloqueado' }] } } };
+          }
+          return { json: { result: { pack: { title: 'Gatos 30' }, links } } };
+        },
+      };
+      return require(id);
+    },
+  });
+  const plugin = module.exports;
+  const jid = 'grupo@g.us';
+  let filas;
+  const sock = { async relayMessage(destino, message) {
+    assert.equal(destino, jid);
+    const [boton] = message.interactiveMessage.nativeFlowMessage.buttons;
+    assert.equal(boton.name, 'single_select');
+    const { sections } = JSON.parse(boton.buttonParamsJson);
+    assert.ok(sections.every(s => s.rows.length <= 10));
+    filas = sections.flatMap(s => s.rows);
+  } };
+  async function ejecutar(texto) {
+    const { command, args } = partesComando(texto, prefijo);
+    assert.equal(command, plugin.name);
+    await plugin.run({ args, sock, groupJid: jid, reply: m => respuestas.push(m) });
+  }
+  await ejecutar('/tsearch gatos domésticos');
+  assert.equal(filas.length, 31);
+  await ejecutar(filas.at(-1).id);
+  assert.deepEqual(filas.map(f => f.title), ['Gatos 30', 'Gatos 31']);
+  await ejecutar(filas[0].id);
+  assert.deepEqual(llamadas, [
+    { ruta: '/telegram/search', query: 'gatos domésticos', limit: 100 },
+    { ruta: '/telegram/detail', url: 'https://t.me/addstickers/Gatos_30' },
+  ]);
+  assert.match(respuestas[0].text, /Preparando el pack/);
+  assert.equal(enviados[0].jid, jid);
+  assert.equal(enviados[0].pack.stickers.length, 3);
+  assert.equal(enviados[0].pack.nombre, 'Gatos 30');
+  assert.equal(partesComando('/otro gatos', prefijo), null);
+});

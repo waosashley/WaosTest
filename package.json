@@ -12,6 +12,7 @@
   "dependencies": {
     "@bochilteam/scraper-images": "^5.0.0",
     "@distube/ytdl-core": "^5.2.3",
+    "@lottiefiles/dotlottie-web": "0.85.0",
     "@qadeer-xtech/rich": "^1.0.0",
     "@whiskeysockets/baileys": "^7.2.4",
     "ab-downloader": "^2.0.0",
