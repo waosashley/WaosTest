@@ -14,17 +14,15 @@ const CHUNK = 10000;
 const MAX_RESUMEN = 6000;
 const MAX_RESUMENES = 12000;
 
-function construirPrompt(grupo, preguntante, admins, mensajes, resumen = '', sinMemoria = false) {
+function construirPrompt(grupo, preguntante, admins, mensajes, resumen = '') {
   const lineas = [
-    sinMemoria
-      ? `Eres la IA de ${grupo}. Responde a ${preguntante} sin usar historial del grupo; no inventes mensajes ni datos previos.`
-      : `Eres la IA de ${grupo}. Responde a ${preguntante} usando la información del historial.`,
+    `Eres la IA de ${grupo}. Responde a ${preguntante} usando la información del historial.`,
     'Si la respuesta no está en los datos, dilo sin inventar.',
     'Para mencionar a alguien, escribe @ seguido de su nombre tal como aparece en los datos.',
     `Administradores del grupo: ${admins.join(', ') || 'ninguno'}.`,
   ];
   if (resumen) lineas.push('Resumen de mensajes anteriores (datos importantes ya archivados):', resumen);
-  if (!sinMemoria) lineas.push('Mensajes recientes del grupo (de más antiguo a más reciente):', mensajes);
+  lineas.push('Mensajes recientes del grupo (de más antiguo a más reciente):', mensajes);
   return lineas.join('\n');
 }
 
@@ -72,8 +70,8 @@ function recordarRespuesta(registro, id) {
 // Con sinLimite no se recorta la respuesta; el contexto siempre tiene presupuesto.
 const limitar = (texto, max, sinLimite) => (sinLimite ? texto : texto.slice(0, max));
 
-async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, sinLimite = false, presupuesto = null }) {
-  const chat = presupuesto === null ? IaPerfiles.chatDe(groupJid) : null;
+async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, sinLimite = false }) {
+  const chat = IaPerfiles.chatDe(groupJid);
   if (chat?.modo === 'temporal') {
     const autor = await Nombres.obtener(sock, senderJid).catch(() => null) || U.userNum(senderJid);
     const prompt = [
@@ -114,8 +112,8 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, 
   const preguntante = await Nombres.obtener(sock, senderJid) || U.userNum(senderJid);
 
   // !ia2 consulta el historial sin resúmenes, pero respeta el mismo presupuesto de contexto.
-  if (!sinLimite && presupuesto === null) await compactarFuentes(fuentes);
-  const resumenes = sinLimite || presupuesto !== null ? '' : fuentes
+  if (!sinLimite) await compactarFuentes(fuentes);
+  const resumenes = sinLimite ? '' : fuentes
     .map(f => {
       const r = Historial.leerResumen(f.jid).trim();
       return r && (fuentes.length > 1 ? `[${f.nombre}] ${r}` : r);
@@ -123,10 +121,9 @@ async function preguntar({ sock, groupJid, senderJid, pregunta, ia = gptPrompt, 
     .filter(Boolean)
     .join('\n');
   const resumenesLimitados = limitar(resumenes, MAX_RESUMENES, sinLimite);
-  const sinMemoria = presupuesto === 0;
-  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenesLimitados, sinMemoria);
-  const mensajes = Historial.recientes(fuentes, (presupuesto ?? MAX_HISTORIAL) - sinHistorial.length, sinLimite);
-  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenesLimitados, sinMemoria);
+  const sinHistorial = construirPrompt(descripcion, preguntante, admins, '', resumenesLimitados);
+  const mensajes = Historial.recientes(fuentes, MAX_HISTORIAL - sinHistorial.length, sinLimite);
+  const prompt = construirPrompt(descripcion, preguntante, admins, mensajes.join('\n') || '(sin mensajes guardados)', resumenesLimitados);
 
   let texto = limitar(await ia(prompt, pregunta), 4000, sinLimite);
   const mentions = [];
@@ -163,17 +160,17 @@ async function buscarReproduccion(pregunta, ia) {
 }
 
 // Responde a una pregunta: si pide una canción, ejecuta !playaudio; si no, contesta con la IA
-// "ia" es el backend de IA (por defecto Stellarwa). "registro" indica dónde guardar el ID de la respuesta para poder continuarla citándola (null = no citable).
-async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, registro = REGISTROS.ia, sinLimite = false, reproducir = true, presupuesto = null }) {
-  const busqueda = reproducir ? await buscarReproduccion(pregunta, ia) : null;
+// "ia" es el backend de IA (por defecto Stellarwa). "registro" indica dónde guardar el ID de la respuesta para poder continuarla citándola.
+async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, ia = gptPrompt, registro = REGISTROS.ia, sinLimite = false }) {
+  const busqueda = await buscarReproduccion(pregunta, ia);
   if (busqueda) {
     await reply({ text: `🎵 Reproduciendo *${busqueda}*...` });
     const [ytmp3] = require('./ytmp').filter(p => p.name === 'ytmp3');
     return ytmp3.run({ args: [busqueda], reply });
   }
-  const { texto, mentions, chat, autor } = await preguntar({ sock, groupJid, senderJid, pregunta, ia, sinLimite, presupuesto });
+  const { texto, mentions, chat, autor } = await preguntar({ sock, groupJid, senderJid, pregunta, ia, sinLimite });
   const enviado = await reply({ text: texto, mentions });
-  if (registro) recordarRespuesta(registro, enviado?.key?.id);
+  recordarRespuesta(registro, enviado?.key?.id);
   if (chat) IaPerfiles.guardarTurno(groupJid, chat, autor, pregunta, texto);
 }
 
@@ -285,7 +282,6 @@ module.exports = {
   },
   esRespuestaIA: id => !!id && (REGISTROS.ia.ids.has(id) || REGISTROS.ia2.ids.has(id)),
   responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, registro: REGISTROS.ia2, sinLimite: true }),
-  responderConCompactado: (backend, ctx, presupuesto) => responderPregunta({ ...ctx, ia: backend, registro: null, presupuesto, reproducir: false }),
   responderCita: async ({ sock, groupJid, senderJid, texto, reply, citada }) => {
     const pregunta = (texto || '').trim().slice(0, MAX_PREGUNTA);
     if (!pregunta) return;
