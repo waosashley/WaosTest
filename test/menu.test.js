@@ -89,13 +89,18 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
   const respuestas = [];
   const enviados = [];
   const sharp = require('sharp');
+  const { normalizeText, squashText } = require('../lib/utils');
+  const { PALABRAS_PROHIBIDAS } = require('../lib/stellarwa');
   const buffer = await sharp({ create: { width: 2, height: 2, channels: 4, background: 'red' } }).webp().toBuffer();
   const links = Array.from({ length: 61 }, (_, i) => ({ url: `https://api.fstik.app/sticker${i}`, status: 200 }));
   vm.runInNewContext(fs.readFileSync(require.resolve('../plugins/tsearch'), 'utf8'), {
     module, AbortController, console,
     require(id) {
       if (id === './menu') return menu;
-      if (id === '../lib/utils') return { getPrefix: () => prefijo };
+      if (id === '../lib/utils') return {
+        getPrefix: () => prefijo, normalizeText, squashText,
+        esPrincipalReal: (...jids) => jids.includes('principal'),
+      };
       if (id === '../lib/telegram-sticker') return { prepararSticker: async s => {
         assert.ok(links.includes(s));
         return { buffer, isAnimated: false };
@@ -105,15 +110,16 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
         enviarPack: async (sock, jid, pack) => enviados.push({ jid, pack }),
       };
       if (id === '../lib/stellarwa') return {
-        esInapropiado: (...textos) => textos.includes('bloqueado'),
+        PALABRAS_PROHIBIDAS,
         async consultar(ruta, params) {
           llamadas.push({ ruta, ...params });
           if (ruta === '/telegram/search') {
             const results = Array.from({ length: 32 }, (_, i) => ({
               title: `Gatos ${i}`, addUrl: `https://t.me/addstickers/Gatos_${i}`, stickerCount: 3,
             }));
-            return { json: { result: { results: [...results, { ...results[0] }, { title: 'bloqueado', addUrl: 'https://t.me/addstickers/bloqueado' }] } } };
+            return { json: { result: { results: [...results, { ...results[0] }, { title: 'Extra', tags: ['H3ntai'], addUrl: 'https://t.me/addstickers/Extra' }] } } };
           }
+          if (params.url.endsWith('/Extra')) return { json: { result: { pack: { title: 'Extra', isNsfw: true }, links } } };
           return { json: { result: { pack: { title: 'Gatos 30' }, links } } };
         },
       };
@@ -131,10 +137,10 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
     assert.ok(sections.every(s => s.rows.length <= 10));
     filas = sections.flatMap(s => s.rows);
   } };
-  async function ejecutar(texto) {
+  async function ejecutar(texto, permisos = {}) {
     const { command, args } = partesComando(texto, prefijo);
     assert.equal(command, plugin.name);
-    await plugin.run({ args, sock, groupJid: jid, reply: m => respuestas.push(m) });
+    await plugin.run({ args, sock, groupJid: jid, reply: m => respuestas.push(m), ...permisos });
   }
   await ejecutar(`${prefijo}tsearch`);
   assert.equal(respuestas.shift().text, `Uso: *${prefijo}tsearch <texto>*`);
@@ -156,6 +162,30 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
   assert.equal(partesComando('/tsearch gatos', prefijo), null);
   assert.equal(partesComando('!tsearch gatos', prefijo), null);
   assert.deepEqual(partesComando('/tsearch gatos', '/'), { command: 'tsearch', args: ['gatos'] });
+
+  const otraOwner = { senderJid: 'otra', isOwner: true };
+  await ejecutar(`${prefijo}tsearch p.0.r.n.o`, otraOwner);
+  assert.equal(llamadas.length, 2);
+  const aviso = respuestas.at(-1).text;
+  assert.equal(aviso, '❌ No puedo mostrar ese contenido.');
+
+  const principal = { senderJid: 'cualquiera', senderPn: 'principal' };
+  await ejecutar(`${prefijo}tsearch p.0.r.n.o`, principal);
+  assert.equal(llamadas.at(-1).query, 'p.0.r.n.o');
+  const antes = llamadas.length;
+  await ejecutar(`${prefijo}tsearch csam`, principal);
+  assert.equal(llamadas.length, antes);
+  assert.equal(respuestas.at(-1).text, aviso);
+  await ejecutar(`${prefijo}tsearch gatos domésticos |pag 2`, principal);
+  assert.deepEqual(filas.map(f => f.title), ['Gatos 30', 'Gatos 31', 'Extra']);
+  const extra = filas.at(-1).id;
+  await ejecutar(extra, otraOwner);
+  assert.equal(respuestas.at(-1).text, aviso);
+  assert.equal(enviados.length, 2);
+  await ejecutar(`${prefijo}tsearch https://t.me/addstickers/Extra`, principal);
+  assert.equal(enviados.at(-1).pack.nombre, 'Extra 2/2');
+  await ejecutar(`${prefijo}tsearch gatos domésticos |pag 2`, otraOwner);
+  assert.deepEqual(filas.map(f => f.title), ['Gatos 30', 'Gatos 31']);
 });
 
 test('bannedstickers divide los stickers en su destino y conserva el audio y el orden', async () => {

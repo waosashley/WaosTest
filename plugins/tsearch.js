@@ -1,9 +1,9 @@
 const sharp = require('sharp');
-const { consultar, esInapropiado } = require('../lib/stellarwa');
+const { consultar, PALABRAS_PROHIBIDAS } = require('../lib/stellarwa');
 const { prepararSticker } = require('../lib/telegram-sticker');
 const { enviarPack, enParalelo, aWebp, repartirStickers } = require('../lib/stickerpack');
 const { seguir } = require('../lib/procesos');
-const { getPrefix } = require('../lib/utils');
+const { esPrincipalReal, getPrefix, normalizeText, squashText } = require('../lib/utils');
 const { sendMenu } = require('./menu');
 
 const POR_PAGINA = 30;
@@ -13,6 +13,24 @@ const TTL = 10 * 60 * 1000;
 const CODIGO_PACK = /^[a-z0-9_]{1,64}$/i;
 const URL_PACK = /^https:\/\/t\.me\/addstickers\/([a-z0-9_]{1,64})\/?$/i;
 const busquedas = new Map();
+const NO_PERMITIDO = '❌ No puedo mostrar ese contenido.';
+const BLOQUEO_GENERAL = ['pedofilia', 'zoofilia', 'necrofilia', 'csam'].map(squashText);
+const BLOQUEO_PUBLICO = [...PALABRAS_PROHIBIDAS.filter(w => w !== 'xxx'), 'ecchi', 'ahegao', 'erotic', 'onlyfans', 'lewds'].map(squashText);
+const MARCAS_ADULTO = /x[^\p{L}\p{N}]*x[^\p{L}\p{N}]*x|(?:[+r][\s._-]*18|18[\s._-]*\+)/iu;
+
+function bloqueado(esDueña, ...textos) {
+  return textos.some(texto => {
+    if (typeof texto !== 'string') return false;
+    const normal = squashText(texto);
+    return BLOQUEO_GENERAL.some(w => normal.includes(w)) ||
+      (!esDueña && (MARCAS_ADULTO.test(normalizeText(texto)) || BLOQUEO_PUBLICO.some(w => normal.includes(w))));
+  });
+}
+
+function packBloqueado(pack, codigo, esDueña) {
+  return (!esDueña && (pack.nsfw === true || pack.isNsfw === true)) ||
+    bloqueado(esDueña, pack.title, pack.name, pack.description, codigo, ...(Array.isArray(pack.tags) ? pack.tags : []));
+}
 
 function recortar(texto, max) {
   const letras = Array.from(texto);
@@ -30,7 +48,7 @@ async function buscar(query) {
   const unicos = new Map();
   for (const p of resultados) {
     const codigo = p?.addUrl?.match(URL_PACK)?.[1];
-    if (!codigo || esInapropiado(p.title, p.name, p.description, codigo)) continue;
+    if (!codigo) continue;
     if (!unicos.has(codigo.toLowerCase())) unicos.set(codigo.toLowerCase(), { ...p, codigo });
   }
   const packs = Array.from(unicos.values());
@@ -39,8 +57,8 @@ async function buscar(query) {
   return packs;
 }
 
-async function enviar(codigo, { reply, sock, groupJid, senderJid }) {
-  if (esInapropiado(codigo)) return reply({ text: '🔞 Ese pack no está permitido.' });
+async function enviar(codigo, { reply, sock, groupJid, senderJid }, esDueña) {
+  if (bloqueado(esDueña, codigo)) return reply({ text: NO_PERMITIDO });
   return seguir('tsearch', { grupo: groupJid, usuario: senderJid, detalle: 'obteniendo pack de Telegram' }, async proceso => {
     const cancelar = new AbortController();
     proceso.alCancelar(() => cancelar.abort());
@@ -49,7 +67,7 @@ async function enviar(codigo, { reply, sock, groupJid, senderJid }) {
       proceso.verificar();
       const { pack, links } = json?.result || {};
       if (!pack || !Array.isArray(links)) throw new Error('respuesta de pack inválida');
-      if (esInapropiado(pack.title, pack.name, pack.description)) return reply({ text: '🔞 Ese pack no está permitido.' });
+      if (packBloqueado(pack, codigo, esDueña)) return reply({ text: NO_PERMITIDO });
       const nombre = titulo(pack);
       const fuentes = links.filter(s => s?.url && (!s.status || s.status === 200));
       if (fuentes.length === 0) return reply({ text: '🔎 Ese pack no tiene stickers que pueda enviar.' });
@@ -111,22 +129,24 @@ module.exports = {
   public: true,
   segundoPlano: true,
   run: async ctx => {
-    const { args, reply, sock, groupJid } = ctx;
+    const { args, reply, sock, groupJid, senderJid, senderPn } = ctx;
+    const esDueña = esPrincipalReal(senderJid, senderPn);
     const texto = args.join(' ').trim();
     if (!texto) return reply({ text: `Uso: *${getPrefix()}tsearch <texto>*` });
     if (args[0] === '|pack') {
-      if (args.length === 2 && CODIGO_PACK.test(args[1])) return enviar(args[1], ctx);
+      if (args.length === 2 && CODIGO_PACK.test(args[1])) return enviar(args[1], ctx, esDueña);
       return reply({ text: '❌ El pack de Telegram no es válido.' });
     }
     const directo = texto.match(URL_PACK);
-    if (directo) return enviar(directo[1], ctx);
+    if (directo) return enviar(directo[1], ctx, esDueña);
 
     const pagina = texto.match(/^(.*?)\s*\|pag\s+(\d+)$/i);
     const query = (pagina ? pagina[1] : texto).trim();
     const numero = pagina ? Number(pagina[2]) : 1;
-    if (!query || esInapropiado(query)) return;
+    if (!query) return;
+    if (bloqueado(esDueña, query)) return reply({ text: NO_PERMITIDO });
     try {
-      const packs = await buscar(query);
+      const packs = (await buscar(query)).filter(p => !packBloqueado(p, p.codigo, esDueña));
       if (packs.length === 0) return reply({ text: `🔎 No encontré packs de stickers de Telegram para *${query}*.` });
       const total = Math.ceil(packs.length / POR_PAGINA);
       if (numero < 1 || numero > total) return reply({ text: `❌ La página ${numero} no existe (hay ${total}).` });
