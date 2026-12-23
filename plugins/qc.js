@@ -228,7 +228,7 @@ module.exports = {
   name: 'qc',
   aliases: ['quote'],
   public: true,
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, getTarget, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, getTarget, args, reply, subbot }) => {
     const ctx = msg.message?.extendedTextMessage?.contextInfo;
     const esPrincipal = U.esPrincipalReal(senderJid, senderPn);
 
@@ -272,8 +272,7 @@ module.exports = {
     }
 
     if (citado?.audioMessage) {
-      // Solo la dueña principal puede atribuir el audio a otro usuario con !qc @usuario
-      const autorMostrado = target && esPrincipal ? target : null;
+      const autorMostrado = esPrincipal ? target : subbot ? U.getMentionedJid(msg) : null;
       try {
         return await qcAudio({ sock, msg, groupJid, citado, ctx, reply, autorMostrado, nombreFijo: alias });
       } catch (e) {
