@@ -136,7 +136,7 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
     assert.equal(command, plugin.name);
     await plugin.run({ args, sock, groupJid: jid, reply: m => respuestas.push(m) });
   }
-  await ejecutar('/tsearch');
+  await ejecutar(`${prefijo}tsearch`);
   assert.equal(respuestas.shift().text, `Uso: *${prefijo}tsearch <texto>*`);
   await ejecutar(`${prefijo}tsearch gatos domésticos`);
   assert.equal(filas.length, 31);
@@ -152,5 +152,7 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
   assert.equal(enviados[0].jid, jid);
   assert.equal(enviados[0].pack.stickers.length, 3);
   assert.equal(enviados[0].pack.nombre, 'Gatos 30');
-  assert.equal(partesComando('/otro gatos', prefijo), null);
+  assert.equal(partesComando('/tsearch gatos', prefijo), null);
+  assert.equal(partesComando('!tsearch gatos', prefijo), null);
+  assert.deepEqual(partesComando('/tsearch gatos', '/'), { command: 'tsearch', args: ['gatos'] });
 });
