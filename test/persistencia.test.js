@@ -146,7 +146,14 @@ test('ia e ia2 comparten desde cero solo sus turnos del grupo hasta resetear o v
   perfiles = cargar('../lib/iaPerfiles');
   ia = cargar('../plugins/ia');
   const ia2 = cargar('../plugins/ia2');
-  await ia2.run({ ...ctx, senderJid: 'Beto', args: ['Segundo', 'dato'] });
+  const run2 = (texto, cambios) => ia2.run({ ...ctx, senderJid: 'Beto', ...cambios, args: texto.split(' ') });
+  await run2('help');
+  assert.match(mensajes.at(-1), /#ia2 disable/);
+  assert.match(mensajes.at(-1), /#ia2 roleplay/);
+  assert.equal(llamadas.length, 1);
+  await run2('disable', { isAdmin: false });
+  assert.match(mensajes.at(-1), /Solo los admins/);
+  await run2('Segundo dato');
   assert.equal(llamadas.at(-1).nombre, 'ia2');
   assert.match(llamadas.at(-1).prompt, /"autor":"Ana","pregunta":"Primer dato","respuesta":"Respuesta: Primer dato"/);
   await ia.responderCita({ ...ctx, texto: 'Respuesta citada', citada });
@@ -154,10 +161,10 @@ test('ia e ia2 comparten desde cero solo sus turnos del grupo hasta resetear o v
   await run('Otra pregunta', { groupJid: otro });
   assert.equal(llamadas.at(-1).prompt, 'Perfil guardado');
 
-  await run('sel off');
+  await run2('sel off');
   await run('Nuevo comienzo');
   assert.doesNotMatch(llamadas.at(-1).prompt, /Primer dato|Segundo dato|Respuesta citada/);
-  await run('history');
+  await run2('history');
   await run('Pregunta normal');
   assert.match(llamadas.at(-1).prompt, /Mensaje privado del historial normal/);
   assert.doesNotMatch(llamadas.at(-1).prompt, /Nuevo comienzo|Perfil guardado/);

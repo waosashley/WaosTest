@@ -253,6 +253,7 @@ async function gestionar({ sub, args, groupJid, senderJid, isAdmin, reply }) {
 module.exports = {
   name: 'ia',
   public: true,
+  gestionarPerfiles: gestionar,
   run: async ctx => {
     const { sock, groupJid, senderJid, args, reply } = ctx;
     const sub = (args[0] || '').toLowerCase();
