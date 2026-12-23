@@ -1,0 +1,144 @@
+const sharp = require('sharp');
+const { consultar, esInapropiado } = require('../lib/stellarwa');
+const { prepararSticker } = require('../lib/telegram-sticker');
+const { enviarPack, enParalelo, aWebp } = require('../lib/stickerpack');
+const { seguir } = require('../lib/procesos');
+const { sendMenu } = require('./menu');
+
+const POR_PAGINA = 30;
+const MAX_FILAS = 10;
+const MAX_BUSQUEDAS = 50;
+const TTL = 10 * 60 * 1000;
+const CODIGO_PACK = /^[a-z0-9_]{1,64}$/i;
+const URL_PACK = /^https:\/\/t\.me\/addstickers\/([a-z0-9_]{1,64})\/?$/i;
+const busquedas = new Map();
+
+function recortar(texto, max) {
+  const letras = Array.from(texto);
+  return letras.length > max ? `${letras.slice(0, max - 1).join('')}…` : texto;
+}
+
+const titulo = p => p.title?.trim() || p.name?.trim() || 'Pack sin nombre';
+
+async function buscar(query) {
+  const cache = busquedas.get(query);
+  if (cache && Date.now() - cache.ts < TTL) return cache.packs;
+  const { json } = await consultar('/telegram/search', { query, limit: 100 });
+  const resultados = json?.result?.results;
+  if (!Array.isArray(resultados)) throw new Error('respuesta de búsqueda inválida');
+  const unicos = new Map();
+  for (const p of resultados) {
+    const codigo = p?.addUrl?.match(URL_PACK)?.[1];
+    if (!codigo || esInapropiado(p.title, p.name, p.description, codigo)) continue;
+    if (!unicos.has(codigo.toLowerCase())) unicos.set(codigo.toLowerCase(), { ...p, codigo });
+  }
+  const packs = Array.from(unicos.values());
+  busquedas.set(query, { ts: Date.now(), packs });
+  if (busquedas.size > MAX_BUSQUEDAS) busquedas.delete(busquedas.keys().next().value);
+  return packs;
+}
+
+async function enviar(codigo, { reply, sock, groupJid, senderJid }) {
+  if (esInapropiado(codigo)) return reply({ text: '🔞 Ese pack no está permitido.' });
+  return seguir('tsearch', { grupo: groupJid, usuario: senderJid, detalle: 'obteniendo pack de Telegram' }, async proceso => {
+    const cancelar = new AbortController();
+    proceso.alCancelar(() => cancelar.abort());
+    try {
+      const { json } = await consultar('/telegram/detail', { url: `https://t.me/addstickers/${codigo}` });
+      proceso.verificar();
+      const { pack, links } = json?.result || {};
+      if (!pack || !Array.isArray(links)) throw new Error('respuesta de pack inválida');
+      if (esInapropiado(pack.title, pack.name, pack.description)) return reply({ text: '🔞 Ese pack no está permitido.' });
+      const nombre = titulo(pack);
+      const fuentes = links.filter(s => s?.url && (!s.status || s.status === 200));
+      if (fuentes.length === 0) return reply({ text: '🔎 Ese pack no tiene stickers que pueda enviar.' });
+      await reply({ text: `📦 Preparando el pack *${nombre}* (${fuentes.length} stickers)...` });
+
+      let terminados = 0;
+      const preparados = await enParalelo(fuentes, 3, async s => {
+        if (proceso.cancelado) return null;
+        try {
+          return await prepararSticker(s, cancelar.signal);
+        } catch (e) {
+          if (!proceso.cancelado) console.warn('[TSEARCH] sticker omitido:', e.message);
+          return null;
+        } finally {
+          proceso.actualizar(++terminados / fuentes.length * 50, 'preparando stickers');
+        }
+      });
+      proceso.verificar();
+      const stickers = preparados.filter(Boolean);
+      if (stickers.length === 0) return reply({ text: '❌ No pude preparar ningún sticker del pack.' });
+
+      if (stickers.length < 3) {
+        await reply({ text: 'ℹ️ WhatsApp exige al menos 3 stickers por pack. Te los envío por separado.' });
+        for (const { buffer, isAnimated } of stickers) {
+          proceso.verificar();
+          await reply({ sticker: await aWebp(buffer, isAnimated) });
+        }
+      } else {
+        const trayPng = await sharp(stickers[0].buffer).resize(96, 96, {
+          fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 },
+        }).png().toBuffer();
+        await enviarPack(sock, groupJid, {
+          nombre, publisher: 'Telegram', stickers, trayPng,
+          onProgreso: (i, n) => { proceso.verificar(); proceso.actualizar(50 + i / n * 50, 'empaquetando stickers'); },
+        });
+      }
+      if (stickers.length < fuentes.length) {
+        await reply({ text: `ℹ️ No se pudieron enviar ${fuentes.length - stickers.length} sticker(s) del pack.` });
+      }
+    } catch (e) {
+      if (proceso.cancelado) return reply({ text: '⏹ Proceso detenido.' });
+      console.error('[TSEARCH] error de pack:', e.message);
+      return reply({ text: '❌ No pude obtener o enviar el pack de Telegram.' });
+    }
+  });
+}
+
+module.exports = {
+  name: 'tsearch',
+  public: true,
+  segundoPlano: true,
+  run: async ctx => {
+    const { args, reply, sock, groupJid } = ctx;
+    const texto = args.join(' ').trim();
+    if (!texto) return reply({ text: 'Uso: */tsearch <texto>*' });
+    if (args[0] === '|pack') {
+      if (args.length === 2 && CODIGO_PACK.test(args[1])) return enviar(args[1], ctx);
+      return reply({ text: '❌ El pack de Telegram no es válido.' });
+    }
+    const directo = texto.match(URL_PACK);
+    if (directo) return enviar(directo[1], ctx);
+
+    const pagina = texto.match(/^(.*?)\s*\|pag\s+(\d+)$/i);
+    const query = (pagina ? pagina[1] : texto).trim();
+    const numero = pagina ? Number(pagina[2]) : 1;
+    if (!query || esInapropiado(query)) return;
+    try {
+      const packs = await buscar(query);
+      if (packs.length === 0) return reply({ text: `🔎 No encontré packs de stickers de Telegram para *${query}*.` });
+      const total = Math.ceil(packs.length / POR_PAGINA);
+      if (numero < 1 || numero > total) return reply({ text: `❌ La página ${numero} no existe (hay ${total}).` });
+      const rows = packs.slice((numero - 1) * POR_PAGINA, numero * POR_PAGINA).map(p => ({
+        title: recortar(titulo(p), 24),
+        description: recortar(`${p.stickerCount ?? '?'} stickers${['animated', 'video'].includes(p.type) ? ' animados' : ''} · Telegram`, 72),
+        id: `/tsearch |pack ${p.codigo}`,
+      }));
+      if (numero < total) {
+        rows.push({ title: '➡️ Página siguiente', description: `Página ${numero + 1} de ${total}`, id: `/tsearch ${query} |pag ${numero + 1}` });
+      }
+      const sections = [];
+      for (let i = 0; i < rows.length; i += MAX_FILAS) {
+        sections.push({ title: i === 0 ? 'Resultados' : `Resultados (${sections.length + 1})`, rows: rows.slice(i, i + MAX_FILAS) });
+      }
+      await sendMenu({
+        sock, groupJid, sections, buttonTitle: '📦 Elegir pack',
+        body: `🔎 Packs de stickers de Telegram para *${query}*\n\nPágina ${numero} de ${total} · toca uno para enviar sus stickers.`,
+      });
+    } catch (e) {
+      console.error('[TSEARCH] error de búsqueda:', e.message);
+      return reply({ text: '❌ No pude buscar stickers de Telegram.' });
+    }
+  },
+};

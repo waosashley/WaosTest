@@ -101,6 +101,7 @@ const CATEGORIES = [
     ['!pinvideo', 'Video aleatorio de Pinterest para una búsqueda: !pinvideo <texto>'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
     ['!buscarsticker', 'Busca packs de stickers por nombre: !buscarsticker <texto>'],
+    ['/tsearch', 'Busca packs de Telegram y envía el que elijas: /tsearch <texto>'],
     ['!packsticker', 'Envía los stickers de un pack encontrado con !buscarsticker'],
     ['!repack', 'Reempaca un pack citado con otro nombre y autor: !repack <descripción> | <Autor>'],
     ['!apk', 'Busca una app y envía su APK: !apk <nombre>'],
