@@ -101,7 +101,7 @@ const CATEGORIES = [
     ['!pinvideo', 'Video aleatorio de Pinterest para una búsqueda: !pinvideo <texto>'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
     ['!buscarsticker', 'Busca packs de stickers por nombre: !buscarsticker <texto>'],
-    ['/tsearch', 'Busca packs de Telegram y envía el que elijas: /tsearch <texto>'],
+    ['!tsearch', 'Busca packs de Telegram y envía el que elijas: !tsearch <texto>'],
     ['!packsticker', 'Envía los stickers de un pack encontrado con !buscarsticker'],
     ['!repack', 'Reempaca un pack citado con otro nombre y autor: !repack <descripción> | <Autor>'],
     ['!apk', 'Busca una app y envía su APK: !apk <nombre>'],
@@ -273,7 +273,7 @@ const mainBody = () =>
 
 const categoryBody = c =>
   `${ENCABEZADO(`${icono(c)} ${c.title.toUpperCase()}`)}\n\n` +
-  c.items.map(([cmd, d]) => `▸ *${cmd}*\n   _${d}_`).join('\n\n') +
+  c.items.map(([cmd, d]) => `▸ *${U.aPrefijo(cmd)}*\n   _${d}_`).join('\n\n') +
   `\n\n🔙 Volver: ${U.getPrefix()}menu`;
 
 const MAX_FILAS = 10;
@@ -357,7 +357,7 @@ module.exports = {
       const seleccionado = /^[1-9]\d*$/.test(args[1] || '') ? category.items[Number(args[1]) - 1] : null;
       if (seleccionado) {
         const [cmd, descripcion] = seleccionado;
-        const body = `${ENCABEZADO(`${icono(category)} ${category.title.toUpperCase()}`)}\n\n⌨️ *${cmd}*\n${descripcion}`;
+        const body = `${ENCABEZADO(`${icono(category)} ${category.title.toUpperCase()}`)}\n\n⌨️ *${U.aPrefijo(cmd)}*\n${descripcion}`;
         return tarjeta(ctx, {
           body,
           buttonTitle: '🧭 Navegar',

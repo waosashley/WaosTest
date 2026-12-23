@@ -56,6 +56,12 @@ test('navega por el menú nativo sin ejecutar el comando seleccionado', async ()
   assert.match(salida.body.text, /Saca a alguien/);
   assert.equal(filas[0].id, moderacion.id);
   assert.equal(filas[1].id, `${prefijo}menu`);
+  ({ filas } = await navegar(`${prefijo}menu multimedia`));
+  const tsearch = filas.find(f => f.title === `${prefijo}tsearch`);
+  ({ salida } = await navegar(tsearch.id));
+  assert.match(salida.body.text, /🎮tsearch <texto>/);
+  assert.match(salida.body.text, /\*🎮tsearch\*/);
+  assert.doesNotMatch(salida.body.text, /[!/]+tsearch/);
 });
 
 test('conserva los parámetros, la ayuda de dueña y el respaldo en texto', async () => {
@@ -89,6 +95,7 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
     module, AbortController, console,
     require(id) {
       if (id === './menu') return menu;
+      if (id === '../lib/utils') return { getPrefix: () => prefijo };
       if (id === '../lib/telegram-sticker') return { prepararSticker: async s => {
         assert.ok(links.includes(s));
         return { buffer, isAnimated: false };
@@ -129,8 +136,11 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
     assert.equal(command, plugin.name);
     await plugin.run({ args, sock, groupJid: jid, reply: m => respuestas.push(m) });
   }
-  await ejecutar('/tsearch gatos domésticos');
+  await ejecutar('/tsearch');
+  assert.equal(respuestas.shift().text, `Uso: *${prefijo}tsearch <texto>*`);
+  await ejecutar(`${prefijo}tsearch gatos domésticos`);
   assert.equal(filas.length, 31);
+  assert.equal(filas.at(-1).id, `${prefijo}tsearch gatos domésticos |pag 2`);
   await ejecutar(filas.at(-1).id);
   assert.deepEqual(filas.map(f => f.title), ['Gatos 30', 'Gatos 31']);
   await ejecutar(filas[0].id);
