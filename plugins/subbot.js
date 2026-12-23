@@ -1,12 +1,16 @@
 const U = require('../lib/utils');
 const Subbot = require('../lib/subbot');
+const SU = require('../lib/subusuarios');
+const Sub = require('./sub');
 
-// !subbot on/off: enciende o apaga el subbot sin borrar su sesión.
 module.exports = {
   name: 'subbot',
-  run: async ({ senderJid, senderPn, args, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña puede usar este comando.' });
+  run: async ctx => {
+    const { senderJid, senderPn, args, reply } = ctx;
     const accion = (args[0] || '').toLowerCase();
+
+    if (SU.esAccionUsuarios(accion)) return Sub.run({ ...ctx, command: 'subbot' });
+    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña puede usar este comando.' });
 
     if (accion === 'off') {
       const cambio = Subbot.apagar();
@@ -19,6 +23,6 @@ module.exports = {
 
     const { vinculado, apagado } = Subbot.estado();
     const estadoTexto = !vinculado ? 'sin vincular' : apagado ? 'apagado' : 'encendido';
-    return reply({ text: `Subbot: ${estadoTexto}\nUso: !subbot on | off` });
+    return reply({ text: U.aPrefijo(`Subbot: ${estadoTexto}\nUso: !subbot on | off | add @usuario | del @usuario | list`) });
   },
 };
