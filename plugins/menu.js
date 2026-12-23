@@ -222,6 +222,7 @@ const CATEGORIES = [
     ['!ia help', 'Muestra los comandos de !ia, sus perfiles y el chat temporal'],
     ['!ia disable', 'Inicia un chat temporal desde cero para !ia y !ia2. Usa !ia history para volver al historial normal'],
     ['!ia2 <pregunta>', 'Igual que !ia pero usando DeepSeek como motor'],
+    ['!ia2 help', 'Muestra los comandos de DeepSeek, chat temporal compartido con !ia y roleplay'],
     ['!ia2 roleplay create|list|delete|on|off|bot|modo', 'Roleplays de DeepSeek con su propio historial (solo owners)'],
     ['!ia2 add|rename|remove @usuario <rol>', 'Gestiona participantes de un roleplay (nombre de personaje opcional)'],
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],

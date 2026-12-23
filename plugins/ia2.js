@@ -6,6 +6,10 @@ const { deepseekPrompt } = require('../lib/deepseek');
 
 const MENSAJE_USO = [
   '*!ia2 <pregunta>* — pregunta a la IA',
+  '*!ia2 help* — muestra esta ayuda',
+  '*!ia2 disable* o *!ia2 sel off* — empieza un chat temporal vacío compartido con !ia',
+  '*!ia2 history* — cierra el chat temporal y vuelve al historial normal del grupo',
+  '*!ia2 sel <nombre>* — activa un perfil guardado; los perfiles se crean y editan con !ia',
   '*!ia2 roleplay create <nombre>* — crea un roleplay en este grupo',
   '*!ia2 roleplay list* — lista los roleplays',
   '*!ia2 roleplay delete <nombre>* — borra un roleplay',
@@ -16,6 +20,7 @@ const MENSAJE_USO = [
   '*!ia2 rename @usuario <rol> <personaje>* — cambia el nombre de personaje',
   '*!ia2 remove @usuario <rol>* — quita a alguien de un roleplay',
 ].join('\n');
+const ayuda = () => `Uso:\n${MENSAJE_USO.replace(/!(?=ia2?\b)/g, () => U.getPrefix())}`;
 
 async function gestionarRoleplay({ groupJid, args, reply }) {
   const sub = (args[1] || '').toLowerCase();
@@ -23,7 +28,7 @@ async function gestionarRoleplay({ groupJid, args, reply }) {
   if (sub === 'on' || sub === 'off') {
     Roleplay.cambiarActivo(groupJid, sub === 'on');
     if (sub === 'on') return reply({ text: '🎭 Roleplay activado en este grupo.' });
-    return reply({ text: '✅ Roleplay desactivado. !ia2 vuelve a usar el historial del grupo y los mensajes de los participantes ya no se contestan en roleplay. Usa *!ia2 roleplay on* para reactivarlo.' });
+    return reply({ text: '✅ Roleplay desactivado. Los mensajes de los participantes ya no se contestan en roleplay. Usa *!ia2 roleplay on* para reactivarlo.' });
   }
   if (sub === 'list') {
     const lista = Roleplay.listar(groupJid);
@@ -31,7 +36,7 @@ async function gestionarRoleplay({ groupJid, args, reply }) {
     const lineas = lista.map(rp => `• *${rp.nombre}* — narrador: ${Roleplay.narradorDe(rp)}, modo: ${Roleplay.modoDe(rp)}, participantes: ${rp.miembros.map(m => m.nombre).join(', ') || 'ninguno'}`);
     return reply({ text: `🎭 *Roleplays*\n${lineas.join('\n')}` });
   }
-  if (!nombre) return reply({ text: `Uso:\n${MENSAJE_USO}` });
+  if (!nombre) return reply({ text: ayuda() });
   if (sub === 'bot' || sub === 'modo') {
     const valor = args[3] || '';
     const rp = Roleplay.obtener(groupJid, nombre);
@@ -55,16 +60,16 @@ async function gestionarRoleplay({ groupJid, args, reply }) {
     if (!Roleplay.eliminar(groupJid, nombre)) return reply({ text: `❌ No existe el roleplay *${nombre}*.` });
     return reply({ text: `🗑️ Roleplay *${nombre}* eliminado.` });
   }
-  return reply({ text: `Uso:\n${MENSAJE_USO}` });
+  return reply({ text: ayuda() });
 }
 
 async function gestionarMiembro({ sock, groupJid, sub, args, getTarget, reply }) {
   const libres = args.slice(1).filter(a => !a.startsWith('@'));
   const nombre = libres[0] || '';
   const personaje = libres[1] || '';
-  if (!nombre) return reply({ text: `Uso:\n${MENSAJE_USO}` });
+  if (!nombre) return reply({ text: ayuda() });
   if (personaje && !Roleplay.nombreValido(personaje)) return reply({ text: '❌ Nombre de personaje no válido: usa letras, números, _ o - (máx. 30).' });
-  if (sub === 'rename' && !personaje) return reply({ text: `Uso:\n${MENSAJE_USO}` });
+  if (sub === 'rename' && !personaje) return reply({ text: ayuda() });
   const rp = Roleplay.obtener(groupJid, nombre);
   if (!rp) return reply({ text: `❌ No existe el roleplay *${nombre}*.` });
 
@@ -104,7 +109,9 @@ module.exports = {
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia2 solo funciona en grupos.' });
 
     const sub = (args[0] || '').toLowerCase();
+    if (!sub || sub === 'help') return reply({ text: ayuda() });
     try {
+      if (['disable', 'history', 'sel'].includes(sub)) return await IA.gestionarPerfiles({ ...ctx, sub });
       if (sub === 'roleplay') return await gestionarRoleplay({ groupJid, args, reply });
       if (sub === 'add' || sub === 'remove' || sub === 'rename') return await gestionarMiembro({ sock, groupJid, sub, args, getTarget, reply });
     } catch (e) {
@@ -113,7 +120,6 @@ module.exports = {
     }
 
     const pregunta = args.join(' ').trim();
-    if (!pregunta) return reply({ text: `Uso:\n${MENSAJE_USO}` });
 
     try {
       await IA.responderCon(deepseekPrompt, { sock, groupJid, senderJid, pregunta, reply });
