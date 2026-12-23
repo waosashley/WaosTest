@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const { iniciarDatos, leerJSON, guardarJSON } = require('../lib/datos');
 const { crearHistorial } = require('../lib/historial');
 
@@ -73,6 +74,7 @@ test('compacta una vez por grupo sin perder mensajes que llegan durante el resum
       assert.equal(texto, 'Ana: primero');
       return promise;
     });
+
     const paralela = h.compactar(jid, 100, () => assert.fail('Resumen duplicado'));
     h.registrar(jid, 'Ana', 'tercero');
     resolve('Resumen');
@@ -81,4 +83,85 @@ test('compacta una vez por grupo sin perder mensajes que llegan durante el resum
     assert.deepEqual(h.recientes(fuentes, 100), ['Ana: segundo', 'Ana: tercero']);
     assert.deepEqual(h.recientes(fuentes, 100, true), ['Ana: primero', 'Ana: segundo', 'Ana: tercero']);
   } finally { h.cerrar(); }
+});
+
+test('ia e ia2 comparten desde cero solo sus turnos del grupo hasta resetear o volver al historial', async t => {
+  const dir = temporal(t);
+  const grupo = 'grupo@g.us';
+  const otro = 'otro@g.us';
+  const llamadas = [];
+  const backend = nombre => async (prompt, pregunta) => {
+    llamadas.push({ nombre, prompt, pregunta });
+    return `Respuesta: ${pregunta}`;
+  };
+  guardarJSON(path.join(dir, 'iaPerfiles.json'), { perfiles: { memoria: 'Perfil guardado' }, seleccionado: 'memoria' });
+  const utils = {
+    loadJSON: (archivo, defecto) => leerJSON(path.join(dir, archivo), defecto),
+    saveJSON: (archivo, datos) => guardarJSON(path.join(dir, archivo), datos),
+    comunidadDe: async () => null,
+    isBotOwner: jid => jid === 'Beto',
+    userNum: jid => jid,
+    getPrefix: () => '#',
+  };
+  let perfiles, ia;
+  const deps = {
+    './utils': utils,
+    '../lib/utils': utils,
+    '../lib/stellarwa': { gptPrompt: backend('ia') },
+    '../lib/deepseek': { deepseekPrompt: backend('ia2') },
+    '../lib/nombres': { obtener: async (sock, jid) => jid },
+    '../lib/historial': {
+      tamanoCrudo: () => 0, leerResumen: () => '',
+      recientes: () => ['Mensaje privado del historial normal'],
+    },
+  };
+  function cargar(ruta) {
+    const module = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(require.resolve(ruta), 'utf8'), {
+      module, console, require: id => id === '../lib/iaPerfiles' ? perfiles : id === './ia' ? ia : deps[id],
+    });
+    return module.exports;
+  }
+  perfiles = cargar('../lib/iaPerfiles');
+  ia = cargar('../plugins/ia');
+  let id = 0;
+  const mensajes = [];
+  const ctx = {
+    sock: { groupMetadata: async () => ({ subject: 'Grupo', participants: [] }), groupFetchAllParticipating: async () => ({}) },
+    groupJid: grupo, senderJid: 'Ana', isAdmin: true,
+    reply: async ({ text }) => { mensajes.push(text); return { key: { id: String(++id) } }; },
+  };
+  const run = (texto, cambios) => ia.run({ ...ctx, ...cambios, args: texto.split(' ') });
+  await run('help');
+  assert.match(mensajes.at(-1), /#ia disable/);
+  assert.match(mensajes.at(-1), /#ia history/);
+  assert.equal(llamadas.length, 0);
+  await run('disable', { isAdmin: false });
+  assert.match(mensajes.at(-1), /Solo los admins/);
+
+  await run('disable');
+  await run('Primer dato');
+  assert.doesNotMatch(llamadas.at(-1).prompt, /Perfil guardado|historial normal|Primer dato/);
+  const citada = String(id);
+  perfiles = cargar('../lib/iaPerfiles');
+  ia = cargar('../plugins/ia');
+  const ia2 = cargar('../plugins/ia2');
+  await ia2.run({ ...ctx, senderJid: 'Beto', args: ['Segundo', 'dato'] });
+  assert.equal(llamadas.at(-1).nombre, 'ia2');
+  assert.match(llamadas.at(-1).prompt, /"autor":"Ana","pregunta":"Primer dato","respuesta":"Respuesta: Primer dato"/);
+  await ia.responderCita({ ...ctx, texto: 'Respuesta citada', citada });
+  assert.match(llamadas.at(-1).prompt, /"autor":"Beto","pregunta":"Segundo dato"/);
+  await run('Otra pregunta', { groupJid: otro });
+  assert.equal(llamadas.at(-1).prompt, 'Perfil guardado');
+
+  await run('sel off');
+  await run('Nuevo comienzo');
+  assert.doesNotMatch(llamadas.at(-1).prompt, /Primer dato|Segundo dato|Respuesta citada/);
+  await run('history');
+  await run('Pregunta normal');
+  assert.match(llamadas.at(-1).prompt, /Mensaje privado del historial normal/);
+  assert.doesNotMatch(llamadas.at(-1).prompt, /Nuevo comienzo|Perfil guardado/);
+  await run('sel memoria');
+  await run('Pregunta al perfil');
+  assert.equal(llamadas.at(-1).prompt, 'Perfil guardado');
 });
