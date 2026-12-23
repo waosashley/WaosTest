@@ -1,19 +1,12 @@
 const U = require('../lib/utils');
 const StickerBans = require('../lib/stickerbans');
 const { esWebpAnimado, leerAudioSticker, enviarStickerConAudio } = require('../lib/audiosticker');
-const { enviarPack } = require('../lib/stickerpack');
+const { enviarPack, repartirStickers } = require('../lib/stickerpack');
 const { sendMenu } = require('./menu');
 const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
 const Procesos = require('../lib/procesos');
-
-// WhatsApp exige al menos 3 stickers por pack. Sin tope superior: todo va en un pack.
-// Lo que no llega a 3 se envía suelto.
-function repartir(stickers) {
-  if (stickers.length < 3) return { packs: [], sueltos: stickers };
-  return { packs: [stickers], sueltos: [] };
-}
 
 // Ámbitos: grupo (cualquier admin), comunidad y global (solo owners)
 const AMBITOS = {
@@ -93,31 +86,40 @@ module.exports = {
     const total = stickers.length;
     if (!total) return reply({ text: `No hay stickers baneados ${etiqueta} disponibles.` });
 
-    await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${total}` });
+    const { packs, sueltos } = repartirStickers(stickers);
+    const division = packs.length > 1 ? `\n📦 Como eran demasiados stickers, los dividí en ${packs.length} paquetes.` : '';
+    await sock.sendMessage(destino, { text: `Stickers baneados ${etiqueta}: ${total}${division}` });
     // Los stickers con audio también van en el pack: su sonido viaja como archivo .opus dentro del zip
-    await Procesos.seguir('bannedstickers', { grupo: groupJid, usuario: senderJid, detalle: `enviando ${total} stickers` }, async proceso => {
-    const { packs, sueltos } = repartir(stickers);
-    const publisher = U.getBotName();
-    for (let i = 0; i < packs.length; i++) {
-      const lote = packs[i];
-      const trayPng = await sharp(lote[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
-      const nombre = packs.length > 1 ? `Baneados ${etiqueta} ${i + 1}/${packs.length}` : `Baneados ${etiqueta}`;
-      try {
-        const items = lote.map(s => ({ buffer: s.buffer, isAnimated: s.isAnimated, audio: s.audio?.ogg || null }));
-        await enviarPack(sock, destino, { nombre, publisher, stickers: items, trayPng, onProgreso: (i, n) => { proceso.verificar(); proceso.actualizar((i / n) * 100, 'empaquetando stickers'); } });
-      } catch (e) {
-        console.error('[BANNEDSTICKERS] pack', e.message);
+    const enviados = await Procesos.seguir('bannedstickers', { grupo: groupJid, usuario: senderJid, detalle: `enviando ${total} stickers` }, async proceso => {
+      const publisher = U.getBotName();
+      let procesados = 0;
+      let enviados = 0;
+      for (const [indice, lote] of packs.entries()) {
+        if (proceso.cancelado) break;
+        const nombre = packs.length > 1 ? `Baneados ${etiqueta} ${indice + 1}/${packs.length}` : `Baneados ${etiqueta}`;
+        try {
+          const trayPng = await sharp(lote[0].buffer).resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+          const items = lote.map(s => ({ buffer: s.buffer, isAnimated: s.isAnimated, audio: s.audio?.ogg || null }));
+          await enviarPack(sock, destino, { nombre, publisher, stickers: items, trayPng, onProgreso: n => { proceso.verificar(); proceso.actualizar((procesados + n) / total * 100, 'empaquetando stickers'); } });
+          enviados += lote.length;
+        } catch (e) {
+          if (!proceso.cancelado) console.error('[BANNEDSTICKERS] pack', e.message);
+        }
+        procesados += lote.length;
       }
-    }
-    for (const s of sueltos) {
-      try {
-        if (s.audio) await enviarStickerConAudio(sock, destino, undefined, s.buffer, s.audio.ogg, s.audio.seconds, s.isAnimated);
-        else await sock.sendMessage(destino, { sticker: s.buffer });
-      } catch (e) {
-        console.error('[BANNEDSTICKERS] envío', e.message);
+      for (const s of sueltos) {
+        if (proceso.cancelado) break;
+        try {
+          if (s.audio) await enviarStickerConAudio(sock, destino, undefined, s.buffer, s.audio.ogg, s.audio.seconds, s.isAnimated);
+          else await sock.sendMessage(destino, { sticker: s.buffer });
+          enviados++;
+        } catch (e) {
+          console.error('[BANNEDSTICKERS] envío', e.message);
+        }
       }
-    }
+      return enviados;
     });
+    if (enviados < total) return reply({ text: `❌ Solo se enviaron ${enviados} de ${total} stickers baneados.` });
     await reply({ text: destino === senderJid ? '📩 Te envié los stickers baneados por privado.' : '📩 Envié los stickers baneados aquí.' });
   },
 };

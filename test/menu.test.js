@@ -90,7 +90,7 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
   const enviados = [];
   const sharp = require('sharp');
   const buffer = await sharp({ create: { width: 2, height: 2, channels: 4, background: 'red' } }).webp().toBuffer();
-  const links = Array.from({ length: 3 }, (_, i) => ({ url: `https://api.fstik.app/sticker${i}`, status: 200 }));
+  const links = Array.from({ length: 61 }, (_, i) => ({ url: `https://api.fstik.app/sticker${i}`, status: 200 }));
   vm.runInNewContext(fs.readFileSync(require.resolve('../plugins/tsearch'), 'utf8'), {
     module, AbortController, console,
     require(id) {
@@ -149,10 +149,45 @@ test('tsearch pagina el menú y abre el detalle de Telegram al tocar un pack', a
     { ruta: '/telegram/detail', url: 'https://t.me/addstickers/Gatos_30' },
   ]);
   assert.match(respuestas[0].text, /Preparando el pack/);
-  assert.equal(enviados[0].jid, jid);
-  assert.equal(enviados[0].pack.stickers.length, 3);
-  assert.equal(enviados[0].pack.nombre, 'Gatos 30');
+  assert.match(respuestas[1].text, /dividí el pack en 2 paquetes/);
+  assert.deepEqual(enviados.map(x => x.jid), [jid, jid]);
+  assert.deepEqual(enviados.map(x => x.pack.stickers.length), [58, 3]);
+  assert.deepEqual(enviados.map(x => x.pack.nombre), ['Gatos 30 1/2', 'Gatos 30 2/2']);
   assert.equal(partesComando('/tsearch gatos', prefijo), null);
   assert.equal(partesComando('!tsearch gatos', prefijo), null);
   assert.deepEqual(partesComando('/tsearch gatos', '/'), { command: 'tsearch', args: ['gatos'] });
+});
+
+test('bannedstickers divide los stickers en su destino y conserva el audio y el orden', async () => {
+  const module = { exports: {} };
+  const enviados = [];
+  const avisos = [];
+  const hashes = Array.from({ length: 121 }, (_, i) => `sticker${i}`);
+  const buffer = await require('sharp')({ create: { width: 2, height: 2, channels: 4, background: 'red' } }).webp().toBuffer();
+  vm.runInNewContext(fs.readFileSync(require.resolve('../plugins/bannedstickers'), 'utf8'), {
+    module, console,
+    require(id) {
+      if (id === '../lib/utils') return { isBotOwner: () => true, STICKERS_DIR: 'stickers', getBotName: () => 'Bot' };
+      if (id === '../lib/stickerbans') return { listarGlobales: () => hashes };
+      if (id === '../lib/audiosticker') return { esWebpAnimado: () => false, leerAudioSticker: ogg => ({ ogg }) };
+      if (id === 'fs') return { existsSync: () => true, readFileSync: () => buffer };
+      if (id === './menu') return {};
+      if (id === '../lib/stickerpack') return {
+        ...require(id),
+        enviarPack: async (sock, jid, pack) => enviados.push({ jid, pack }),
+      };
+      return require(id);
+    },
+  });
+  await module.exports.run({
+    senderJid: 'admin@s.whatsapp.net', groupJid: 'grupo@g.us', args: ['global'],
+    sock: { async sendMessage(jid, msg) { avisos.push({ jid, text: msg.text }); } },
+    reply: msg => avisos.push({ jid: 'grupo@g.us', text: msg.text }),
+  });
+  assert.match(avisos[0].text, /dividí en 3 paquetes/);
+  assert.equal(avisos[0].jid, 'admin@s.whatsapp.net');
+  assert.ok(enviados.every(x => x.jid === avisos[0].jid));
+  assert.deepEqual(enviados.map(x => x.pack.nombre), ['Baneados globales 1/3', 'Baneados globales 2/3', 'Baneados globales 3/3']);
+  assert.deepEqual(enviados.map(x => x.pack.stickers.length), [60, 58, 3]);
+  assert.deepEqual(enviados.flatMap(x => Array.from(x.pack.stickers, s => s.audio)), hashes);
 });

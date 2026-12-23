@@ -1,7 +1,7 @@
 const sharp = require('sharp');
 const { consultar, esInapropiado } = require('../lib/stellarwa');
 const { prepararSticker } = require('../lib/telegram-sticker');
-const { enviarPack, enParalelo, aWebp } = require('../lib/stickerpack');
+const { enviarPack, enParalelo, aWebp, repartirStickers } = require('../lib/stickerpack');
 const { seguir } = require('../lib/procesos');
 const { getPrefix } = require('../lib/utils');
 const { sendMenu } = require('./menu');
@@ -71,20 +71,29 @@ async function enviar(codigo, { reply, sock, groupJid, senderJid }) {
       const stickers = preparados.filter(Boolean);
       if (stickers.length === 0) return reply({ text: '❌ No pude preparar ningún sticker del pack.' });
 
-      if (stickers.length < 3) {
+      const { packs, sueltos } = repartirStickers(stickers);
+      if (sueltos.length) {
         await reply({ text: 'ℹ️ WhatsApp exige al menos 3 stickers por pack. Te los envío por separado.' });
-        for (const { buffer, isAnimated } of stickers) {
+        for (const { buffer, isAnimated } of sueltos) {
           proceso.verificar();
           await reply({ sticker: await aWebp(buffer, isAnimated) });
         }
-      } else {
-        const trayPng = await sharp(stickers[0].buffer).resize(96, 96, {
+      }
+      if (packs.length > 1) {
+        await reply({ text: `📦 Como eran demasiados stickers, dividí el pack en ${packs.length} paquetes.` });
+      }
+      let empaquetados = 0;
+      for (const [indice, lote] of packs.entries()) {
+        proceso.verificar();
+        const trayPng = await sharp(lote[0].buffer).resize(96, 96, {
           fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 },
         }).png().toBuffer();
         await enviarPack(sock, groupJid, {
-          nombre, publisher: 'Telegram', stickers, trayPng,
-          onProgreso: (i, n) => { proceso.verificar(); proceso.actualizar(50 + i / n * 50, 'empaquetando stickers'); },
+          nombre: packs.length > 1 ? `${nombre} ${indice + 1}/${packs.length}` : nombre,
+          publisher: 'Telegram', stickers: lote, trayPng,
+          onProgreso: i => { proceso.verificar(); proceso.actualizar(50 + (empaquetados + i) / stickers.length * 50, 'empaquetando stickers'); },
         });
+        empaquetados += lote.length;
       }
       if (stickers.length < fuentes.length) {
         await reply({ text: `ℹ️ No se pudieron enviar ${fuentes.length - stickers.length} sticker(s) del pack.` });
