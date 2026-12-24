@@ -1,13 +1,31 @@
+# Dependencias
 node_modules/
-auth_session/
-auth_subbot/
-data/gacha/
-data/gacha.json
-data/*_frases.json
-data/stickercustom/
-data/stickercustom.json
-data/historial/
-data/historial-completo/
-auth_session2/
+
+# Sesiones de WhatsApp
+auth_session*/
+auth_subbot*/
+
+# Estado del bot: contiene datos de personas y grupos
 /.bot-data/
 /.bot-data-migracion-*/
+/data/*
+!/data/img/
+!/data/oruga.mp3
+
+# Claves y cookies
+.env
+.env.*
+!.env.example
+*cookies*.txt
+ytmusic.txt
+ytcook.txt
+*.pem
+*.p12
+
+# Herramientas, copias y registros
+.aider*
+/backup/
+*.bak
+*.bak-*
+*.log
+.claude/settings.local.json
