@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { Readable } = require('node:stream');
 const vm = require('node:vm');
 const sharp = require('sharp');
-const { proto } = require('@whiskeysockets/baileys');
+const { generateWAMessageContent, proto } = require('@whiskeysockets/baileys');
 
 function cargar(archivo, requireLocal, globals = {}) {
   const module = { exports: {} };
@@ -35,7 +35,7 @@ test('Stellarwa usa POST para Pinterest y mantiene GET en las consultas existent
   assert.equal(video.opciones.method, 'GET');
 });
 
-test('pin busca, descarga las imágenes HD y conserva el carrusel si un resultado falla', async () => {
+test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp', async () => {
   const jpeg = await sharp({ create: { width: 12, height: 12, channels: 3, background: 'blue' } }).jpeg().toBuffer();
   const jpegHD = await sharp({ create: { width: 2048, height: 1365, channels: 3, background: 'green' } }).jpeg().toBuffer();
   const cdn = 'https://i.pinimg.com';
@@ -50,6 +50,7 @@ test('pin busca, descarga las imágenes HD y conserva el carrusel si un resultad
   const consultas = [];
   const respuestas = [];
   const publicados = [];
+  let unaImagen = false;
   const plugin = cargar('../plugins/pin', {
     '../lib/stellarwa': {
       esInapropiado: query => query === 'bloqueada',
@@ -63,7 +64,7 @@ test('pin busca, descarga las imágenes HD y conserva el carrusel si un resultad
         assert.equal(ruta, '/search/pinterest');
         assert.equal(params.query, 'flores azules');
         assert.equal(method, 'POST');
-        return { json: { data: { results: [
+        return { json: { data: { results: unaImagen ? [a] : [
           { link: `${pinA}?tracking=1`, images: [a, a.replace('736x', '236x')] },
           a,
           { image: b }, { pin_id: '555555555', image: c }, { image: 'https://otra.test/foto.jpg' },
@@ -75,23 +76,21 @@ test('pin busca, descarga las imágenes HD y conserva el carrusel si un resultad
       limitarFlujo: require('../lib/http-publico').limitarFlujo,
       async abrirHttp(url) {
         descargadas.push(url);
-        if (url !== originalA && url !== originalC) throw new Error('Sin imagen');
+        if (url !== originalA && url !== originalC && !(unaImagen && url === a)) throw new Error('Sin imagen');
         return { res: Object.assign(Readable.from([url === originalA ? jpegHD : jpeg]), { statusCode: 200, headers: {} }) };
       },
     },
   });
-  const ctx = {
-    groupJid: 'grupo@g.us',
-    reply: contenido => respuestas.push(contenido.text),
-    sock: {
-      waUploadToServer: async () => ({ mediaUrl: 'https://example.test/imagen', directPath: '/imagen' }),
-      relayMessage: async (jid, mensaje, opts) => {
-        assert.equal(jid, 'grupo@g.us');
-        assert.equal(opts.additionalNodes[0].tag, 'biz');
-        publicados.push(proto.Message.decode(proto.Message.encode(mensaje).finish()));
-      },
-    },
-  };
+  const key = { id: 'album', remoteJid: 'grupo@g.us', fromMe: true };
+  const ctx = { reply: async (contenido, opts) => {
+    if (contenido.text) return respuestas.push(contenido.text);
+    const mensaje = await generateWAMessageContent(contenido, {
+      ...opts,
+      upload: async () => ({ mediaUrl: 'https://example.test/imagen', directPath: '/imagen' }),
+    });
+    publicados.push(proto.Message.decode(proto.Message.encode(mensaje).finish()));
+    return { key };
+  } };
   await plugin.run({ ...ctx, args: [] });
   assert.match(respuestas.pop(), /!pin/);
   await plugin.run({ ...ctx, args: ['bloqueada'] });
@@ -104,10 +103,18 @@ test('pin busca, descarga las imágenes HD y conserva el carrusel si un resultad
     ['/dl/pinterest', { url: pinC }],
   ]);
   assert.deepEqual(descargadas.sort(), [originalA, originalC, b, `${cdn}/originals/b.jpg`].sort());
+  assert.equal(publicados.length, 3);
+  const [album, ...imagenes] = publicados;
+  assert.equal(album.albumMessage.expectedImageCount, 2);
+  assert.equal(imagenes[0].imageMessage.width, 2048);
+  assert.ok(imagenes.every(m => m.messageContextInfo?.messageAssociation?.parentMessageKey?.id === key.id));
+  assert.ok(publicados.every(m => !m.interactiveMessage));
+
+  unaImagen = true;
+  publicados.length = 0;
+  await plugin.run({ ...ctx, args: ['flores', 'azules'] });
+  assert.deepEqual(respuestas, []);
   assert.equal(publicados.length, 1);
-  const { cards } = publicados[0].interactiveMessage.carouselMessage;
-  assert.equal(cards.length, 2);
-  assert.deepEqual(cards.map(card => card.header.imageMessage.directPath), ['/imagen', '/imagen']);
-  assert.equal(cards[0].header.imageMessage.width, 2048);
-  assert.deepEqual(cards.map(card => JSON.parse(card.nativeFlowMessage.buttons[0].buttonParamsJson).url), [originalA, originalC]);
+  assert.ok(publicados[0].imageMessage);
+  assert.ok(!publicados[0].messageContextInfo?.messageAssociation);
 });

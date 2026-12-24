@@ -1,13 +1,11 @@
 const sharp = require('sharp');
 const { pipeline } = require('node:stream/promises');
 const { buffer } = require('node:stream/consumers');
-const { prepareWAMessageMedia } = require('@whiskeysockets/baileys');
-const { Carousel } = require('@qadeer-xtech/rich');
 const { consultar, esInapropiado } = require('../lib/stellarwa');
 const { abrirHttp, limitarFlujo } = require('../lib/http-publico');
 const U = require('../lib/utils');
 
-const MAX_TARJETAS = 6;
+const MAX_IMAGENES = 6;
 const MAX_CANDIDATAS = 12;
 const MAX_BYTES = 12 * 1024 * 1024;
 const CDN = 'https://i.pinimg.com';
@@ -103,31 +101,25 @@ function prepararJpeg(original) {
     .jpeg({ quality: 92 }).toBuffer().catch(() => null);
 }
 
-async function preparar(sock, { pin, fotos }) {
+async function preparar({ pin, fotos }) {
   const altaCalidad = pin
     ? await consultar('/dl/pinterest', { url: pin }, { timeoutMs: 15_000 }).catch(() => null)
     : null;
-  let url = pin;
-  let image = await prepararJpeg(altaCalidad?.buffer);
-  if (!image) {
-    const enlaces = [...imagenes(altaCalidad?.json?.data ?? altaCalidad?.json?.result ?? altaCalidad?.json)];
-    for (const foto of ordenarFotos([...enlaces, ...fotos]).slice(0, 5)) {
-      image = await prepararJpeg(await descargar(foto).catch(() => null));
-      if (!image) continue;
-      url = foto;
-      break;
-    }
+  const original = await prepararJpeg(altaCalidad?.buffer);
+  if (original) return original;
+  const enlaces = [...imagenes(altaCalidad?.json?.data ?? altaCalidad?.json?.result ?? altaCalidad?.json)];
+  for (const foto of ordenarFotos([...enlaces, ...fotos]).slice(0, 5)) {
+    const image = await prepararJpeg(await descargar(foto).catch(() => null));
+    if (image) return image;
   }
-  if (!image) return null;
-  const { imageMessage } = await prepareWAMessageMedia({ image }, { upload: sock.waUploadToServer, mediaUploadTimeoutMs: 15_000 });
-  return { imageMessage, url };
+  return null;
 }
 
 module.exports = {
   name: 'pin',
   public: true,
   segundoPlano: true,
-  run: async ({ sock, groupJid, args, reply }) => {
+  run: async ({ args, reply }) => {
     const query = args.join(' ').trim();
     if (!query || query.length > 150) return reply({ text: U.aPrefijo('Uso: !pin <búsqueda> (hasta 150 caracteres).') });
     if (esInapropiado(query)) return;
@@ -136,24 +128,19 @@ module.exports = {
       const { json } = await consultar('/search/pinterest', { query }, { method: 'POST' });
       const seleccion = candidatas(json);
       const resultados = [];
-      for (let i = 0; i < seleccion.length && resultados.length < MAX_TARJETAS;) {
-        const cantidad = Math.min(3, MAX_TARJETAS - resultados.length);
+      for (let i = 0; i < seleccion.length && resultados.length < MAX_IMAGENES;) {
+        const cantidad = Math.min(3, MAX_IMAGENES - resultados.length);
         const lote = await Promise.all(seleccion.slice(i, i + cantidad)
-          .map(resultado => preparar(sock, resultado).catch(() => null)));
+          .map(resultado => preparar(resultado).catch(() => null)));
         resultados.push(...lote.filter(Boolean));
         i += cantidad;
       }
       if (!resultados.length) return reply({ text: '🔎 No encontré imágenes de Pinterest que pudiera mostrar.' });
 
-      const tarjetas = resultados.map(({ imageMessage, url }, i) => ({
-        header: { hasMediaAttachment: true, imageMessage },
-        body: { text: `Imagen ${i + 1} de ${resultados.length}` },
-        nativeFlowMessage: { buttons: [{
-          name: 'cta_url',
-          buttonParamsJson: JSON.stringify({ display_text: 'Abrir imagen', url }),
-        }] },
-      }));
-      await new Carousel(sock).setBody(`📌 Pinterest: *${query}*`).addCard(tarjetas).send(groupJid);
+      const opciones = { mediaUploadTimeoutMs: 15_000 };
+      if (resultados.length === 1) return await reply({ image: resultados[0] }, opciones);
+      const { key } = await reply({ album: { expectedImageCount: resultados.length } });
+      for (const image of resultados) await reply({ image, albumParentKey: key }, opciones);
     } catch {
       return reply({ text: '❌ No pude mostrar los resultados de Pinterest. Inténtalo más tarde.' });
     }
