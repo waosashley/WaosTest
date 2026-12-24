@@ -19,3 +19,16 @@ abrir una sesión de WhatsApp ni usar servicios externos.
   en `auth_session/` y `auth_subbot/`, y se respaldan por separado.
 - `!update` actualiza `main` sin crear merges, instala con el lockfile si cambió
   un manifiesto, ejecuta las pruebas y solo después pide el reinicio a PM2.
+
+## Convertir XAPK
+
+Responde a un documento `.xapk` con `!xapktoapk`. Acepta archivos de hasta
+200 MB. Si trae un único APK, conserva su firma; si trae APK divididos, el
+bot fusiona y firma el resultado con una clave nueva por conversión. Los XAPK
+que incluyen OBB se deben instalar como XAPK.
+
+Para habilitar el comando, instala `python3`, Java (`java` y `keytool`) y
+`apksigner`. Guarda [APKEditor 1.4.9](https://github.com/REAndroid/APKEditor/releases/tag/V1.4.9)
+en `.bot-data/tools/APKEditor-1.4.9.jar` (o en `tools/` dentro de `BOT_DATA_DIR`).
+También puedes configurar la ruta con `APKEDITOR_JAR`. SHA-256 de ese JAR:
+`a9cd40df818845456be6d696de6110c89edf4b0a0580cb83438ed6b25a366e67`.
