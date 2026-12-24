@@ -4,7 +4,7 @@ const U = require('../lib/utils');
 const COMANDOS_OWNER = [
   ['!banchat / !unbanchat', 'Bloquea o desbloquea los comandos del bot en este grupo'],
   ['!banuser / !unbanuser @usuario', 'Bloquea o desbloquea los comandos del bot para el usuario'],
-  ['!bmute / !bunmute @usuario', 'Hace que el bot ignore todos sus mensajes sin borrarlos, o deshace el silencio global'],
+  ['!bmute @usuario [tiempo] / !bunmute @usuario', 'Silencio global sin borrar mensajes. Ejemplo: !bmute @usuario 10m'],
   ['!blockcmd / !unblockcmd <comando>', 'Bloquea o desbloquea un comando en este grupo'],
   ['!blockcmdlist', 'Lista los comandos bloqueados'],
   ['!stickerwarns on/off', 'Activa o desactiva los #warn por stickers baneados'],
