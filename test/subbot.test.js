@@ -227,6 +227,24 @@ test('el subbot ignora a un usuario con bmute antes de ejecutar comandos, guarda
   assert.equal(reenvios[0].key.participant, '301@lid');
 });
 
+test('el subbot permite el álbum y sus imágenes de !pin, sin enviar texto de progreso', async () => {
+  const { sock, enviados, usuarios, lib } = cargar();
+  usuarios.agregar(['300']);
+  await lib.iniciar(new Map([['pin', { name: 'pin', public: true, run: async ({ reply }) => {
+    await reply({ text: 'Buscando' });
+    await reply({ album: { expectedImageCount: 2 } });
+    await reply({ image: Buffer.from('foto') });
+  } }]]));
+  const [procesar] = sock.ev.listeners('messages.upsert');
+  await procesar({ type: 'notify', messages: [{
+    key: { remoteJid: 'g@g.us', participant: '300@lid' },
+    message: { conversation: '!pin flores' },
+  }] });
+  assert.deepEqual(enviados.map(({ mensaje }) => mensaje), [
+    { album: { expectedImageCount: 2 } }, { image: Buffer.from('foto') },
+  ]);
+});
+
 test('bmute con duración expira tras reiniciar y respeta los silencios permanentes anteriores', async () => {
   const { sock, bmute, bmutes, avanzar, recargarBMutes } = cargar({ silencios: [['400@lid']] });
   sock.signalRepository = { lidMapping: { getPNForLID: async () => '55555@s.whatsapp.net' } };
