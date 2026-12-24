@@ -1,8 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
+const { jidNormalizedUser } = require('@whiskeysockets/baileys');
 const SC = require('../lib/stickercustom');
 const U = require('../lib/utils');
+const { variantesMexico } = require('../lib/nombres');
 const crearComandoGlobo = require('../lib/globo');
 const { detectarMedia, descargar } = crearComandoGlobo;
 
@@ -17,6 +19,32 @@ const tutorial = (reply, aviso) => reply({ image: SC.leerBase(), caption: `${avi
 
 const pct = v => `${Math.round(v * 100)}%`;
 
+function jidUsuario(jid) {
+  return jidNormalizedUser(jid).replace(/@hosted$/, '@s.whatsapp.net').replace(/@hosted\.lid$/, '@lid');
+}
+
+async function aliasDe(jid, groupJid, ...sockets) {
+  const esLid = jid.endsWith('@lid');
+  const sufijo = esLid ? '@s.whatsapp.net' : '@lid';
+  const metodo = esLid ? 'getPNForLID' : 'getLIDForPN';
+  for (const sock of new Set(sockets.filter(Boolean))) {
+    const alias = jidUsuario(await sock.signalRepository?.lidMapping?.[metodo]?.(jid).catch(() => null));
+    if (alias.endsWith(sufijo)) return alias;
+  }
+  if (!groupJid?.endsWith('@g.us')) return '';
+  for (const sock of new Set(sockets.filter(Boolean))) {
+    const meta = await sock.groupMetadata?.(groupJid).catch(() => null);
+    for (const p of meta?.participants || []) {
+      const ids = [p.id, p.lid, p.phoneNumber].map(jidUsuario);
+      if (ids.includes(jid)) {
+        const alias = ids.find(id => id.endsWith(sufijo));
+        if (alias) return alias;
+      }
+    }
+  }
+  return '';
+}
+
 module.exports = {
   name: 'stickercustom',
   aliases: ['scustom'],
@@ -27,9 +55,26 @@ module.exports = {
     const quiereYo = args[0]?.toLowerCase() === 'yo';
     const mencion = U.getMentionedJid(msg) || (quiereYo ? senderJid : null);
     if (mencion) {
+      let objetivo = mencion;
+      if (!U.esPrincipalVerdadera(senderJid, senderPn)) {
+        if (U.esPrincipalVerdadera(mencion)) {
+          objetivo = senderJid;
+        } else {
+          const jid = jidUsuario(mencion);
+          const alias = await aliasDe(jid, groupJid, sockPrincipal, sock);
+          const ids = [jid, alias].filter(Boolean);
+          const esDueña = U.esPrincipalVerdadera(...ids);
+          const esOtraCuenta = ![senderJid, senderPn].some(id => ids.includes(jidUsuario(id)));
+          if ((esDueña && esOtraCuenta) || (!esDueña && U.esPrincipalVerdadera(...ids.flatMap(variantesMexico)))) {
+            objetivo = senderJid;
+          } else if (!alias && esOtraCuenta) {
+            return reply({ text: '⚠️ No pude verificar la identidad del usuario para crear el sticker.' });
+          }
+        }
+      }
       // En el subbot los nombres se resuelven con el socket principal (su mapa LID→número sí está completo)
       const enCaliente = crearComandoGlobo('scustom', 'plantilla-base.png', {
-        prepararPlantilla: ({ sock: s }) => SC.personajeDe(s, mencion, sockPrincipal || s),
+        prepararPlantilla: ({ sock: s }) => SC.personajeDe(s, objetivo, sockPrincipal || s),
       });
       const resto = quiereYo ? args.slice(1) : args;
       return enCaliente.run({ sock, msg, groupJid, args: resto.filter(a => !a.startsWith('@')), reply });
