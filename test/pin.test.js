@@ -51,6 +51,7 @@ test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp'
   const respuestas = [];
   const publicados = [];
   let unaImagen = false;
+  let sinResultados = false;
   const plugin = cargar('../plugins/pin', {
     '../lib/stellarwa': {
       esInapropiado: query => query === 'bloqueada',
@@ -64,7 +65,7 @@ test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp'
         assert.equal(ruta, '/search/pinterest');
         assert.equal(params.query, 'flores azules');
         assert.equal(method, 'POST');
-        return { json: { data: { results: unaImagen ? [a] : [
+        return { json: { data: { results: sinResultados ? [] : unaImagen ? [a] : [
           { link: `${pinA}?tracking=1`, images: [a, a.replace('736x', '236x')] },
           a,
           { image: b }, { pin_id: '555555555', image: c }, { image: 'https://otra.test/foto.jpg' },
@@ -92,8 +93,10 @@ test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp'
     return { key };
   } };
   await plugin.run({ ...ctx, args: [] });
-  assert.match(respuestas.pop(), /!pin/);
+  assert.match(respuestas.pop(), /^❌.*!pin/);
   await plugin.run({ ...ctx, args: ['bloqueada'] });
+  assert.match(respuestas.pop(), /^❌.*no está permitida/);
+  assert.deepEqual(consultas, []);
   assert.deepEqual(descargadas, []);
   await plugin.run({ ...ctx, args: ['flores', 'azules'] });
   assert.deepEqual(respuestas, []);
@@ -117,4 +120,10 @@ test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp'
   assert.equal(publicados.length, 1);
   assert.ok(publicados[0].imageMessage);
   assert.ok(!publicados[0].messageContextInfo?.messageAssociation);
+
+  sinResultados = true;
+  publicados.length = 0;
+  await plugin.run({ ...ctx, args: ['flores', 'azules'] });
+  assert.equal(publicados.length, 0);
+  assert.match(respuestas.pop(), /^❌.*No encontré imágenes/);
 });
