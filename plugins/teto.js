@@ -1,10 +1,11 @@
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const teto = require('../lib/teto');
+const { separarEmocion, interpretar } = require('../lib/teto-emocion');
 const { spawn } = require('child_process');
 
 // Texto → nota de voz ogg, o null si no hay nada que leer.
-async function notaDeVoz(texto) {
+async function notaDeVoz(lectura) {
   const p = spawn(ff.FFMPEG, ['-v', 'error', '-f', 's16le', '-ar', String(teto.SR), '-ac', '1', '-i', 'pipe:0',
     '-c:a', 'libopus', '-b:a', '64k', '-ar', '48000', '-f', 'ogg', 'pipe:1']);
   const trozos = [];
@@ -18,7 +19,7 @@ async function notaDeVoz(texto) {
   });
   listo.catch(() => {});
   try {
-    if (!await teto.hablar(texto, p.stdin)) { p.kill(); return null; }
+    if (!await teto.hablar(lectura, p.stdin)) { p.kill(); return null; }
   } catch (e) {
     p.kill();
     throw e;
@@ -33,11 +34,15 @@ module.exports = {
   name: 'teto',
   public: true,
   run: async ({ sock, groupJid, msg, args, reply }) => {
-    const texto = args.join(' ').trim();
-    if (!texto) return reply({ text: U.aPrefijo('Uso: *!teto <texto>*') });
+    const { emocion, texto } = separarEmocion(args.join(' '));
+    if (!texto) {
+      return reply({ text: U.aPrefijo('Uso: *!teto <texto>*\nLa IA elige la emoción, o la eliges tú: *!teto (triste) <texto>*\nEmociones: feliz, triste, sorprendida, asustada, enojada, normal') });
+    }
     if (!ff.FFMPEG) return reply({ text: '❌ ffmpeg no está instalado en el servidor.' });
     try {
-      const mio = turno.then(() => notaDeVoz(texto));
+      // Con la emoción escrita a mano no se consulta a la IA.
+      const lectura = emocion ? { emocion, texto } : await interpretar(texto);
+      const mio = turno.then(() => notaDeVoz(lectura));
       turno = mio.catch(() => {});
       const audio = await mio;
       if (!audio) return reply({ text: '⚠️ Teto no encontró nada que leer en ese texto.' });

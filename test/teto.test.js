@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { analizar, normalizar, numeroEnPalabras } = require('../lib/teto-fonetica');
+const { separarEmocion, interpretar } = require('../lib/teto-emocion');
+const { VOCES, ESTILOS } = require('../lib/teto');
 
 const kana = texto => analizar(texto).map(f => f.unidades.map(u => u.kana).join(' ')).join(' / ');
 
@@ -35,4 +37,31 @@ test('ignora lo que no se puede leer', () => {
   for (const t of ['constructor', 'w', 'ñ', 'huevo pizza xilófono whisky', "l'été", 'yyy', 'a'.repeat(300)]) {
     for (const f of analizar(t)) for (const u of f.unidades) assert.ok(u.kana, t);
   }
+});
+
+test('separa la emoción escrita y no la lee', () => {
+  assert.deepEqual(separarEmocion('(Triste) hola a todos'), { emocion: 'triste', texto: 'hola a todos' });
+  assert.deepEqual(separarEmocion('hola a todos (alegre)'), { emocion: 'feliz', texto: 'hola a todos' });
+  assert.deepEqual(separarEmocion('hola (mi amigo)'), { emocion: null, texto: 'hola (mi amigo)' });
+  assert.equal(separarEmocion('estoy triste').emocion, null);
+  assert.equal(separarEmocion('(feliz)').texto, '');
+});
+
+test('la IA ajusta la lectura sin poder cambiar las palabras', async () => {
+  const con = r => interpretar('hola tqm como estas', async () => (typeof r === 'string' ? r : JSON.stringify(r)));
+  assert.deepEqual(await con({ emocion: 'feliz', texto: '¡Hola! tqm, ¿cómo estás?', enfasis: ['hola tqm'], lectura: { tqm: 'te quiero mucho' } }),
+    { emocion: 'feliz', texto: '¡Hola! te quiero mucho, ¿cómo estás?', enfasis: ['hola', 'tqm'] });
+  assert.equal((await con({ emocion: 'triste', texto: 'otra cosa' })).texto, 'hola tqm como estas');
+  assert.equal((await con({ emocion: 'inventada' })).emocion, 'normal');
+  const { error } = console;
+  console.error = () => {};
+  try {
+    for (const mala of ['no es json', '', 'null']) {
+      assert.deepEqual(await con(mala), { emocion: 'normal', texto: 'hola tqm como estas', enfasis: [] });
+    }
+  } finally { console.error = error; }
+});
+
+test('cada emoción usa una voz que existe', () => {
+  for (const e of Object.values(ESTILOS)) assert.ok(VOCES[e.voz]);
 });
