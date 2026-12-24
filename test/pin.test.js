@@ -35,25 +35,38 @@ test('Stellarwa usa POST para Pinterest y mantiene GET en las consultas existent
   assert.equal(video.opciones.method, 'GET');
 });
 
-test('pin envía un solo carrusel, omite duplicados y sigue si una imagen falla', async () => {
+test('pin busca, descarga las imágenes HD y conserva el carrusel si un resultado falla', async () => {
   const jpeg = await sharp({ create: { width: 12, height: 12, channels: 3, background: 'blue' } }).jpeg().toBuffer();
+  const jpegHD = await sharp({ create: { width: 2048, height: 1365, channels: 3, background: 'green' } }).jpeg().toBuffer();
   const cdn = 'https://i.pinimg.com';
   const a = `${cdn}/736x/a.jpg`;
   const b = `${cdn}/736x/b.jpg`;
   const c = `${cdn}/736x/c.webp`;
+  const originalA = `${cdn}/originals/a-hd.jpg`;
+  const originalC = `${cdn}/originals/c.webp`;
+  const pinA = 'https://www.pinterest.com/pin/123/';
+  const pinC = 'https://www.pinterest.com/pin/555555555/';
   const descargadas = [];
+  const consultas = [];
   const respuestas = [];
   const publicados = [];
   const plugin = cargar('../plugins/pin', {
     '../lib/stellarwa': {
       esInapropiado: query => query === 'bloqueada',
-      async consultar(ruta, { query }, { method }) {
+      async consultar(ruta, params, { method }) {
+        consultas.push([ruta, { ...params }]);
+        if (ruta === '/dl/pinterest') {
+          if (params.url === pinA) return { json: { data: { images: [a, originalA] } } };
+          assert.equal(params.url, pinC);
+          throw new Error('Sin original en la API');
+        }
         assert.equal(ruta, '/search/pinterest');
-        assert.equal(query, 'flores azules');
+        assert.equal(params.query, 'flores azules');
         assert.equal(method, 'POST');
         return { json: { data: { results: [
-          { link: 'https://www.pinterest.com/pin/123/', images: [a, `${cdn}/originals/a.jpg`] },
-          { image: b }, { image: c }, { image: 'https://otra.test/foto.jpg' },
+          { link: `${pinA}?tracking=1`, images: [a, a.replace('736x', '236x')] },
+          a,
+          { image: b }, { pin_id: '555555555', image: c }, { image: 'https://otra.test/foto.jpg' },
         ] } } };
       },
     },
@@ -62,8 +75,8 @@ test('pin envía un solo carrusel, omite duplicados y sigue si una imagen falla'
       limitarFlujo: require('../lib/http-publico').limitarFlujo,
       async abrirHttp(url) {
         descargadas.push(url);
-        if (url === b) throw new Error('Sin imagen');
-        return { res: Object.assign(Readable.from([jpeg]), { statusCode: 200, headers: {} }) };
+        if (url !== originalA && url !== originalC) throw new Error('Sin imagen');
+        return { res: Object.assign(Readable.from([url === originalA ? jpegHD : jpeg]), { statusCode: 200, headers: {} }) };
       },
     },
   });
@@ -85,10 +98,16 @@ test('pin envía un solo carrusel, omite duplicados y sigue si una imagen falla'
   assert.deepEqual(descargadas, []);
   await plugin.run({ ...ctx, args: ['flores', 'azules'] });
   assert.deepEqual(respuestas, []);
-  assert.deepEqual(descargadas, [a, b, c]);
+  assert.deepEqual(consultas, [
+    ['/search/pinterest', { query: 'flores azules' }],
+    ['/dl/pinterest', { url: pinA }],
+    ['/dl/pinterest', { url: pinC }],
+  ]);
+  assert.deepEqual(descargadas.sort(), [originalA, originalC, b, `${cdn}/originals/b.jpg`].sort());
   assert.equal(publicados.length, 1);
   const { cards } = publicados[0].interactiveMessage.carouselMessage;
   assert.equal(cards.length, 2);
   assert.deepEqual(cards.map(card => card.header.imageMessage.directPath), ['/imagen', '/imagen']);
-  assert.deepEqual(cards.map(card => JSON.parse(card.nativeFlowMessage.buttons[0].buttonParamsJson).url), [a, c]);
+  assert.equal(cards[0].header.imageMessage.width, 2048);
+  assert.deepEqual(cards.map(card => JSON.parse(card.nativeFlowMessage.buttons[0].buttonParamsJson).url), [originalA, originalC]);
 });
