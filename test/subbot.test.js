@@ -5,8 +5,10 @@ const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const Ruta = require('../lib/ruta-comandos');
 
-function cargar({ espejo = false } = {}) {
+function cargar({ espejo = false, silencios = [] } = {}) {
   const datos = new Map();
+  datos.set('botMutes.json', silencios);
+  let ahora = Date.now();
   const enviados = [];
   const perfiles = [];
   const registros = [];
@@ -36,17 +38,22 @@ function cargar({ espejo = false } = {}) {
     blockedCmds: {},
     esPrincipalReal: (...jids) => jids.includes('200@s.whatsapp.net'),
   };
-  function modulo(archivo, dependencias) {
+  function modulo(archivo, dependencias, globals = {}) {
     const module = { exports: {} };
     vm.runInNewContext(fs.readFileSync(require.resolve(archivo), 'utf8'), {
       module, __dirname, console, Buffer,
       require: id => dependencias[id] ?? require(id),
+      ...globals,
     });
     return module.exports;
   }
   const usuarios = modulo('../lib/subusuarios', { './utils': U });
-  const bmutes = modulo('../lib/bmutes', { './utils': U });
-  const bmute = modulo('../plugins/bmute', { '../lib/utils': U, '../lib/bmutes': bmutes });
+  const recargarBMutes = () => modulo('../lib/bmutes', { './utils': U }, { Date: { now: () => ahora } });
+  const bmutes = recargarBMutes();
+  const mutes = modulo('../lib/mutes', { './utils': U });
+  const bmute = modulo('../plugins/bmute', {
+    '../lib/utils': U, '../lib/bmutes': bmutes, '../lib/mutes': mutes,
+  });
   const sub = modulo('../plugins/sub', { '../lib/utils': U, '../lib/subusuarios': usuarios });
   const lib = modulo('../lib/subbot', {
     fs: { readFileSync: () => '{"registered":true}' },
@@ -99,7 +106,7 @@ function cargar({ espejo = false } = {}) {
     return { qc, nombres, webp };
   }
   return { sock, enviados, perfiles, usuarios, sub, subbot, lib, cargarQc, bmutes, bmute, registros, reenvios,
-    recargarBMutes: () => modulo('../lib/bmutes', { './utils': U }) };
+    recargarBMutes, avanzar: ms => { ahora += ms; } };
 }
 
 test('subbot add y list administran la misma lista global que !sub', async () => {
@@ -218,4 +225,33 @@ test('el subbot ignora a un usuario con bmute antes de ejecutar comandos, guarda
   assert.equal(registros.length, 1);
   assert.equal(reenvios.length, 1);
   assert.equal(reenvios[0].key.participant, '301@lid');
+});
+
+test('bmute con duración expira tras reiniciar y respeta los silencios permanentes anteriores', async () => {
+  const { sock, bmute, bmutes, avanzar, recargarBMutes } = cargar({ silencios: [['400@lid']] });
+  sock.signalRepository = { lidMapping: { getPNForLID: async () => '55555@s.whatsapp.net' } };
+  const respuestas = [];
+  const ctx = { sock, senderJid: '200@s.whatsapp.net', reply: ({ text }) => respuestas.push(text) };
+  const msg = { message: { extendedTextMessage: { contextInfo: { participant: '300@lid' } } } };
+
+  for (const invalida of ['0s', 'abc', '999999999999999999999d']) {
+    await bmute.run({ ...ctx, msg, args: [invalida] });
+    assert.match(respuestas.at(-1), /Duración inválida/);
+    assert.equal(bmutes.silenciado('300@lid'), false);
+  }
+  await bmute.run({ ...ctx, msg, args: ['10s'] });
+  assert.match(respuestas.at(-1), /por 10s/);
+  assert.equal(bmutes.silenciado('300@lid'), true);
+  avanzar(9_999);
+  const reiniciado = recargarBMutes();
+  assert.equal(reiniciado.silenciado('55555@s.whatsapp.net'), true);
+  avanzar(1);
+  assert.equal(bmutes.silenciado('300@lid'), false);
+  assert.equal(reiniciado.silenciado('55555@s.whatsapp.net'), false);
+  assert.equal(reiniciado.silenciado('400@lid'), true);
+
+  await bmute.run({ ...ctx, getTarget: () => '300@lid', args: ['@300', '5m'] });
+  assert.match(respuestas.at(-1), /por 5m/);
+  await bmute.run({ ...ctx, command: 'bunmute', args: ['+55555'] });
+  assert.equal(recargarBMutes().silenciado('300@lid'), false);
 });
