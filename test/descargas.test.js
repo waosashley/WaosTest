@@ -55,3 +55,42 @@ test('guarda una descarga directa mediante streaming y deja libre el turno al te
   assert.equal((await descargar(url)).bytes, 7);
   assert.deepEqual(fs.readdirSync(temporal), []);
 });
+
+test('sigue los enlaces para compartir y baja la calidad si el vídeo supera el límite', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ashp-share-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const compartido = 'https://www.facebook.com/share/v/abc/';
+  const real = 'https://www.facebook.com/reel/123/';
+  const intentos = [];
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../lib/descargas'), 'utf8'), {
+    module, Buffer, URL, AbortSignal,
+    require(id) {
+      if (id === './utils') return { DATA_DIR: dir, TMP_DIR: path.join(dir, 'tmp'), loadJSON: (_, valor) => valor, saveJSON() {} };
+      if (id === './media') return { async correrYtdlp(args) {
+        const url = args.at(-1);
+        const formato = args[args.indexOf('-f') + 1];
+        intentos.push({ url, formato });
+        if (url !== real) throw new Error(`Unsupported URL: ${url}`);
+        // La mejor calidad supera el límite: yt-dlp termina sin generar archivo
+        if (formato.startsWith('sd/')) fs.writeFileSync(args[args.indexOf('-o') + 1].replace('%(id)s.%(ext)s', '123.mp4'), 'video');
+      } };
+      if (id === './http-publico') return {
+        validarUrl, limitarFlujo, async verificarDestino() {},
+        async abrirHttp(url) {
+          return { res: Object.assign(Readable.from([]), { statusCode: 200, headers: {} }), url: url === compartido ? real : url };
+        },
+      };
+      return require(id);
+    },
+  });
+  const { obtenerArchivo, liberar } = module.exports;
+  const temp = await obtenerArchivo(compartido, { generico: false });
+  assert.equal(temp.nombre, '123.mp4');
+  assert.equal(temp.tipo, 'video');
+  assert.deepEqual(intentos.map(i => i.url), [compartido, real, real]);
+  liberar(temp);
+  await assert.rejects(obtenerArchivo('https://example.com/otro', { generico: false }), /Unsupported URL/);
+  assert.equal(intentos.length, 4);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'tmp')), []);
+});
