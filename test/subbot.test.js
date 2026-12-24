@@ -227,21 +227,37 @@ test('el subbot ignora a un usuario con bmute antes de ejecutar comandos, guarda
   assert.equal(reenvios[0].key.participant, '301@lid');
 });
 
-test('el subbot permite el álbum y sus imágenes de !pin, sin enviar texto de progreso', async () => {
+test('el subbot cede !pin al principal si comparte grupo y muestra el resultado en los demás grupos', async () => {
   const { sock, enviados, usuarios, lib } = cargar();
   usuarios.agregar(['300']);
-  await lib.iniciar(new Map([['pin', { name: 'pin', public: true, run: async ({ reply }) => {
-    await reply({ text: 'Buscando' });
-    await reply({ album: { expectedImageCount: 2 } });
-    await reply({ image: Buffer.from('foto') });
-  } }]]));
+  const principal = {
+    user: { id: '200:3@s.whatsapp.net' },
+    groupMetadata: async jid => ({ participants: jid === 'compartido@g.us'
+      ? [{ id: '999@lid', phoneNumber: '200@s.whatsapp.net' }] : [] }),
+  };
+  const plugin = { name: 'pin', public: true, run: async ({ reply, args }) => {
+    if (args[0] === 'vacio') return reply({ text: '❌ No encontré imágenes.' });
+    const album = await reply({ album: { expectedImageCount: 2 } });
+    await reply({ image: Buffer.from('foto'), albumParentKey: album?.key });
+  } };
+  sock.sendMessage = async (chat, mensaje) => {
+    enviados.push({ chat, mensaje });
+    return { key: { id: 'album' } };
+  };
+  await lib.iniciar(new Map([['pin', plugin]]), () => principal);
   const [procesar] = sock.ev.listeners('messages.upsert');
-  await procesar({ type: 'notify', messages: [{
-    key: { remoteJid: 'g@g.us', participant: '300@lid' },
-    message: { conversation: '!pin flores' },
+  const ejecutar = (chat, consulta) => procesar({ type: 'notify', messages: [{
+    key: { remoteJid: chat, participant: '300@lid' },
+    message: { conversation: `!pin ${consulta}` },
   }] });
+  await ejecutar('compartido@g.us', 'flores');
+  assert.equal(enviados.length, 0);
+  await ejecutar('otro@g.us', 'vacio');
+  await ejecutar('otro@g.us', 'flores');
   assert.deepEqual(enviados.map(({ mensaje }) => mensaje), [
-    { album: { expectedImageCount: 2 } }, { image: Buffer.from('foto') },
+    { text: '❌ No encontré imágenes.' },
+    { album: { expectedImageCount: 2 } },
+    { image: Buffer.from('foto'), albumParentKey: { id: 'album' } },
   ]);
 });
 

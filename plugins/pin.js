@@ -121,8 +121,8 @@ module.exports = {
   segundoPlano: true,
   run: async ({ args, reply }) => {
     const query = args.join(' ').trim();
-    if (!query || query.length > 150) return reply({ text: U.aPrefijo('Uso: !pin <búsqueda> (hasta 150 caracteres).') });
-    if (esInapropiado(query)) return;
+    if (!query || query.length > 150) return reply({ text: U.aPrefijo('❌ Uso: !pin <búsqueda> (hasta 150 caracteres).') });
+    if (esInapropiado(query)) return reply({ text: '❌ Esa búsqueda no está permitida.' });
 
     try {
       const { json } = await consultar('/search/pinterest', { query }, { method: 'POST' });
@@ -135,11 +135,13 @@ module.exports = {
         resultados.push(...lote.filter(Boolean));
         i += cantidad;
       }
-      if (!resultados.length) return reply({ text: '🔎 No encontré imágenes de Pinterest que pudiera mostrar.' });
+      if (!resultados.length) return reply({ text: '❌ No encontré imágenes de Pinterest que pudiera mostrar.' });
 
       const opciones = { mediaUploadTimeoutMs: 15_000 };
       if (resultados.length === 1) return await reply({ image: resultados[0] }, opciones);
-      const { key } = await reply({ album: { expectedImageCount: resultados.length } });
+      const album = await reply({ album: { expectedImageCount: resultados.length } });
+      if (!album?.key?.id) throw new Error('WhatsApp no devolvió el ID del álbum.');
+      const { key } = album;
       for (const image of resultados) await reply({ image, albumParentKey: key }, opciones);
     } catch {
       return reply({ text: '❌ No pude mostrar los resultados de Pinterest. Inténtalo más tarde.' });
