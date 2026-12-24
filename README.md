@@ -22,10 +22,12 @@ abrir una sesión de WhatsApp ni usar servicios externos.
 
 ## Convertir XAPK
 
-Responde a un documento `.xapk` con `!xapktoapk`. Acepta archivos de hasta
-200 MB. Si trae un único APK, conserva su firma; si trae APK divididos, el
-bot fusiona y firma el resultado con una clave nueva por conversión. Los XAPK
-que incluyen OBB se deben instalar como XAPK.
+Responde a un documento `.xapk` con `!xapktoapk 1` para extraer su APK único
+sin modificar la firma, o con `!xapktoapk 2` para fusionar los APK divididos y
+firmar el resultado con una clave nueva. `!xapktoapk help` muestra los modos.
+El bot no aplica un tope fijo de tamaño: la conversión depende del espacio
+temporal disponible y del tamaño de archivo que acepte WhatsApp. Los XAPK
+con OBB se deben instalar como XAPK.
 
 Para habilitar el comando, instala `python3`, Java (`java` y `keytool`) y
 `apksigner`. Guarda [APKEditor 1.4.9](https://github.com/REAndroid/APKEditor/releases/tag/V1.4.9)

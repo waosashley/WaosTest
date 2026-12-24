@@ -1,19 +1,25 @@
 import shutil
 import sys
+from errno import ENOSPC
 from pathlib import Path
 from resource import RLIMIT_AS, setrlimit
 from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 from zlib import error as DeflateError
 
 
-def preparar(origen, destino):
+def preparar(origen, destino, modo, espacio):
     with ZipFile(origen) as xapk:
         archivos = [entrada for entrada in xapk.infolist() if not entrada.is_dir()]
         if any(entrada.filename.lower().endswith(".obb") for entrada in archivos):
             return 2
         apks = [entrada for entrada in archivos if entrada.filename.lower().endswith(".apk")]
-        if not 1 <= len(apks) <= 128 or sum(apk.file_size for apk in apks) > (300 << 20):
+        if not apks:
             return 3
+        if modo == "1" and len(apks) != 1:
+            return 4
+        disponible = espacio - sum(apk.file_size for apk in apks)
+        if disponible < 0:
+            return 5
         destino.mkdir()
         expandido = 0
         for indice, apk in enumerate(apks):
@@ -29,8 +35,8 @@ def preparar(origen, destino):
                 ):
                     return 3
                 expandido += sum(i.file_size for i in entradas)
-                if expandido > (1024 << 20):
-                    return 3
+                if len(apks) > 1 and expandido > disponible:
+                    return 5
     print(len(apks))
     return 0
 
@@ -38,6 +44,11 @@ def preparar(origen, destino):
 if __name__ == "__main__":
     setrlimit(RLIMIT_AS, (512 << 20, 512 << 20))
     try:
-        sys.exit(preparar(Path(sys.argv[1]), Path(sys.argv[2])))
+        origen, destino, modo, espacio = sys.argv[1:]
+        sys.exit(preparar(Path(origen), Path(destino), modo, int(espacio)))
     except (BadZipFile, DeflateError, MemoryError, NotImplementedError, RuntimeError, ValueError):
         sys.exit(3)
+    except OSError as error:
+        if error.errno == ENOSPC:
+            sys.exit(5)
+        raise

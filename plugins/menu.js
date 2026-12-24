@@ -105,7 +105,7 @@ const CATEGORIES = [
     ['!packsticker', 'Envía los stickers de un pack encontrado con !buscarsticker'],
     ['!repack', 'Reempaca un pack citado con otro nombre y autor: !repack <descripción> | <Autor>'],
     ['!apk', 'Busca una app y envía su APK: !apk <nombre>'],
-    ['!xapktoapk', 'Fusiona los APK divididos de un archivo .xapk citado'],
+    ['!xapktoapk help', 'Convierte un .xapk citado: 1 extrae, 2 fusiona y firma'],
   ] },
   { key: 'juegos', title: 'Juegos', items: [
     ['!arcade piano', 'Piano libre y modo Ritmo con villancicos y melodías retro'],
