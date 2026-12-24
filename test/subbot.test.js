@@ -16,6 +16,8 @@ function cargar({ espejo = false, silencios = [] } = {}) {
   const sock = {
     user: { id: '100@s.whatsapp.net' },
     ev: new EventEmitter(),
+    groupMetadata: async () => ({ participants: [] }),
+    groupParticipantsUpdate: async () => [],
     sendMessage: async (chat, mensaje) => enviados.push({ chat, mensaje }),
     profilePictureUrl: async jid => {
       perfiles.push(jid);
@@ -72,6 +74,8 @@ function cargar({ espejo = false, silencios = [] } = {}) {
     './stickermeta': { instalarMetadatosStickers() {} },
     './ruta-comandos': Ruta,
     './botbans': { bloqueado: () => false },
+    './reconexion': require('../lib/reconexion'),
+    './cachegrupos': require('../lib/cachegrupos'),
     './banbot': { buscar: () => false },
   });
   const subbot = modulo('../plugins/subbot', {
