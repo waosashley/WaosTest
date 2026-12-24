@@ -144,6 +144,15 @@ Añade un tiempo para que sea temporal (`!vip add @usuario 7d`). Se quitan con `
 > [!WARNING]
 > Un tester puede ejecutar comandos en el servidor con `!sh` y `!eval`. Dáselo solo a personas de total confianza.
 
+## Escritorio remoto
+
+`!vnc start` abre el escritorio del servidor y envía a la dueña principal, por privado, un enlace para usarlo desde el navegador del móvil. Se cierra con `!vnc stop`, al cabo de una hora o al reiniciar el bot. Cada enlace lleva una clave nueva, y no se abre ningún puerto en el servidor.
+
+Necesita `tigervnc-standalone-server`, `novnc`, `websockify`, `xfce4`, `xauth`, `dbus` y [`cloudflared`](https://github.com/cloudflare/cloudflared).
+
+> [!WARNING]
+> Quien tenga el enlace controla el servidor mientras esté abierto. No lo reenvíes.
+
 ## YouTube
 
 `!playaudio` prueba en este orden y se queda con lo primero que funcione:
