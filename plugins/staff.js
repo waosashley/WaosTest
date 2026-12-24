@@ -1,40 +1,17 @@
 const U = require('../lib/utils');
-const Mutes = require('../lib/mutes');
-const Nombres = require('../lib/nombres');
+const Roles = require('../lib/roles');
 
 module.exports = {
   name: 'staff',
   run: async ({ sock, senderJid, senderPn, reply }) => {
     if (!U.isBotOwner(senderJid, senderPn)) {
-      return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+      return reply({ text: '🔒 Solo la dueña, los owners y los VIP pueden ver esta lista.' });
     }
-    const [principal, ...resto] = U.listBotOwners();
-    const vips = [...new Set(U.listVips())].filter(n => n !== principal);
-    const owners = [...new Set(resto)].filter(n => n !== principal && !vips.includes(n));
-    const temporales = U.listTempOwners();
-
-    const agrupar = async nums => {
-      const grupos = new Map();
-      for (const num of nums) {
-        const nombre = await Nombres.obtener(sock, `${num}@s.whatsapp.net`);
-        const clave = nombre || `num:${num}`;
-        if (!grupos.has(clave)) grupos.set(clave, { nombre, nums: [] });
-        grupos.get(clave).nums.push(num);
-      }
-      return [...grupos.values()].map(({ nombre, nums: ns }) => nombre || ns[0]);
-    };
-    const enumerar = filas => filas.map((f, i) => `${i + 1}. ${f}`);
-    const bloque = (titulo, filas) => `${titulo}\n${filas.length ? enumerar(filas).join('\n') : '(ninguno)'}`;
     const secciones = [
-      bloque('👑 *Dueña principal:*', principal ? await agrupar([principal]) : []),
-      bloque('⭐ *Owners:*', await agrupar(vips)),
-      bloque('🛡️ *VIP:*', await agrupar(owners)),
-      bloque('⏳ *VIP temporales:*', await Promise.all(temporales.map(async t => {
-        const [nombre] = await agrupar([t.num]);
-        return `${nombre} — ${Mutes.formatoRestante(t.restanteMs)}`;
-      }))),
+      Roles.bloque('👑 *Dueña principal:*', await Roles.filas(sock, U.listarPrincipal().map(num => ({ num })))),
+      Roles.bloque('⭐ *Owners:*', await Roles.filas(sock, U.listarRol('owner'))),
+      Roles.bloque('🛡️ *VIP:*', await Roles.filas(sock, U.listarRol('vip'))),
     ];
-    return reply({ text: `📋 *Lista de dueños del bot*\n\n${secciones.join('\n\n')}` });
+    return reply({ text: `📋 *Staff del bot*\n\n${secciones.join('\n\n')}` });
   },
 };
-

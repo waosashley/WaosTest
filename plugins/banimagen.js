@@ -4,7 +4,7 @@ const U = require('../lib/utils');
 const ImageBans = require('../lib/imagebans');
 const ImageHash = require('../lib/imagehash');
 
-// La dueña principal (y VIP) banea en todos los grupos; los admins solo en su grupo.
+// La dueña principal (y owners) banea en todos los grupos; los admins solo en su grupo.
 module.exports = {
   name: 'banimagen',
   aliases: ['banimage'],
