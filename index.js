@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const U = require('./lib/utils');
 const { partesComando, permiteComando, colaPorChat } = require('./lib/ruta-comandos');
+const { crearReconexion } = require('./lib/reconexion');
+const { crearCacheGrupos } = require('./lib/cachegrupos');
 
 // Baileys escribe las subidas grandes en os.tmpdir(); se usa la carpeta temporal del bot para no llenar /tmp
 process.env.TMPDIR = U.TMP_DIR;
@@ -169,6 +171,7 @@ async function eliminarStickerBaneado(sock, msg, groupJid, senderJid, entrada, p
 const numeroEmparejamiento = (process.env.PAIRING_NUMBER || '').replace(/[^0-9]/g, '');
 let emparejamientoPedido = false;
 let socketPrincipal = null;
+const reconexion = crearReconexion({ conectar: () => startBot(), etiqueta: '[CONEXIÓN]' });
 
 // Palabras baneadas (de usuario y de grupo) y antilink. Devuelve true si borró el mensaje.
 // keyBorrar: clave del mensaje a borrar (en ediciones, el original y no el evento de edición).
@@ -219,14 +222,17 @@ async function moderarTexto(sock, msg, groupJid, senderJid, text, keyBorrar = ms
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth_session');
   const { version } = await fetchLatestBaileysVersion();
+  const cacheGrupos = crearCacheGrupos();
   const sock = makeWASocket({
     version, auth: state, printQRInTerminal: false,
     logger: pino({ level: 'silent' }),
     // Con navegador Ubuntu/Chrome WhatsApp acepta el código de emparejamiento;
     // el nombre personalizado (BotAdmin) hace que no funcione.
     browser: state.creds.registered ? ['BotAdmin', 'Chrome', '1.0.0'] : ['Ubuntu', 'Chrome', '1.0.0'],
+    cachedGroupMetadata: cacheGrupos.cachedGroupMetadata,
   });
   socketPrincipal = sock;
+  cacheGrupos.instalar(sock);
   instalarMetadatosStickers(sock);
 
   // Ningún comando puede expulsar a la owner: se filtra antes de llegar a WhatsApp
@@ -250,16 +256,19 @@ async function startBot() {
     if (qr) { console.log('\n📲 Escanea este QR:\n'); qrcode.generate(qr, { small: true }); }
     if (connection === 'open') {
       console.log('✅ Conectado como', sock.user?.id);
+      reconexion.alAbrir();
       Scheduler.attach(sock);
       Recordatorios.arrancar(sock);
       Stellarwa.arrancarReporteDiario(sock);
     }
-    if (connection === 'close') {
+    if (connection === 'close' && socketPrincipal === sock) {
       Scheduler.detach();
       const codigo = lastDisconnect?.error?.output?.statusCode;
       console.error('[CONEXIÓN] cerrada, statusCode:', codigo, lastDisconnect?.error?.message);
-      const rc = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-      if (rc) startBot(); else console.log('❌ Sesión cerrada.');
+      if (codigo === DisconnectReason.loggedOut) {
+        reconexion.cancelar();
+        console.log('❌ Sesión cerrada.');
+      } else reconexion.alCerrar(codigo);
     }
   });
 
@@ -341,12 +350,9 @@ async function startBot() {
       if (text) {
         const phrase = process.env.OWNER_PHRASE;
         if (phrase && text.trim().toLowerCase() === phrase.toLowerCase()) {
-          const jids = [msg.key.remoteJid, msg.key.remoteJidAlt];
-          let aviso;
-          if (U.esPrincipalReal(...jids)) aviso = '✅ Ya eres la dueña principal del bot.';
-          else if (U.activarDuenaPrincipal(...jids)) aviso = '👑 Eres la dueña principal del bot.';
-          else { U.addBotOwner(...jids); aviso = '✅ Acceso de dueña activado.'; }
-          try { await sock.sendMessage(groupJid, { text: aviso }, { quoted: msg }); }
+          // Solo sirve mientras no haya dueña principal; después se ignora en silencio
+          if (!U.activarDuenaPrincipal(msg.key.remoteJid, msg.key.remoteJidAlt)) return;
+          try { await sock.sendMessage(groupJid, { text: '👑 Eres la dueña principal del bot.' }, { quoted: msg }); }
           catch (e) { console.error('[OWNER]', e); }
           return;
         }

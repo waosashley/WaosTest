@@ -98,7 +98,7 @@ OWNER_PHRASE="una frase secreta" node index.js
 ```
 
 1. **Vincula WhatsApp.** Escanea el QR de la terminal desde *Dispositivos vinculados*. Si prefieres un código, añade `PAIRING_NUMBER` con tu número y el prefijo del país.
-2. **Hazte con el control.** Envía al bot por privado la frase de `OWNER_PHRASE`. La primera persona que la envía queda como dueña principal.
+2. **Hazte con el control.** Envía al bot por privado la frase de `OWNER_PHRASE`. La primera persona que la envía queda como dueña principal; desde entonces la frase deja de funcionar. Para dar acceso a más personas, usa `!owner add` o `!addvip`.
 3. **Mételo en un grupo** y hazlo admin para que pueda moderar.
 
 Para dejarlo encendido con [PM2](https://pm2.keymetrics.io/), detén el proceso anterior y ejecuta:
@@ -116,7 +116,7 @@ Todo se configura con variables de entorno. Las claves son opcionales: sin una d
 
 | Variable | Para qué sirve |
 | :-- | :-- |
-| `OWNER_PHRASE` | Frase secreta para activar a la dueña |
+| `OWNER_PHRASE` | Frase secreta para activar a la dueña principal; se ignora cuando ya existe una |
 | `PAIRING_NUMBER` | Vincular con código en lugar de QR |
 | `STELLARWA_KEY` | Descargas, búsquedas, IA y detector +18 ([Stellarwa](https://api.stellarwa.xyz)) |
 | `DEEPSEEK_API_KEY` | `!ia2` y roleplay |
