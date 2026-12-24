@@ -94,16 +94,12 @@ Necesitas **Node.js 22.13 o superior**, `git`, `ffmpeg` y `yt-dlp`.
 git clone https://github.com/waosashley/WaosTest.git mi-bot-admin
 cd mi-bot-admin
 npm ci
-mkdir .bot-data
 OWNER_PHRASE="una frase secreta" node index.js
 ```
 
 1. **Vincula WhatsApp.** Escanea el QR de la terminal desde *Dispositivos vinculados*. Si prefieres un código, añade `PAIRING_NUMBER` con tu número y el prefijo del país.
 2. **Hazte con el control.** Envía al bot por privado la frase de `OWNER_PHRASE`. La primera persona que la envía queda como dueña principal.
 3. **Mételo en un grupo** y hazlo admin para que pueda moderar.
-
-> [!IMPORTANT]
-> No te saltes `mkdir .bot-data`. Si esa carpeta no existe, el primer arranque copia el estado de `data/`, que incluye a la dueña y los ajustes del bot original.
 
 Para dejarlo encendido con [PM2](https://pm2.keymetrics.io/), detén el proceso anterior y ejecuta:
 
@@ -161,9 +157,9 @@ Exporta las cookies en formato Netscape, con la sesión iniciada, y guárdalas e
 | `.bot-data/` | Estado activo: ajustes, economía, stickers e historiales |
 | `auth_session/` | Sesión de WhatsApp del bot |
 | `auth_subbot/` | Sesión del subbot |
-| `data/` | Estado antiguo y plantillas de los personajes |
+| `data/` | Plantillas de los personajes; en instalaciones antiguas, también el estado anterior |
 
-Las tres primeras están fuera de Git. **Para hacer un respaldo, detén el bot** y copia las tres, incluidos los archivos auxiliares de SQLite.
+Las tres primeras, y todo el estado antiguo de `data/`, están fuera de Git porque contienen datos de personas. **Para hacer un respaldo, detén el bot** y copia las tres, incluidos los archivos auxiliares de SQLite.
 
 <details>
 <summary><b>Qué se conserva y cuánto tiempo</b></summary>
