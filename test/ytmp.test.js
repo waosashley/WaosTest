@@ -6,29 +6,40 @@ const { tmpdir } = require('node:os');
 const vm = require('node:vm');
 const { validarUrl } = require('../lib/http-publico');
 
-async function cargar(t, consultar, { sinAudio = false } = {}) {
+async function cargar(t, consultar, { sinAudio = false, bloqueos = 0, cookies = false } = {}) {
   const datos = await fs.mkdtemp(path.join(tmpdir(), 'waos-playaudio-'));
   t.after(() => fs.rm(datos, { recursive: true, force: true }));
   const temporal = path.join(datos, 'tmp');
   await fs.mkdir(temporal);
   const ejecuciones = [];
+  const errores = [];
+  const archivoCookies = path.join(datos, 'cookies-originales.txt');
+  if (cookies) await fs.writeFile(archivoCookies, 'original');
   const module = { exports: {} };
   const fuente = await fs.readFile(require.resolve('../plugins/ytmp'), 'utf8');
   vm.runInNewContext(fuente, {
-    module, URL, console,
+    module, URL,
+    console: { ...console, error: (...a) => errores.push(a.join(' ')) },
+    process: { env: { YOUTUBE_COOKIES: archivoCookies, YTDLP_BIN: '/no/existe' } },
     require(id) {
       if (id === '../lib/stellarwa') return { consultar };
       if (id === '../lib/http-publico') return { validarUrl };
       if (id === '../lib/utils') return { DATA_DIR: datos, TMP_DIR: temporal, aPrefijo: texto => texto };
       if (id === '../lib/media') return { async correrYtdlp(args) {
         ejecuciones.push(Array.from(args));
+        const i = args.indexOf('--cookies');
+        if (i >= 0) {
+          assert.equal(await fs.readFile(args[i + 1], 'utf8'), 'original');
+          await fs.writeFile(args[i + 1], 'modificado');
+        }
+        if (ejecuciones.length <= bloqueos) throw new Error('[youtube] x: Sign in to confirm you’re not a bot.');
         if (!sinAudio) await fs.writeFile(args[args.indexOf('-o') + 1].replace('%(ext)s', 'mp3'), 'audio de prueba');
         return 'Ejemplo / audio\n';
       } };
       return require(id);
     },
   });
-  return { audio: module.exports.find(p => p.aliases?.includes('playaudio')), datos, temporal, ejecuciones };
+  return { audio: module.exports.find(p => p.aliases?.includes('playaudio')), datos, temporal, ejecuciones, errores, archivoCookies };
 }
 
 test('playaudio mantiene Stellarwa como primera opción', async t => {
@@ -78,4 +89,28 @@ test('playaudio no pasa enlaces ajenos a yt-dlp y avisa si no se genera MP3', as
   await audio.run({ args: ['prueba'], reply });
   assert.match(respuestas.at(-1), /ni con Stellarwa ni con yt-dlp/);
   assert.deepEqual(await fs.readdir(temporal), []);
+});
+
+test('playaudio recurre a una copia de las cookies solo si YouTube bloquea', async t => {
+  const { audio, temporal, ejecuciones, archivoCookies } = await cargar(t, async () => { throw new Error('504'); }, { bloqueos: 1, cookies: true });
+  const respuestas = [];
+  await audio.run({ args: ['prueba'], reply: async c => respuestas.push(c) });
+  assert.equal(ejecuciones.length, 2);
+  assert.ok(ejecuciones[0].includes('--no-cookies') && !ejecuciones[0].includes('--cookies'));
+  assert.ok(ejecuciones[1].includes('--cookies') && !ejecuciones[1].includes('--no-cookies'));
+  assert.equal(respuestas.filter(r => r.audio).length, 1);
+  assert.equal(await fs.readFile(archivoCookies, 'utf8'), 'original');
+  assert.deepEqual(await fs.readdir(temporal), []);
+});
+
+test('playaudio avisa si faltan las cookies o ya no sirven', async t => {
+  for (const [cookies, intentos, registro] of [[false, 1, /no hay cookies/], [true, 2, /caducaron/]]) {
+    const { audio, temporal, ejecuciones, errores } = await cargar(t, async () => { throw new Error('504'); }, { bloqueos: 2, cookies });
+    const respuestas = [];
+    await audio.run({ args: ['prueba'], reply: async c => respuestas.push(c) });
+    assert.equal(ejecuciones.length, intentos);
+    assert.match(errores.join('\n'), registro);
+    assert.match(respuestas.at(-1).text, /renovar las cookies/);
+    assert.deepEqual(await fs.readdir(temporal), []);
+  }
 });
