@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { mkdtempSync, readFileSync, readdirSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const { Readable } = require('node:stream');
 const vm = require('node:vm');
 const sharp = require('sharp');
@@ -14,6 +17,50 @@ function cargar(archivo, requireLocal, globals = {}) {
   });
   return module.exports;
 }
+
+test('pinvideo descarta un archivo dañado y envía un MP4 reproducible', {
+  skip: !['ffmpeg', 'ffprobe'].every(bin => spawnSync(bin, ['-version']).status === 0),
+}, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'waos-pinvideo-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const webm = join(dir, 'fuente.webm');
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'color=s=64x48:r=12',
+    '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '0.5', '-threads', '1', '-c:v', 'libvpx-vp9',
+    '-c:a', 'libopus', webm]);
+  const intentos = [];
+  const respuestas = [];
+  const plugin = cargar('../plugins/pinvideo', {
+    '../lib/stellarwa': {
+      esInapropiado: () => false,
+      consultar: async () => ({ json: { data: { videos: [
+        { dl: 'https://example.test/corrupto' }, { dl: 'https://example.test/valido', title: 'Ranma' },
+      ] } } }),
+    },
+    '../lib/ffmpeg': { FFMPEG: 'ffmpeg' },
+    '../lib/utils': { TMP_DIR: dir },
+    '../lib/http-publico': {
+      limitarFlujo: require('../lib/http-publico').limitarFlujo,
+      abrirHttp: async url => {
+        intentos.push(url);
+        const datos = url.endsWith('/corrupto') ? Buffer.from('\0\0\0\x18ftypisom') : readFileSync(webm);
+        return { res: Object.assign(Readable.from([datos]), { statusCode: 200, headers: {} }) };
+      },
+    },
+  }, { Math: { random: () => 0.5 } });
+  await plugin.run({ args: ['Ranma'], reply: async contenido => {
+    if (contenido.video) {
+      const { streams } = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', contenido.video.url]));
+      assert.deepEqual(streams.map(({ codec_name }) => codec_name), ['h264', 'aac']);
+      assert.equal(streams[0].pix_fmt, 'yuv420p');
+      assert.equal(contenido.mimetype, 'video/mp4');
+    }
+    respuestas.push(contenido);
+  } });
+  assert.deepEqual(intentos, ['https://example.test/corrupto', 'https://example.test/valido']);
+  assert.equal(respuestas.length, 1);
+  assert.equal(respuestas[0].caption, 'Ranma');
+  assert.deepEqual(readdirSync(dir), ['fuente.webm']);
+});
 
 test('Stellarwa usa POST para Pinterest y mantiene GET en las consultas existentes', async () => {
   const peticiones = [];
