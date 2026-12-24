@@ -51,6 +51,7 @@ const Akinator = require('./lib/akinator');
 const Puertas = require('./lib/puertas');
 const Scheduler = require('./lib/scheduler');
 const Mutes = require('./lib/mutes');
+const BMutes = require('./lib/bmutes');
 const Only = require('./lib/only');
 const AntiLink = require('./lib/antilink');
 const Warns = require('./lib/warns');
@@ -278,7 +279,12 @@ async function startBot() {
   }
 
   sock.ev.on('group-participants.update', (ev) => {
-    Greetings.manejarEvento(sock, ev).catch(e => console.error('[GREETINGS]', e.message));
+    if (BMutes.silenciado(ev.author, ev.authorPn)) return;
+    const participants = (ev.participants || []).filter(p => !BMutes.silenciado(
+      typeof p === 'string' ? p : p?.id, p?.lid, p?.phoneNumber,
+    ));
+    if (!participants.length) return;
+    Greetings.manejarEvento(sock, { ...ev, participants }).catch(e => console.error('[GREETINGS]', e.message));
     Hitos.manejarEvento(sock, ev).catch(e => console.error('[HITOS]', e.message));
   });
 
@@ -288,12 +294,14 @@ async function startBot() {
     if (type !== 'notify' && type !== 'append') return;
     const ahora = Date.now() / 1000;
     for (const m of messages || []) {
+      if (BMutes.ignorarMensaje(m)) continue;
       if (ahora - Number(m.messageTimestamp || 0) > 120) continue;
       Alertas.procesar(sock, m).catch(e => console.error('[ALERTAS]', e.message));
     }
   });
 
   sock.ev.on('messages.upsert', colaPorChat(async msg => {
+    if (BMutes.ignorarMensaje(msg)) return;
     const groupJid = msg.key.remoteJid;
     const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
     if (groupJid?.endsWith('@g.us') && text && !Roleplay.excluirDeHistorial(groupJid, msg, text)) {

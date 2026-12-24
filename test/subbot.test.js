@@ -5,10 +5,12 @@ const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const Ruta = require('../lib/ruta-comandos');
 
-function cargar() {
+function cargar({ espejo = false } = {}) {
   const datos = new Map();
   const enviados = [];
   const perfiles = [];
+  const registros = [];
+  const reenvios = [];
   const sock = {
     user: { id: '100@s.whatsapp.net' },
     ev: new EventEmitter(),
@@ -43,6 +45,8 @@ function cargar() {
     return module.exports;
   }
   const usuarios = modulo('../lib/subusuarios', { './utils': U });
+  const bmutes = modulo('../lib/bmutes', { './utils': U });
+  const bmute = modulo('../plugins/bmute', { '../lib/utils': U, '../lib/bmutes': bmutes });
   const sub = modulo('../plugins/sub', { '../lib/utils': U, '../lib/subusuarios': usuarios });
   const lib = modulo('../lib/subbot', {
     fs: { readFileSync: () => '{"registered":true}' },
@@ -53,8 +57,9 @@ function cargar() {
       fetchLatestBaileysVersion: async () => ({ version: [] }),
     },
     './utils': U,
-    './only': { hayEspejo: () => false },
-    './nombres': { registrar() {} },
+    './only': { hayEspejo: () => espejo, reenviarGrupo: async (_principal, msg) => reenvios.push(msg) },
+    './nombres': { registrar: (...args) => registros.push(args) },
+    './bmutes': bmutes,
     './subusuarios': usuarios,
     './reaccion': { seguimiento: () => ({ marcarFallo() {}, terminar() {} }) },
     './stickermeta': { instalarMetadatosStickers() {} },
@@ -93,7 +98,8 @@ function cargar() {
     });
     return { qc, nombres, webp };
   }
-  return { sock, enviados, perfiles, usuarios, sub, subbot, lib, cargarQc };
+  return { sock, enviados, perfiles, usuarios, sub, subbot, lib, cargarQc, bmutes, bmute, registros, reenvios,
+    recargarBMutes: () => modulo('../lib/bmutes', { './utils': U }) };
 }
 
 test('subbot add y list administran la misma lista global que !sub', async () => {
@@ -164,4 +170,52 @@ test('qc de audio respeta la mención de un usuario autorizado solo en el subbot
   assert.deepEqual(enviados, Array.from({ length: 3 }, () => ({
     chat, mensaje: { sticker: webp, ogg: Buffer.from('raw') },
   })));
+});
+
+test('bmute solo permite owners y persiste el silencio global para ambos JID de WhatsApp', async () => {
+  const { sock, bmute, bmutes, recargarBMutes } = cargar();
+  sock.signalRepository = { lidMapping: { getPNForLID: async () => '55555@s.whatsapp.net' } };
+  const respuestas = [];
+  const ctx = {
+    sock, senderJid: '201@lid', senderPn: '200@s.whatsapp.net',
+    getTarget: () => '300@lid', reply: contenido => respuestas.push(contenido.text),
+  };
+  await bmute.run({ ...ctx, senderPn: null, isAdmin: true });
+  assert.match(respuestas.at(-1), /Solo los owners/);
+  await bmute.run({ ...ctx, getTarget: () => '200@s.whatsapp.net' });
+  assert.match(respuestas.at(-1), /no puedes.*owner/i);
+  assert.equal(bmutes.silenciado('300@lid'), false);
+
+  await bmute.run(ctx);
+  const reiniciado = recargarBMutes();
+  assert.equal(reiniciado.ignorarMensaje({ key: { remoteJid: '55555:2@s.whatsapp.net' } }), true);
+  assert.equal(reiniciado.ignorarMensaje({ key: { remoteJid: 'g@g.us', participantAlt: '300@lid' } }), true);
+  assert.equal(reiniciado.ignorarMensaje({ key: { remoteJid: '300@lid', fromMe: true } }), false);
+  assert.equal(reiniciado.ignorarMensaje({ key: { remoteJid: '300@s.whatsapp.net' } }), false);
+
+  await bmute.run({ ...ctx, command: 'bunmute', getTarget: null, args: ['+55555'] });
+  assert.equal(bmutes.silenciado('300@lid', '55555@s.whatsapp.net'), false);
+  assert.equal(recargarBMutes().silenciado('300@lid'), false);
+});
+
+test('el subbot ignora a un usuario con bmute antes de ejecutar comandos, guardar nombres o reenviar', async () => {
+  const { sock, lib, usuarios, bmutes, registros, reenvios } = cargar({ espejo: true });
+  let comandos = 0;
+  usuarios.agregar(['300', '301']);
+  await lib.iniciar(new Map([['demo', { name: 'demo', public: true, run: () => { comandos++; } }]]));
+  const [procesar, nombres] = sock.ev.listeners('messages.upsert');
+  bmutes.mutear(['300@lid']);
+  const mensaje = (key, text = '!demo') => ({ key, message: { conversation: text } });
+  const batch = { type: 'notify', messages: [
+    mensaje({ remoteJid: 'a@g.us', participant: '300@lid' }),
+    mensaje({ remoteJid: 'b@g.us', participant: '300@lid' }, 'Hola'),
+    mensaje({ remoteJid: '300@lid' }),
+    mensaje({ remoteJid: 'a@g.us', participant: '301@lid' }),
+  ] };
+  nombres(batch);
+  await procesar(batch);
+  assert.equal(comandos, 1);
+  assert.equal(registros.length, 1);
+  assert.equal(reenvios.length, 1);
+  assert.equal(reenvios[0].key.participant, '301@lid');
 });
