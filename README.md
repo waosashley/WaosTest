@@ -1,45 +1,195 @@
-# ASHP Bot
+<div align="center">
 
-Requiere Node.js 22.13 o superior. `npm test` ejecuta las pruebas locales sin
-abrir una sesión de WhatsApp ni usar servicios externos.
+<img src="assets/banner.png" alt="Ashppie Bot: Ashppie, Cloe, Verónica, Punky, Kenia, Mkenia y Saori junto a un globo que dice !menu" width="100%">
 
-## Datos y despliegue
+**Bot de WhatsApp para grupos: modera, crea stickers, descarga música y vídeos, y trae juegos, economía y gacha.**
 
-- Por defecto, el estado activo se guarda en `.bot-data/` (ignorado por Git).
-  `BOT_DATA_DIR` permite usar un directorio dedicado fuera del checkout.
-- Si el destino no existe, el primer arranque copia el estado antiguo de `data/`
-  sin modificarlo. No copia temporales ni las plantillas versionadas. Si se
-  configura un destino que ya existe, se utiliza tal cual.
-- Los historiales antiguos se importan por grupo la primera vez que se usan.
-  Los mensajes crudos activos caducan a los 30 días y el contexto de IA se limita
-  a 40.000 caracteres. Los resúmenes y los archivos legados se conservan; estos
-  últimos son copias históricas y no los elimina la retención de la base activa.
-- Para un respaldo coherente, para `ashp-bot` antes de copiar la carpeta de
-  estado (incluidos los archivos auxiliares de SQLite). Las sesiones siguen
-  en `auth_session/` y `auth_subbot/`, y se respaldan por separado.
-- `!update` actualiza `main` sin crear merges, instala con el lockfile si cambió
-  un manifiesto, ejecuta las pruebas y solo después pide el reinicio a PM2.
+![Node.js 22.13+](https://img.shields.io/badge/Node.js-22.13%2B-1a1320?logo=nodedotjs&logoColor=white)
+![Baileys 7](https://img.shields.io/badge/Baileys-7-e815d8)
+![Prefijo !](https://img.shields.io/badge/prefijo-!-f6b7a4)
 
-`!playaudio` usa Stellarwa primero y, si falla, usa `yt-dlp` y `ffmpeg` para
-descargar audio público de YouTube. La caché técnica de `yt-dlp` se guarda en
-`yt-dlp-cache/` dentro de `BOT_DATA_DIR`; no se guardan canciones.
-Usa `/opt/yt-dlp-bot/bin/yt-dlp` (o `YTDLP_BIN`) y, si no existe, el del sistema.
-Si YouTube bloquea la IP, reintenta con las cookies en formato Netscape de
-`/root/youtube-cookies.txt` (o `YOUTUBE_COOKIES`). Usa una cuenta secundaria y
-no subas ese archivo al repositorio. Para actualizar `yt-dlp`:
-`/opt/yt-dlp-bot/bin/pip install -U "yt-dlp[default,curl-cffi]"`.
+[Comandos](#comandos) · [Instalación](#instalación) · [Configuración](#configuración) · [YouTube](#youtube) · [Datos y respaldo](#datos-y-respaldo)
 
-## Convertir XAPK
+</div>
 
-Responde a un documento `.xapk` con `!xapktoapk 1` para extraer su APK único
-sin modificar la firma, o con `!xapktoapk 2` para fusionar los APK divididos y
-firmar el resultado con una clave nueva. `!xapktoapk help` muestra los modos.
-El bot no aplica un tope fijo de tamaño: la conversión depende del espacio
-temporal disponible y del tamaño de archivo que acepte WhatsApp. Los XAPK
-con OBB se deben instalar como XAPK.
+## Comandos
 
-Para habilitar el comando, instala `python3`, Java (`java` y `keytool`) y
-`apksigner`. Guarda [APKEditor 1.4.9](https://github.com/REAndroid/APKEditor/releases/tag/V1.4.9)
-en `.bot-data/tools/APKEditor-1.4.9.jar` (o en `tools/` dentro de `BOT_DATA_DIR`).
-También puedes configurar la ruta con `APKEDITOR_JAR`. SHA-256 de ese JAR:
-`a9cd40df818845456be6d696de6110c89edf4b0a0580cb83438ed6b25a366e67`.
+Hay más de 300. Escribe `!menu` en un grupo para verlos todos, o `!menu <categoría>` para ir directo a una, por ejemplo `!menu stickers`.
+
+| Categoría | Qué puedes hacer | Prueba con |
+| :-- | :-- | :-- |
+| 🛡️ **Moderación** | Advertir, silenciar, expulsar y borrar contenido +18 | `!warn` `!mute` `!nd on` |
+| 🚫 **Filtros** | Prohibir palabras, stickers, imágenes o audios | `!banword` `!bansticker` |
+| 🎨 **Stickers** | Crear stickers, también con sonido o con los personajes | `!s` `!sa` `!ashppie` |
+| 🎧 **Audio y vídeo** | Cortar, acelerar, cambiar la voz y editar por pasos | `!cutaudio` `!modvoice` `!videoeditor` |
+| 📥 **Descargas** | YouTube, TikTok, Instagram, Facebook, X y Pinterest | `!playaudio` `!download` `!pin` |
+| 🎮 **Juegos** | Ajedrez, buscaminas, batalla naval, Akinator y arcade | `!ajedrez` `!buckshot` `!akinator` |
+| 💰 **Economía** | Trabajar, apostar, robar y comprar en la tienda | `!work` `!slots` `!shop` |
+| 💖 **Gacha** | Coleccionar waifus y videojuegos | `!rw` `!rg` `!harem` |
+| 🤖 **IA** | Preguntar con el contexto del grupo y mejorar imágenes | `!ia` `!ia2` `!hd` |
+| 👥 **Grupo** | Bienvenidas, menciones, respuestas y horarios | `!bienvenida` `!tagall` `!programar` |
+
+> [!TIP]
+> La economía, el gacha y el detector +18 vienen apagados. Un admin los activa en cada grupo con `!economy on`, `!gacha on` y `!nd on`.
+
+<details>
+<summary><b>Stickers con los personajes</b></summary>
+<br>
+
+Responde a una imagen, un vídeo o un sticker con el nombre del personaje y tu texto, que aparecerá en su globo. Usa `$m` para poner texto arriba y abajo.
+
+```text
+!ashppie hola a todos
+!saori    !cloe    !kenia    !mkenia    !punky    !veronica
+```
+
+Con `!stickercustom plantilla` recibes la plantilla para dibujar el tuyo, y con `!stickercustom add <nombre>` lo guardas como comando.
+
+</details>
+
+<details>
+<summary><b>Juegos para el grupo</b></summary>
+<br>
+
+| Juego | Comando |
+| :-- | :-- |
+| Ajedrez | `!ajedrez` |
+| Batalla naval | `!battleship` |
+| Conecta 4 | `!conecta4` |
+| Buscaminas, solo o en grupo | `!buscaminas` |
+| Buckshot Roulette | `!buckshot` |
+| Ruleta rusa, con o sin expulsión | `!ruletarusa` `!ruletafake` |
+| Ahorcado y palabra revuelta | `!ahorcado` `!palabra` |
+| Trivia matemática | `!triviamath` |
+| Akinator | `!akinator` |
+| Piano, Piano Tiles y Clicker | `!arcade piano` `!arcade pianotiles` `!arcade clicker` |
+
+</details>
+
+<details>
+<summary><b>Convertir XAPK en APK</b></summary>
+<br>
+
+Responde a un documento `.xapk`:
+
+- `!xapktoapk 1` extrae su APK único sin modificar la firma.
+- `!xapktoapk 2` fusiona los APK divididos y firma el resultado con una clave nueva.
+- `!xapktoapk help` muestra los modos.
+
+El bot no aplica un tope fijo de tamaño: depende del espacio temporal disponible y del tamaño de archivo que acepte WhatsApp. Los XAPK con OBB se deben instalar como XAPK.
+
+Necesita `python3`, Java (`java` y `keytool`) y `apksigner`. Guarda [APKEditor 1.4.9](https://github.com/REAndroid/APKEditor/releases/tag/V1.4.9) en `.bot-data/tools/APKEditor-1.4.9.jar`, o indica su ruta con `APKEDITOR_JAR`. SHA-256 de ese JAR:
+
+```text
+a9cd40df818845456be6d696de6110c89edf4b0a0580cb83438ed6b25a366e67
+```
+
+</details>
+
+## Instalación
+
+Necesitas **Node.js 22.13 o superior**, `git`, `ffmpeg` y `yt-dlp`.
+
+```bash
+git clone https://github.com/waosashley/WaosTest.git mi-bot-admin
+cd mi-bot-admin
+npm ci
+mkdir .bot-data
+OWNER_PHRASE="una frase secreta" node index.js
+```
+
+1. **Vincula WhatsApp.** Escanea el QR de la terminal desde *Dispositivos vinculados*. Si prefieres un código, añade `PAIRING_NUMBER` con tu número y el prefijo del país.
+2. **Hazte con el control.** Envía al bot por privado la frase de `OWNER_PHRASE`. La primera persona que la envía queda como dueña principal.
+3. **Mételo en un grupo** y hazlo admin para que pueda moderar.
+
+> [!IMPORTANT]
+> No te saltes `mkdir .bot-data`. Si esa carpeta no existe, el primer arranque copia el estado de `data/`, que incluye a la dueña y los ajustes del bot original.
+
+Para dejarlo encendido con [PM2](https://pm2.keymetrics.io/), detén el proceso anterior y ejecuta:
+
+```bash
+OWNER_PHRASE="una frase secreta" pm2 start index.js --name ashp-bot
+pm2 save
+```
+
+`!update` descarga `main` sin crear merges, reinstala dependencias si cambiaron, ejecuta las pruebas y solo entonces reinicia. Espera el bot en `/root/mi-bot-admin` y el proceso con el nombre `ashp-bot`.
+
+## Configuración
+
+Todo se configura con variables de entorno. Las claves son opcionales: sin una de ellas solo fallan las funciones que la usan.
+
+| Variable | Para qué sirve |
+| :-- | :-- |
+| `OWNER_PHRASE` | Frase secreta para activar a la dueña |
+| `PAIRING_NUMBER` | Vincular con código en lugar de QR |
+| `STELLARWA_KEY` | Descargas, búsquedas, IA y detector +18 ([Stellarwa](https://api.stellarwa.xyz)) |
+| `DEEPSEEK_API_KEY` | `!ia2` y roleplay |
+| `RAWG_API_KEY` | Videojuegos del gacha |
+| `LOLHUMAN_KEY` | `!amongus` |
+| `BOT_DATA_DIR` | Carpeta del estado; por defecto, `.bot-data/` |
+| `BOT_TMP_DIR` | Carpeta temporal, que **se vacía al arrancar** |
+| `YTDLP_BIN` | Ruta de `yt-dlp` para `!playaudio` |
+| `YOUTUBE_COOKIES` | Archivo de cookies de YouTube |
+| `APKEDITOR_JAR` | Ruta de APKEditor |
+
+El prefijo y el nombre se cambian desde WhatsApp con `!setprefix` y `!setbotname`.
+
+## YouTube
+
+`!playaudio` prueba en este orden y se queda con lo primero que funcione:
+
+1. La API de Stellarwa.
+2. `yt-dlp` sin cookies.
+3. `yt-dlp` con cookies, solo si YouTube bloquea la IP del servidor.
+
+Usa `/opt/yt-dlp-bot/bin/yt-dlp` y, si no existe, el del sistema. Para instalarlo o actualizarlo:
+
+```bash
+python3 -m venv /opt/yt-dlp-bot
+/opt/yt-dlp-bot/bin/pip install -U "yt-dlp[default,curl-cffi]"
+```
+
+Exporta las cookies en formato Netscape, con la sesión iniciada, y guárdalas en `/root/youtube-cookies.txt`. Al renovarlas no hace falta reiniciar.
+
+> [!WARNING]
+> Las cookies dan acceso a la cuenta. Usa una secundaria, protege el archivo con `chmod 600` y no lo subas nunca al repositorio.
+
+## Datos y respaldo
+
+| Carpeta | Contenido |
+| :-- | :-- |
+| `.bot-data/` | Estado activo: ajustes, economía, stickers e historiales |
+| `auth_session/` | Sesión de WhatsApp del bot |
+| `auth_subbot/` | Sesión del subbot |
+| `data/` | Estado antiguo y plantillas de los personajes |
+
+Las tres primeras están fuera de Git. **Para hacer un respaldo, detén el bot** y copia las tres, incluidos los archivos auxiliares de SQLite.
+
+<details>
+<summary><b>Qué se conserva y cuánto tiempo</b></summary>
+<br>
+
+- Los mensajes crudos activos caducan a los 30 días, y el contexto de la IA se limita a 40.000 caracteres.
+- Los historiales antiguos se importan por grupo la primera vez que se usan. Los resúmenes y los archivos legados se conservan: la retención de la base activa no los elimina.
+- La migración desde `data/` no modifica el original ni copia temporales o plantillas. Si el destino ya existe, se usa tal cual.
+- `!playaudio` no guarda canciones; solo la caché técnica en `yt-dlp-cache/`.
+
+</details>
+
+## Desarrollo
+
+Cada archivo de `plugins/` exporta uno o varios comandos, y la lógica compartida está en `lib/`. Para crear uno nuevo:
+
+```js
+// plugins/hola.js
+module.exports = {
+  name: 'hola',
+  aliases: ['hi'],
+  public: true,
+  run: async ({ args, reply }) => reply({ text: `¡Hola, ${args[0] || 'grupo'}!` }),
+};
+```
+
+```bash
+npm test   # no abre WhatsApp ni usa servicios externos
+```
