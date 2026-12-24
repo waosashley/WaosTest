@@ -94,6 +94,7 @@ const CATEGORIES = [
     ['!cutv', 'Corta un vídeo: !cutv 00:25 01:20 (o !cutv 00:25 para quitar solo el inicio)'],
     ['!scutv', 'Igual que !cutv, pero devuelve el recorte como sticker (máximo 8 segundos)'],
     ['!loquendo', 'Texto a nota de voz con voz neural en español (!loquendo <texto>)'],
+    ['!teto', 'Texto a nota de voz con la voz de Kasane Teto (!teto <texto>)'],
     ['!replace', 'Reemplaza el audio de un vídeo: responde a un vídeo con !replace y luego a un audio (o al revés)'],
     ['!videoeditor', 'Editor de vídeo por pasos: responde a un vídeo con !videoeditor; usa recortar, velocidad, volumen, insertar, addaudio, mezclar, saturar, ia (lenguaje natural) y luego aplicar'],
   ] },
