@@ -147,7 +147,7 @@ function genDox() {
 
 module.exports = {
   name: 'dox',
-  aliases: ['doxxeo', 'doxear'],
+  aliases: ['doxxear', 'doxxeo', 'doxear'],
   run: async ({ sock, msg, groupJid, senderJids, isOwner, getTarget, reply }) => {
     const isRealOwner =
       isOwner ||
