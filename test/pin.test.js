@@ -24,6 +24,7 @@ test('Stellarwa usa POST para Pinterest y mantiene GET en las consultas existent
       return new Response(JSON.stringify({ data: [] }), { headers: { 'content-type': 'application/json' } });
     },
   });
+
   await api.consultar('/search/pinterest', { query: 'árbol & flores' }, { method: 'POST' });
   await api.consultar('/search/pinterestvideo', { query: 'flores' });
   const [pin, video] = peticiones;
@@ -33,6 +34,20 @@ test('Stellarwa usa POST para Pinterest y mantiene GET en las consultas existent
   assert.equal(pin.opciones.method, 'POST');
   assert.equal(pin.opciones.headers['Content-Type'], 'application/json');
   assert.equal(video.opciones.method, 'GET');
+});
+
+test('el filtro de Pinterest distingue una x entre nombres de la secuencia xxx', () => {
+  const U = cargar('../lib/utils', {
+    fs: { existsSync: () => true, readdirSync: () => [] },
+    './ffmpeg': {},
+    './datos': { DATA_DIR: '/virtual', iniciarDatos() {}, leerJSON: (_ruta, defecto) => defecto },
+  }, { process: { env: {} } });
+  const { esInapropiado } = cargar('../lib/stellarwa', { './utils': U });
+  assert.equal(esInapropiado('Ranma x Akane'), false);
+  assert.equal(esInapropiado('X-Men'), false);
+  assert.equal(esInapropiado('X.X X'), true);
+  assert.equal(esInapropiado('xxx'), true);
+  assert.equal(esInapropiado('p0rn'), true);
 });
 
 test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp', async () => {
