@@ -135,10 +135,14 @@ El prefijo y el nombre se cambian desde WhatsApp con `!setprefix` y `!setbotname
 | Rol | Qué puede hacer | Cómo se da |
 | :-- | :-- | :-- |
 | 👑 Dueña principal | Todo, incluidos `!sh`, `!eval`, `!update` y `!setprefix` | `OWNER_PHRASE` |
+| 🧪 Tester | Todos los comandos, también los exclusivos de la dueña; no puede gestionar testers | `!tester add @usuario` |
 | ⭐ Owner | Lo mismo que la dueña, menos sus comandos exclusivos | `!owner add @usuario` |
 | 🛡️ VIP | Los comandos de staff (`!cowners`), sin gestionar roles | `!vip add @usuario` |
 
-Añade un tiempo para que sea temporal (`!vip add @usuario 7d`). Se quitan con `!owner del` y `!vip del`, y `!staff` muestra quién tiene cada rol. Los owners temporales no pueden gestionar roles.
+Añade un tiempo para que sea temporal (`!vip add @usuario 7d`). Se quitan con `!tester del`, `!owner del` y `!vip del`, y `!staff` muestra quién tiene cada rol. Quien tiene un rol temporal no puede gestionar roles.
+
+> [!WARNING]
+> Un tester puede ejecutar comandos en el servidor con `!sh` y `!eval`. Dáselo solo a personas de total confianza.
 
 ## YouTube
 

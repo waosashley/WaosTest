@@ -41,7 +41,7 @@ test('un owner tiene privilegios de dueña y un VIP no, también con los datos y
   assert.equal(U.esDuenaPrincipal(pn(200)), true);
   assert.equal(U.esDuenaPrincipal(pn(300)), false);
   assert.equal(U.isBotOwner(pn(300)), true);
-  assert.match(await run('vip add @501', { quien: pn(300), mencion: pn(501) }), /Solo la dueña principal y los owners/);
+  assert.match(await run('vip add @501', { quien: pn(300), mencion: pn(501) }), /Solo la dueña principal, los testers y los owners/);
   assert.match(await run('vip add @501', { quien: pn(200), mencion: pn(501) }), /ahora es VIP permanente/);
   assert.match(await run('vip del @501', { mencion: pn(501) }), /ya no es VIP/);
 });
@@ -96,4 +96,32 @@ test('!staff y las listas muestran a cada persona una vez en su rol', async () =
   assert.match(texto, /Owners:\*\n1\. 200\n2\. 540 — temporal, quedan [^\n]+\n\n/);
   assert.match(texto, /VIP:\*\n1\. 300\n2\. 520$/);
   assert.match(await run('vip list'), /1\. 300\n2\. 520$/);
+});
+
+test('un tester usa los comandos exclusivos, pero solo la dueña principal gestiona testers', async t => {
+  assert.match(await run('tester add @550', { quien: pn(200), mencion: pn(550) }), /Solo la dueña principal/);
+  assert.match(await run('tester add @550', { mencion: pn(550) }), /ahora es tester permanente/);
+  assert.equal(U.esPrincipalReal('9550@lid'), true);
+  assert.equal(U.esPrincipalVerdadera(pn(550)), false);
+  assert.equal(U.isBotOwner(pn(550)), true);
+  assert.equal(U.esDuenaPrincipal(pn(550)), true);
+  assert.match(await run('tester add @551', { quien: pn(550), mencion: pn(551) }), /Solo la dueña principal/);
+  assert.match(await run('owner del @100', { quien: pn(550), mencion: pn(100) }), /es la dueña principal/);
+  assert.match(await run('vip add @551', { quien: pn(550), mencion: pn(551) }), /ahora es VIP/);
+  assert.match(await run('vip add @550', { quien: pn(200), mencion: pn(550) }), /es tester/);
+  assert.equal(U.esPrincipalReal(pn(200)), false);
+
+  // Al quitarle el rol pierde todo, aunque estuviera simulando ser owner
+  U.simularRol('owner', pn(550));
+  assert.equal(U.esPrincipalReal(pn(550)), false);
+  await run('tester del @550', { mencion: pn(550) });
+  assert.equal(U.esDuenaPrincipal(pn(550)), false);
+  assert.equal(U.isBotOwner(pn(550), '9550@lid'), false);
+
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  await run('tester add @552 1h', { mencion: pn(552) });
+  assert.equal(U.esPrincipalReal(pn(552)), true);
+  t.mock.timers.tick(60 * 60 * 1000);
+  assert.equal(U.esPrincipalReal(pn(552)), false);
+  assert.equal(U.isBotOwner(pn(552)), false);
 });
