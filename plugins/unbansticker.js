@@ -2,7 +2,7 @@ const U = require('../lib/utils');
 const { obtenerStickerMessage, leerAudioSha } = require('../lib/audiosticker');
 const StickerHash = require('../lib/stickerhash');
 const StickerBans = require('../lib/stickerbans');
-// La dueña principal (y VIP) quita el baneo global; los admins solo lo levantan en su grupo.
+// La dueña principal (y owners) quita el baneo global; los admins solo lo levantan en su grupo.
 module.exports = {
   name: 'unbansticker',
   privado: true,

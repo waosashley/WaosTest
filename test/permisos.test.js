@@ -74,7 +74,7 @@ test('OWNER_PHRASE solo activa a la primera dueña y después se ignora en silen
   await privado(sock, '100@s.whatsapp.net', 'Frase Secreta');
   assert.equal(sock.enviados.length, 1);
   assert.equal(U.isBotOwner('666@s.whatsapp.net'), false);
-  assert.deepEqual(U.listBotOwners(), ['100', '900']);
+  assert.deepEqual([U.listarPrincipal(), U.listarRol('vip').map(v => v.num)], [['100'], ['900']]);
   assert.equal(U.isBotOwner('900@s.whatsapp.net'), true);
 });
 
@@ -119,7 +119,7 @@ test('!eval solo responde a la dueña principal', async () => {
   };
   assert.equal(await ejecutar('100@s.whatsapp.net'), '2');
   assert.match(await ejecutar('900@s.whatsapp.net'), /Solo la dueña principal/);
-  U.addVip('800@s.whatsapp.net');
+  U.darRol('owner', ['800@s.whatsapp.net']);
   assert.match(await ejecutar('800@s.whatsapp.net'), /Solo la dueña principal/);
 });
 

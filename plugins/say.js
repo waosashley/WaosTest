@@ -1,7 +1,7 @@
 const U = require('../lib/utils');
 const Nombres = require('../lib/nombres');
 
-// Solo la dueña principal y VIP. Envía el texto tal cual, respetando espacios.
+// Solo la dueña principal y los owners. Envía el texto tal cual, respetando espacios.
 module.exports = {
   name: 'say',
   run: async ({ sock, msg, groupJid, senderJid, senderPn, commandText, reply }) => {

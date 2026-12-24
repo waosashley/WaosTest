@@ -98,7 +98,7 @@ OWNER_PHRASE="una frase secreta" node index.js
 ```
 
 1. **Vincula WhatsApp.** Escanea el QR de la terminal desde *Dispositivos vinculados*. Si prefieres un código, añade `PAIRING_NUMBER` con tu número y el prefijo del país.
-2. **Hazte con el control.** Envía al bot por privado la frase de `OWNER_PHRASE`. La primera persona que la envía queda como dueña principal; desde entonces la frase deja de funcionar. Para dar acceso a más personas, usa `!owner add` o `!addvip`.
+2. **Hazte con el control.** Envía al bot por privado la frase de `OWNER_PHRASE`. La primera persona que la envía queda como dueña principal; desde entonces la frase deja de funcionar. Para dar acceso a más personas, usa [los roles](#roles).
 3. **Mételo en un grupo** y hazlo admin para que pueda moderar.
 
 Para dejarlo encendido con [PM2](https://pm2.keymetrics.io/), detén el proceso anterior y ejecuta:
@@ -129,6 +129,16 @@ Todo se configura con variables de entorno. Las claves son opcionales: sin una d
 | `APKEDITOR_JAR` | Ruta de APKEditor |
 
 El prefijo y el nombre se cambian desde WhatsApp con `!setprefix` y `!setbotname`.
+
+## Roles
+
+| Rol | Qué puede hacer | Cómo se da |
+| :-- | :-- | :-- |
+| 👑 Dueña principal | Todo, incluidos `!sh`, `!eval`, `!update` y `!setprefix` | `OWNER_PHRASE` |
+| ⭐ Owner | Lo mismo que la dueña, menos sus comandos exclusivos | `!owner add @usuario` |
+| 🛡️ VIP | Los comandos de staff (`!cowners`), sin gestionar roles | `!vip add @usuario` |
+
+Añade un tiempo para que sea temporal (`!vip add @usuario 7d`). Se quitan con `!owner del` y `!vip del`, y `!staff` muestra quién tiene cada rol. Los owners temporales no pueden gestionar roles.
 
 ## YouTube
 

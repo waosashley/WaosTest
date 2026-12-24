@@ -1,6 +1,6 @@
 const U = require('../lib/utils');
 
-// Comandos que cualquier owner (principal, VIP, owner o temporal) puede usar. Los exclusivos de la dueña principal no se listan.
+// Comandos de staff: los pueden usar la dueña, los owners y los VIP (también temporales). Los que exigen más rol no se listan.
 const COMANDOS_OWNER = [
   ['!banchat / !unbanchat', 'Bloquea o desbloquea los comandos del bot en este grupo'],
   ['!banuser / !unbanuser @usuario', 'Bloquea o desbloquea los comandos del bot para el usuario'],
@@ -16,8 +16,8 @@ const COMANDOS_OWNER = [
   ['!setppbot', 'Cambia la foto de perfil del bot (responde a una imagen)'],
   ['!cleartmp', 'Borra los archivos temporales'],
   ['!triviamath rank / stop', 'Gestiona la trivia matemática'],
-  ['!owner list', 'Lista los owner'],
-  ['!staff', 'Lista los dueños del bot'],
+  ['!owner list / !vip list', 'Lista los owners o los VIP'],
+  ['!staff', 'Lista la dueña, los owners y los VIP'],
   ['!ping', 'Comprueba si el bot responde'],
 ];
 
@@ -25,9 +25,9 @@ module.exports = {
   name: 'cowners',
   run: async ({ senderJid, senderPn, reply }) => {
     if (!U.isBotOwner(senderJid, senderPn)) {
-      return reply({ text: '🔒 Solo los owners pueden usar este comando.' });
+      return reply({ text: '🔒 Solo la dueña, los owners y los VIP pueden usar este comando.' });
     }
     const lista = COMANDOS_OWNER.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n');
-    return reply({ text: U.aPrefijo(`🔐 *Comandos exclusivos de owner*\n\n${lista}`) });
+    return reply({ text: U.aPrefijo(`🔐 *Comandos para owners y VIP*\n\n${lista}`) });
   },
 };
