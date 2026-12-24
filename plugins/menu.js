@@ -7,6 +7,7 @@ const FOUNDER = [
   ['!mediafire <enlace>', 'Descarga un enlace de mediafire.com y lo guarda en !download'],
   ['!update', 'Descarga los cambios de GitHub, instala dependencias y reinicia el bot'],
   ['!sh <comando>', 'Ejecuta un comando en el servidor (también por privado)'],
+  ['!vnc start / stop', 'Abre o cierra el escritorio del servidor en el navegador (enlace por privado, 1 h; ni los testers pueden usarlo)'],
   ['!setprefix <símbolo>', 'Cambia el prefijo de los comandos (ej. !setprefix #)'],
   ['!setbotname <nombre>', 'Cambia el nombre del bot que sale en el menú (alias !name)'],
   ['!tester add @usuario [tiempo]', 'Da acceso a todos los comandos, incluido el servidor (solo la dueña principal)'],
