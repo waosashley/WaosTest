@@ -20,6 +20,10 @@ abrir una sesión de WhatsApp ni usar servicios externos.
 - `!update` actualiza `main` sin crear merges, instala con el lockfile si cambió
   un manifiesto, ejecuta las pruebas y solo después pide el reinicio a PM2.
 
+`!playaudio` usa Stellarwa primero y, si falla, usa `yt-dlp` y `ffmpeg` para
+descargar audio público de YouTube. La caché técnica de `yt-dlp` se guarda en
+`yt-dlp-cache/` dentro de `BOT_DATA_DIR`; no se guardan cookies ni canciones.
+
 ## Convertir XAPK
 
 Responde a un documento `.xapk` con `!xapktoapk 1` para extraer su APK único
