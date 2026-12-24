@@ -1,3 +1,4 @@
+require('./datos-aislados');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM, VirtualConsole } = require('jsdom');
