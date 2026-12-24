@@ -17,7 +17,7 @@ const COMANDOS_OWNER = [
   ['!cleartmp', 'Borra los archivos temporales'],
   ['!triviamath rank / stop', 'Gestiona la trivia matemática'],
   ['!owner list / !vip list', 'Lista los owners o los VIP'],
-  ['!staff', 'Lista la dueña, los owners y los VIP'],
+  ['!staff', 'Lista la dueña, los testers, los owners y los VIP'],
   ['!ping', 'Comprueba si el bot responde'],
 ];
 
