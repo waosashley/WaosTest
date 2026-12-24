@@ -22,7 +22,12 @@ abrir una sesión de WhatsApp ni usar servicios externos.
 
 `!playaudio` usa Stellarwa primero y, si falla, usa `yt-dlp` y `ffmpeg` para
 descargar audio público de YouTube. La caché técnica de `yt-dlp` se guarda en
-`yt-dlp-cache/` dentro de `BOT_DATA_DIR`; no se guardan cookies ni canciones.
+`yt-dlp-cache/` dentro de `BOT_DATA_DIR`; no se guardan canciones.
+Usa `/opt/yt-dlp-bot/bin/yt-dlp` (o `YTDLP_BIN`) y, si no existe, el del sistema.
+Si YouTube bloquea la IP, reintenta con las cookies en formato Netscape de
+`/root/youtube-cookies.txt` (o `YOUTUBE_COOKIES`). Usa una cuenta secundaria y
+no subas ese archivo al repositorio. Para actualizar `yt-dlp`:
+`/opt/yt-dlp-bot/bin/pip install -U "yt-dlp[default,curl-cffi]"`.
 
 ## Convertir XAPK
 
