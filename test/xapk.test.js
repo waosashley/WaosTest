@@ -4,7 +4,6 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { Readable } = require('node:stream');
 const vm = require('node:vm');
 const AdmZip = require('adm-zip');
 const { convertirXapk } = require('../lib/xapk');
@@ -27,9 +26,11 @@ test('rechaza XAPK con OBB o APK internos inválidos antes de convertir', { skip
   const dir = temporal(t);
   const entrada = path.join(dir, 'entrada.xapk');
   zip(entrada, { 'Android/obb/demo/main.obb': 'datos', 'base.apk': 'no importa' });
-  await assert.rejects(convertirXapk(entrada, dir, dir), /contiene archivos OBB/);
+  for (const modo of ['1', '2']) {
+    await assert.rejects(convertirXapk(entrada, dir, dir, modo), /contiene archivos OBB/);
+  }
   zip(entrada, { 'base.apk': 'no es un APK' });
-  await assert.rejects(convertirXapk(entrada, dir, dir), /no es válido/);
+  await assert.rejects(convertirXapk(entrada, dir, dir, '1'), /no es válido/);
 });
 
 test('fusiona un APK base y un split, y conserva la firma si recibe un solo APK', {
@@ -60,7 +61,8 @@ test('fusiona un APK base y un split, y conserva la firma si recibe un solo APK'
 
   const entrada = path.join(dir, 'partes.xapk');
   zip(entrada, { 'split_config.apk': fs.readFileSync(split), 'base.apk': fs.readFileSync(base) });
-  const { apk, fusionado } = await convertirXapk(entrada, dir, dir);
+  await assert.rejects(convertirXapk(entrada, dir, dir, '1'), /varios APK.*!xapktoapk 2/);
+  const { apk, fusionado } = await convertirXapk(entrada, dir, dir, '2');
   assert.equal(fusionado, true);
   assert.match(ejecutar('aapt', 'dump', 'badging', apk), /package: name='org\.example\.xapktest'/);
   ejecutar('apksigner', 'verify', apk);
@@ -70,28 +72,47 @@ test('fusiona un APK base y un split, y conserva la firma si recibe un solo APK'
   const individual = path.join(dir, 'individual');
   fs.mkdirSync(individual);
   const uno = path.join(individual, 'entrada.xapk');
-  zip(uno, { 'base.apk': fs.readFileSync(apk) });
+  ejecutar('python3', '-c', `import sys, zipfile
+with open(sys.argv[1], 'wb') as archivo:
+    archivo.truncate(201 * 1024 * 1024)
+with zipfile.ZipFile(sys.argv[1], 'a') as archivo:
+    archivo.write(sys.argv[2], 'base.apk')`, uno, apk);
+  let descargas = 0;
   const module = { exports: {} };
   const archivoPlugin = require.resolve('../plugins/xapktoapk');
   vm.runInNewContext(fs.readFileSync(archivoPlugin, 'utf8'), {
-    module, AbortSignal,
+    module, AbortController, setTimeout, clearTimeout,
     require(id) {
       if (id === '../lib/utils') return { DATA_DIR: dir, TMP_DIR: individual };
       if (id === '@whiskeysockets/baileys') return {
         ...require(id),
-        downloadContentFromMessage: () => Readable.from([fs.readFileSync(uno)]),
+        downloadContentFromMessage: () => {
+          descargas++;
+          return fs.createReadStream(uno);
+        },
       };
       return require(id);
     },
   });
-  const documento = { fileName: 'prueba.XAPK' };
+  const documento = { fileName: 'prueba.XAPK', fileLength: fs.statSync(uno).size };
   const mensaje = { documentWithCaptionMessage: { message: { documentMessage: documento } } };
   const msg = { message: { extendedTextMessage: { contextInfo: { quotedMessage: mensaje } } } };
+  await module.exports.run({ args: ['help'], reply: async ({ text }) => {
+    assert.match(text, /!xapktoapk 1.*\n.*!xapktoapk 2.*\n.*!xapktoapk help/);
+  } });
+  assert.equal(descargas, 0);
+  documento.fileName = 'prueba.apk';
+  await module.exports.run({ msg, args: ['2'], reply: async ({ text }) => {
+    assert.match(text, /ya es un APK/);
+  } });
+  assert.equal(descargas, 0);
+  documento.fileName = 'prueba.XAPK';
   const respuestas = [];
-  await module.exports.run({ msg, reply: async contenido => {
+  await module.exports.run({ msg, args: ['1'], reply: async contenido => {
     respuestas.push(contenido);
     if (contenido.document) assert.deepEqual(fs.readFileSync(contenido.document.url), fs.readFileSync(apk));
   } });
+  assert.equal(descargas, 1);
   assert.equal(respuestas.length, 1);
   assert.equal(respuestas[0].fileName, 'prueba.apk');
   assert.equal(respuestas[0].caption, undefined);
