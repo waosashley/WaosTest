@@ -99,6 +99,7 @@ const CATEGORIES = [
     ['!ytmp4', 'Descarga video de YouTube: !ytmp4 <nombre o enlace>'],
     ['!ytmp3', 'Descarga audio de YouTube: !ytmp3 <nombre o enlace> (alias !playaudio, !ytplay)'],
     ['!pinvideo', 'Video aleatorio de Pinterest para una búsqueda: !pinvideo <texto>'],
+    ['!pin <texto>', 'Busca imágenes en Pinterest y las muestra en un carrusel'],
     ['!imagen', 'Busca una imagen (!imagen texto)'],
     ['!buscarsticker', 'Busca packs de stickers por nombre: !buscarsticker <texto>'],
     ['!tsearch', 'Busca packs de Telegram y envía el que elijas: !tsearch <texto>'],
