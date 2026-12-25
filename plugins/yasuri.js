@@ -2,7 +2,6 @@ const { comandoVoz } = require('../lib/voz-fish');
 
 module.exports = comandoVoz({
   name: 'yasuri',
-  aliases: ['sayuri'],
   nombre: 'Yasuri',
-  voz: '1ae6ce727b374f559ef71f8a9158aecd', // "sayuri club p", voz pública de fish.audio
+  voz: '390e429b537a4d9dacc80d8aeeee5837', // "Yasuri - Studio Garabatos (P-CLUB)", voz pública de fish.audio
 });
