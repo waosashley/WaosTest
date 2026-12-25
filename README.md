@@ -43,7 +43,7 @@ Responde a una imagen, un vídeo o un sticker con el nombre del personaje y tu t
 !saoristicker    !cloe    !kenia    !mkenia    !punky    !veronica
 ```
 
-Con `!scustom` cualquiera puede crear los suyos en un editor web, sin instalar nada: el bot le manda por privado un enlace a su perfil. Ahí pone y arrastra su personaje, elige entre 20 globos, fondos por dentro y por detrás (o ninguno), la letra y los colores, y lo guarda como comando propio, por ejemplo `!smiau hola`. Para volver a editar, basta con escribir `!scustom` otra vez.
+Con `!scustom` cualquiera puede crear los suyos en un editor web, sin instalar nada: el bot le manda en el mismo grupo un enlace a su perfil que solo esa persona puede ver. Ahí pone y arrastra su personaje, elige entre 20 globos, fondos por dentro y por detrás (o ninguno), la letra y los colores, y lo guarda como comando propio, por ejemplo `!smiau hola`. Para volver a editar, basta con escribir `!scustom` otra vez.
 
 </details>
 

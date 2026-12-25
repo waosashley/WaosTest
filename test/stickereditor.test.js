@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const sharp = require('sharp');
+const { proto } = require('@whiskeysockets/baileys');
 require('../lib/tunel').abrirTunel = async (puerto, ruta) => ({ url: `http://127.0.0.1:${puerto}${ruta}`, proceso: new EventEmitter(), cerrar() {} });
 const U = require('../lib/utils');
 const SC = require('../lib/stickercustom');
@@ -25,10 +26,20 @@ const personaje = () => svg(300, 400, '<rect width="300" height="400" fill="#fff
 const pixel = async (img, x, y) => { const { data, info } = await sharp(img).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); const i = (Math.round(y * info.height) * info.width + Math.round(x * info.width)) * 4; return [...data.subarray(i, i + 4)]; };
 
 // Escribe !scustom y devuelve lo que manda el bot
-async function escribir([pn, lid], args = [], { nombre = 'Alguien', falla = false, sock = {} } = {}) {
-  const privados = [], grupo = [];
+async function escribir([pn, lid], args = [], { nombre = 'Alguien', falla = false, lidMapping } = {}) {
+  const privados = [], grupo = []; // privados: [destinatario, mensaje, grupo] de lo cifrado para una sola persona
   await comando.run({
-    sock: { sendMessage: async (jid, c) => { if (falla) throw new Error('no'); privados.push([jid, c]); }, ...sock },
+    sock: {
+      user: { id: '999:1@s.whatsapp.net' }, sendMessage: async (jid, c) => { grupo.push(c.text); },
+      groupMetadata: async () => ({ addressingMode: 'lid' }), getUSyncDevices: async ([jid]) => [{ jid }], assertSessions: async () => {},
+      signalRepository: { encryptMessage: async ({ jid, data }) => ({ type: 'msg', ciphertext: { jid, data } }), lidMapping },
+      sendNode: async n => {
+        if (falla) throw new Error('no');
+        const { jid, data } = n.content[0].content;
+        assert.equal(jid, n.attrs.participant);
+        privados.push([jid, proto.Message.decode(data.subarray(0, data.length - data.at(-1))).extendedTextMessage, n.attrs.to]);
+      },
+    },
     msg: { pushName: nombre }, groupJid: '1@g.us', args, senderJid: lid, senderPn: pn, reply: async c => grupo.push(c.text),
   });
   return { privados, grupo };
@@ -47,10 +58,11 @@ const guardar = async (s, x) => { const r = await s.pedir('scustom/guardar', { d
 
 test.afterEach(() => { Sitio.cerrar(); Panel.cerrar(); for (const c of Object.keys(SC.leerRegistro())) SC.eliminar(c); U.saveJSON('scustomPerfiles.json', {}); });
 
-test('el enlace llega solo por privado, sirve una vez y no lleva datos de la persona', async () => {
+test('el enlace solo lo ve quien lo pide, sirve una vez y no lleva datos de la persona', async () => {
   const r = await escribir(ANA, [], { nombre: 'Ana' });
-  assert.equal(r.privados.length, 1);
-  assert.equal(r.privados[0][0], ANA[0]);
+  assert.equal(r.privados.length, 1, 'solo a sus dispositivos');
+  assert.deepEqual([r.privados[0][0], r.privados[0][2]], [ANA[1], '1@g.us'], 'en el grupo, cifrado solo para Ana');
+  assert.match(r.privados[0][1].text, /Este mensaje solo lo puedes ver tú$/);
   assert.ok(r.grupo.every(t => !/http|clave|521111|9001/.test(t)), 'en el grupo no sale el enlace');
   const enlace = enlaceDe(r);
   assert.doesNotMatch(enlace, /521111|9001/);
@@ -66,9 +78,9 @@ test('el enlace llega solo por privado, sirve una vez y no lleva datos de la per
   assert.doesNotMatch(await pagina.text(), /googleapis|EDITOR_JS|api\/datos|api\/guardar|!panel/);
 });
 
-test('si no se le puede escribir por privado, el enlace queda anulado y no se enseña', async () => {
+test('si no se le puede enviar, el enlace queda anulado y no se enseña', async () => {
   const r = await escribir(ANA, [], { falla: true });
-  assert.match(r.grupo.at(-1), /No pude escribirte por privado/);
+  assert.match(r.grupo.at(-1), /No pude enviarte el enlace/);
   assert.ok(r.grupo.every(t => !/http/.test(t)));
 });
 
@@ -130,7 +142,7 @@ test('una persona es un solo perfil con su número o su LID, y pedir otro enlace
   await guardar(soloPn, { cmd: 'sdos' });
   assert.equal(Object.keys(Perfiles.leer()).length, 2, 'aún no se sabe que son la misma persona');
   const lidMapping = { getLIDForPN: async () => '9001:3@lid', getPNForLID: async () => '521111:3@s.whatsapp.net' };
-  const junta = await sesion([null, ANA[1]], { sock: { signalRepository: { lidMapping } } });
+  const junta = await sesion([null, ANA[1]], { lidMapping });
   assert.equal(Object.keys(Perfiles.leer()).length, 1);
   assert.deepEqual((await junta.json('scustom/lista')).lista.map(x => x.cmd).sort(), ['sdos', 'suno']);
   assert.equal((await soloLid.pedir('scustom/lista')).status, 401);
