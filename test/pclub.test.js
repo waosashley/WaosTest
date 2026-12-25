@@ -252,3 +252,15 @@ test('la escena con voz sale en un solo audio y las voces se pisan donde toca', 
   assert.equal((await enviar(['Saori']))[1][0].text, guion.texto);
   assert.deepEqual((await enviar(['Monica', 'Natacha', 'Saori'])).map(([m]) => Object.keys(m)), [['text']]);
 });
+
+test('pide evitar los chistes gastados, salvo que se pregunte por ellos', () => {
+  const turno = respuesta => ({ respuesta });
+  const permitir = () => 0;
+  const plata = 'el presupuesto o la falta de plata';
+  assert.deepEqual(PClub.gastados([], 'hola', permitir), []);
+  assert.deepEqual(PClub.gastados([turno('No hay presupuesto.')], 'hola', permitir), [plata]);
+  assert.deepEqual(PClub.gastados([turno('No hay presupuesto.')], '¿y el presupuesto?', permitir), []);
+  assert.deepEqual(PClub.gastados([turno('No hay plata.'), ...Array(6).fill(turno('Bien.'))], 'hola', permitir), []);
+  const siempre = PClub.gastados([], 'Monica, ¿por qué votar por ti?', () => 0.9);
+  assert.deepEqual(siempre, [plata, 'los mangos', 'la rotoscopia']);
+});
