@@ -3,6 +3,7 @@ const U = require('../lib/utils');
 const experimentos = new Map([
   ['fichas', { descripcion: 'Tarjetas de imagen, video y carrusel con acciones', run: require('../lib/experimentos/fichas') }],
   ['gacha', { descripcion: 'Cápsula con cartas holográficas y revelación animada', run: require('../lib/experimentos/gacha') }],
+  ['tsearch', { descripcion: 'Packs animados de Telegram más nítidos y fluidos: !test tsearch <texto>', run: ctx => require('../lib/experimentos/tsearch')(ctx) }],
 ]);
 
 module.exports = {

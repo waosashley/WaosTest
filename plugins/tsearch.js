@@ -57,7 +57,7 @@ async function buscar(query) {
   return packs;
 }
 
-async function enviar(codigo, { reply, sock, groupJid, senderJid }, esDueña) {
+async function enviar(codigo, { reply, sock, groupJid, senderJid }, esDueña, preparar) {
   if (bloqueado(esDueña, codigo)) return reply({ text: NO_PERMITIDO });
   return seguir('tsearch', { grupo: groupJid, usuario: senderJid, detalle: 'obteniendo pack de Telegram' }, async proceso => {
     const cancelar = new AbortController();
@@ -77,7 +77,7 @@ async function enviar(codigo, { reply, sock, groupJid, senderJid }, esDueña) {
       const preparados = await enParalelo(fuentes, 3, async s => {
         if (proceso.cancelado) return null;
         try {
-          return await prepararSticker(s, cancelar.signal);
+          return await preparar(s, cancelar.signal, fuentes.length);
         } catch (e) {
           if (!proceso.cancelado) console.warn('[TSEARCH] sticker omitido:', e.message);
           return null;
@@ -92,9 +92,9 @@ async function enviar(codigo, { reply, sock, groupJid, senderJid }, esDueña) {
       const { packs, sueltos } = repartirStickers(stickers);
       if (sueltos.length) {
         await reply({ text: 'ℹ️ WhatsApp exige al menos 3 stickers por pack. Te los envío por separado.' });
-        for (const { buffer, isAnimated } of sueltos) {
+        for (const { buffer, isAnimated, listo } of sueltos) {
           proceso.verificar();
-          await reply({ sticker: await aWebp(buffer, isAnimated) });
+          await reply({ sticker: listo ? buffer : await aWebp(buffer, isAnimated) });
         }
       }
       if (packs.length > 1) {
@@ -124,21 +124,19 @@ async function enviar(codigo, { reply, sock, groupJid, senderJid }, esDueña) {
   });
 }
 
-module.exports = {
-  name: 'tsearch',
-  public: true,
-  segundoPlano: true,
-  run: async ctx => {
+// comando: el que se escribe en los botones; preparar(sticker, señal, total): descarga y convierte un sticker.
+function crearBusqueda({ comando, preparar }) {
+  return async ctx => {
     const { args, reply, sock, groupJid, senderJid, senderPn } = ctx;
     const esDueña = esPrincipalReal(senderJid, senderPn);
     const texto = args.join(' ').trim();
-    if (!texto) return reply({ text: `Uso: *${getPrefix()}tsearch <texto>*` });
+    if (!texto) return reply({ text: `Uso: *${getPrefix()}${comando} <texto>*` });
     if (args[0] === '|pack') {
-      if (args.length === 2 && CODIGO_PACK.test(args[1])) return enviar(args[1], ctx, esDueña);
+      if (args.length === 2 && CODIGO_PACK.test(args[1])) return enviar(args[1], ctx, esDueña, preparar);
       return reply({ text: '❌ El pack de Telegram no es válido.' });
     }
     const directo = texto.match(URL_PACK);
-    if (directo) return enviar(directo[1], ctx, esDueña);
+    if (directo) return enviar(directo[1], ctx, esDueña, preparar);
 
     const pagina = texto.match(/^(.*?)\s*\|pag\s+(\d+)$/i);
     const query = (pagina ? pagina[1] : texto).trim();
@@ -153,10 +151,10 @@ module.exports = {
       const rows = packs.slice((numero - 1) * POR_PAGINA, numero * POR_PAGINA).map(p => ({
         title: recortar(titulo(p), 24),
         description: recortar(`${p.stickerCount ?? '?'} stickers${['animated', 'video'].includes(p.type) ? ' animados' : ''} · Telegram`, 72),
-        id: `!tsearch |pack ${p.codigo}`,
+        id: `!${comando} |pack ${p.codigo}`,
       }));
       if (numero < total) {
-        rows.push({ title: '➡️ Página siguiente', description: `Página ${numero + 1} de ${total}`, id: `!tsearch ${query} |pag ${numero + 1}` });
+        rows.push({ title: '➡️ Página siguiente', description: `Página ${numero + 1} de ${total}`, id: `!${comando} ${query} |pag ${numero + 1}` });
       }
       const sections = [];
       for (let i = 0; i < rows.length; i += MAX_FILAS) {
@@ -170,5 +168,13 @@ module.exports = {
       console.error('[TSEARCH] error de búsqueda:', e.message);
       return reply({ text: '❌ No pude buscar stickers de Telegram.' });
     }
-  },
+  };
+}
+
+module.exports = {
+  name: 'tsearch',
+  public: true,
+  segundoPlano: true,
+  run: crearBusqueda({ comando: 'tsearch', preparar: (s, signal) => prepararSticker(s, signal) }),
+  crearBusqueda,
 };
