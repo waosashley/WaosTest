@@ -359,9 +359,47 @@ test('cada persona elige si los demás personajes se meten en su charla', async 
   assert.doesNotMatch(await pedir(eva, 'Vanny hola'), /Misi:/);
 
   PClub.olvidar(g);
-  assert.equal(PClub.enGrupo(g, ana), true);
+  assert.equal(PClub.modoDe(g, ana), 'grupo');
   await comando('modo', ana);
   assert.match(textos.at(-1), /Tu modo: \*grupo/);
   await comando('solo', ana);
-  assert.equal(PClub.enGrupo(g, ana), false);
+  assert.equal(PClub.modoDe(g, ana), 'solo');
+  await comando('modo unificado', ana);
+  assert.match(textos.at(-1), /unificado[^]*audio está apagado/);
+});
+
+test('el modo unificado contesta en un solo audio', async () => {
+  const charla = PClub.leerCharla('*Vanny:* [enojada] ¡Mi plan!\n*Misi:* [normal, encima] Sí.');
+  assert.equal(charla.titulo, '');
+  assert.deepEqual(charla.replicas.map(r => [r.personaje, r.emocion, r.union]), [['Vanny', 'enojada', undefined], ['Misi', 'normal', 'encima']]);
+  assert.equal(PClub.leerCharla('Dejo el juego un momento. ¿Estás a salvo?'), null);
+
+  const g = 'unida@g.us';
+  PClub.cambiarActivo(g, true);
+  PClub.cambiarModo(g, '1@s.whatsapp.net', 'unificado');
+  let entrada;
+  const pedir = async () => {
+    const enviados = [];
+    await PClub.responder({
+      sock, groupJid: g, senderJid: '1@s.whatsapp.net', texto: 'Vanny hola',
+      ia: async (_, e) => { entrada = JSON.parse(e); return 'Vanny: [feliz] ¿Sí o no?\nMisi: [normal, encima] Sí.'; },
+      sintetizar: async () => TONO, reply: async (m, o) => { enviados.push([m, o]); return { key: { id: `u${enviados.length}` } }; },
+    });
+    return enviados;
+  };
+  const TONO = await require('../lib/voz-fish').aOgg(['-f', 's16le', '-ar', '24000', '-ac', '1'], s => {
+    const pcm = Buffer.alloc(24000);
+    for (let i = 0; i < 12000; i++) pcm.writeInt16LE(Math.round(8000 * Math.sin(i / 10)), i * 2);
+    s.end(pcm);
+  });
+  const [[texto]] = await pedir();
+  assert.deepEqual([entrada.modo, entrada.charla], [undefined, 'grupo']);
+  assert.equal(texto.text, '*Vanny:* ¿Sí o no?\n*Misi:* Sí.');
+
+  PClub.cambiarAudio(g, true);
+  const enviados = await pedir();
+  assert.equal(entrada.modo, 'voz_unida');
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0][0].audio.toString('latin1', 0, 4), 'OggS');
+  assert.equal(enviados[0][1].quoted.message.conversation, 'Vanny, Misi:');
 });

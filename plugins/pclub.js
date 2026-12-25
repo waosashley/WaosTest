@@ -6,7 +6,9 @@ const AYUDA = [
   '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
   '*!pclub saori <mensaje>* — te contesta solo ese personaje; también con dos: *!pclub vanny y misi <mensaje>*',
-  '*!pclub modo solo* / *!pclub modo grupo* — en tus charlas contesta solo a quien le hablas, o los demás también se meten',
+  '*!pclub modo solo* — en tus charlas contesta solo a quien le hablas',
+  '*!pclub modo grupo* — los demás personajes también se meten',
+  '*!pclub modo unificado* — como grupo, pero todos en un solo audio',
   '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
@@ -15,6 +17,12 @@ const AYUDA = [
   '*!pclub on* / *!pclub off* — activa o apaga la IA en el grupo (owners)',
   '*!pclub audio on* / *!pclub audio off* — contesta con las voces de los personajes; quien no tenga voz contesta por escrito (owners)',
 ].join('\n');
+
+const MODOS = {
+  solo: '👤 Tu modo: *solo*. Contesta únicamente el personaje al que le hables.',
+  grupo: '👥 Tu modo: *grupo*. Los demás personajes pueden meterse en tus charlas.',
+  unificado: '🎧 Tu modo: *unificado*. Los demás también se meten, y hablan todos en un solo audio.',
+};
 
 function elenco(groupJid) {
   const nombres = Object.keys(PClub.PERSONAJES);
@@ -64,13 +72,13 @@ module.exports = {
       return responder(on ? `🎙️ Modo audio activado. Tienen voz: ${Object.keys(PClub.VOCES).join(', ')}. El resto contesta por escrito.` : '✅ Modo audio apagado: vuelven a contestar por escrito.');
     }
     // Cada persona elige cómo son sus charlas, así que puede cambiarlo cualquiera
-    const modo = sub.match(/^(?:modo(?: (solo|grupo))?|(solo|grupo))$/);
+    const modo = sub.match(/^(?:modo(?: (solo|grupo|unificado))?|(solo|grupo|unificado))$/);
     if (modo) {
       const elegido = modo[1] || modo[2];
-      if (elegido) PClub.cambiarEnGrupo(groupJid, senderJid, elegido === 'grupo');
-      return responder(PClub.enGrupo(groupJid, senderJid)
-        ? '👥 Tu modo: *grupo*. Los demás personajes pueden meterse en tus charlas. Para hablar con uno solo: *!pclub modo solo*'
-        : '👤 Tu modo: *solo*. Contesta únicamente el personaje al que le hables. Para que se metan los demás: *!pclub modo grupo*');
+      if (elegido) PClub.cambiarModo(groupJid, senderJid, elegido);
+      const actual = PClub.modoDe(groupJid, senderJid);
+      const sinAudio = actual === 'unificado' && !PClub.conAudio(groupJid) ? '\n⚠️ El audio está apagado en este grupo, así que de momento contestan por escrito.' : '';
+      return responder(`${MODOS[actual]}${sinAudio}\n\nCámbialo con ${PClub.MODOS.filter(m => m !== actual).map(m => `*!pclub modo ${m}*`).join(' o ')}`);
     }
     if (sub === 'reset') {
       if (!isAdmin) return responder('❌ Solo los admins pueden usar !pclub reset.');
