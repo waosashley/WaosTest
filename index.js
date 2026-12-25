@@ -75,6 +75,7 @@ const Recientes = require('./lib/recientes');
 const Historial = require('./lib/historial');
 const Roleplay = require('./lib/roleplay');
 const IA = require('./plugins/ia');
+const PClub = require('./lib/pclub');
 const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
@@ -586,6 +587,9 @@ async function startBot() {
         const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
         try { await IA.responderCita({ sock, groupJid, senderJid, texto: text, reply, citada }); }
         catch (e) { console.error('[IA-CITA]', e.message); }
+      } else if (PClub.esRespuesta(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt) && !U.blockedCmds[groupJid]?.includes('pclub')) {
+        const reply = content => sock.sendMessage(groupJid, content, { quoted: msg });
+        PClub.responderCita({ sock, groupJid, senderJid, texto: text, reply }).catch(e => console.error('[PCLUB-CITA]', e.message));
       }
       return;
     }
