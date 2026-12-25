@@ -332,3 +332,74 @@ test('cada día a las 3:00 de Bogotá olvida todos los grupos, sin perder quién
   }
   assert.equal(PClub.reinicioDiario(hora('2030-01-14T10:00')), true); // estuvo apagado varios días
 });
+
+test('cada persona elige si los demás personajes se meten en su charla', async () => {
+  const plugin = require('../plugins/pclub');
+  const g = 'modos@g.us';
+  PClub.cambiarActivo(g, true);
+  const textos = [];
+  const comando = (args, senderJid) => plugin.run({ sock, groupJid: g, senderJid, args: args.split(' '), reply: async m => { textos.push(m.text); } });
+  let entrada;
+  const pedir = async (senderJid, texto) => {
+    let salida;
+    await PClub.responder({
+      sock, groupJid: g, senderJid, texto, ia: async (_, e) => { entrada = JSON.parse(e); return 'Vanny: ¿Sí o no, Misi?\nMisi: Sí.'; },
+      reply: async m => { salida = m.text; return { key: { id: 'mo1' } }; },
+    });
+    return salida;
+  };
+  const [ana, eva] = ['11@s.whatsapp.net', '22@s.whatsapp.net'];
+  assert.doesNotMatch(await pedir(ana, 'Vanny hola'), /Misi:/);
+  assert.deepEqual([entrada.responden, entrada.charla], [['Vanny'], undefined]);
+
+  await comando('modo grupo', ana);
+  assert.match(textos.at(-1), /grupo/);
+  assert.match(await pedir(ana, 'Vanny hola'), /\*Misi:\*/);
+  assert.deepEqual([entrada.responden, entrada.charla, entrada.principales], [undefined, 'grupo', ['Vanny']]);
+  assert.doesNotMatch(await pedir(eva, 'Vanny hola'), /Misi:/);
+
+  PClub.olvidar(g);
+  assert.equal(PClub.modoDe(g, ana), 'grupo');
+  await comando('modo', ana);
+  assert.match(textos.at(-1), /Tu modo: \*grupo/);
+  await comando('solo', ana);
+  assert.equal(PClub.modoDe(g, ana), 'solo');
+  await comando('modo unificado', ana);
+  assert.match(textos.at(-1), /unificado[^]*audio está apagado/);
+});
+
+test('el modo unificado contesta en un solo audio', async () => {
+  const charla = PClub.leerCharla('*Vanny:* [enojada] ¡Mi plan!\n*Misi:* [normal, encima] Sí.');
+  assert.equal(charla.titulo, '');
+  assert.deepEqual(charla.replicas.map(r => [r.personaje, r.emocion, r.union]), [['Vanny', 'enojada', undefined], ['Misi', 'normal', 'encima']]);
+  assert.equal(PClub.leerCharla('Dejo el juego un momento. ¿Estás a salvo?'), null);
+
+  const g = 'unida@g.us';
+  PClub.cambiarActivo(g, true);
+  PClub.cambiarModo(g, '1@s.whatsapp.net', 'unificado');
+  let entrada;
+  const pedir = async () => {
+    const enviados = [];
+    await PClub.responder({
+      sock, groupJid: g, senderJid: '1@s.whatsapp.net', texto: 'Vanny hola',
+      ia: async (_, e) => { entrada = JSON.parse(e); return 'Vanny: [feliz] ¿Sí o no?\nMisi: [normal, encima] Sí.'; },
+      sintetizar: async () => TONO, reply: async (m, o) => { enviados.push([m, o]); return { key: { id: `u${enviados.length}` } }; },
+    });
+    return enviados;
+  };
+  const TONO = await require('../lib/voz-fish').aOgg(['-f', 's16le', '-ar', '24000', '-ac', '1'], s => {
+    const pcm = Buffer.alloc(24000);
+    for (let i = 0; i < 12000; i++) pcm.writeInt16LE(Math.round(8000 * Math.sin(i / 10)), i * 2);
+    s.end(pcm);
+  });
+  const [[texto]] = await pedir();
+  assert.deepEqual([entrada.modo, entrada.charla], [undefined, 'grupo']);
+  assert.equal(texto.text, '*Vanny:* ¿Sí o no?\n*Misi:* Sí.');
+
+  PClub.cambiarAudio(g, true);
+  const enviados = await pedir();
+  assert.equal(entrada.modo, 'voz_unida');
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0][0].audio.toString('latin1', 0, 4), 'OggS');
+  assert.equal(enviados[0][1].quoted.message.conversation, 'Vanny, Misi:');
+});
