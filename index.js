@@ -52,6 +52,7 @@ const Battleship = require('./lib/battleship');
 const Akinator = require('./lib/akinator');
 const Puertas = require('./lib/puertas');
 const Scheduler = require('./lib/scheduler');
+const Apertura = require('./lib/apertura');
 const Mutes = require('./lib/mutes');
 const BMutes = require('./lib/bmutes');
 const Only = require('./lib/only');
@@ -258,11 +259,13 @@ async function startBot() {
       console.log('✅ Conectado como', sock.user?.id);
       reconexion.alAbrir();
       Scheduler.attach(sock);
+      Apertura.attach(sock);
       Recordatorios.arrancar(sock);
       Stellarwa.arrancarReporteDiario(sock);
     }
     if (connection === 'close' && socketPrincipal === sock) {
       Scheduler.detach();
+      Apertura.detach();
       const codigo = lastDisconnect?.error?.output?.statusCode;
       console.error('[CONEXIÓN] cerrada, statusCode:', codigo, lastDisconnect?.error?.message);
       if (codigo === DisconnectReason.loggedOut) {
