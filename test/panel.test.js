@@ -220,6 +220,33 @@ test('los baneados se ven, se escuchan y cambian de sitio', async () => {
   assert.equal(StickerBans.todosLosBaneados().size + ImageBans.todosLosBaneados().size, 0);
 });
 
+test('las alertas muestran quién avisa a quién y se pueden cambiar', async () => {
+  const Alertas = require('../lib/alertas');
+  Alertas.setActivo(G1, false);
+  const s = await sesion();
+  let S = await leer(s);
+  assert.deepEqual([S.alertas, S.comunidades, S.categorias.length], [{ destino: '', comunidades: [] }, [{ id: COM, name: 'Comu' }], 10]);
+  const r = await cambiar(s, (d, g) => { d.alertas = { destino: G2, comunidades: [COM] }; g.silent = ['foto', 'nombre']; });
+  assert.equal(r.status, 200, await r.clone().text());
+  S = (await r.json()).S;
+  assert.deepEqual([S.alertas, S.groups.find(g => g.id === G1).silent], [{ destino: G2, comunidades: [COM] }, ['foto', 'nombre']]);
+
+  // El bot reparte los avisos con lo que se guardó
+  const { WAMessageStubType: T } = require('@whiskeysockets/baileys');
+  const avisos = [];
+  const bot = { ...sock, groupMetadata: async id => (await sock.groupFetchAllParticipating())[id], groupInviteCode: async () => 'x', sendMessage: async jid => { avisos.push(jid); } };
+  const evento = tipo => Alertas.procesar(bot, { messageStubType: tipo, key: { remoteJid: G1, participant: '5@lid' }, messageStubParameters: ['on'] });
+  await evento(T.GROUP_CHANGE_ANNOUNCE);
+  await evento(T.GROUP_CHANGE_ICON);
+  assert.deepEqual(avisos, [G2]);
+
+  assert.equal((await cambiar(s, d => { d.alertas.destino = 'x@g.us'; })).status, 400);
+  assert.equal((await cambiar(s, d => { d.alertas.comunidades = ['x@g.us']; })).status, 400);
+  assert.equal((await cambiar(s, (d, g) => { g.silent.push('inventado'); })).status, 400);
+  assert.equal((await cambiar(s, (d, g) => { d.alertas = { destino: '', comunidades: [] }; g.silent = []; })).status, 200);
+  assert.deepEqual([Alertas.reparto(), Alertas.silenciadas(G1)], [{ destino: '', comunidades: [] }, []]);
+});
+
 test('las analíticas cuentan mensajes, comandos y fallos', async () => {
   for (const t of ['hola', '!kick', '!expulsar x', '!noexiste', '!menu']) Historial.registrar(G1, 'Ana', t);
   Historial.registrar(G2, 'Bot', 'respuesta');
