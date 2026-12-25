@@ -63,3 +63,28 @@ test('!test vladimita entiende el nivel robótico y genera audio en todo el rang
     assert.equal(ogg.toString('latin1', 0, 4), 'OggS');
   }
 });
+
+test('reintenta una vez si Fish Audio falla por algo pasajero, y no si el error es definitivo', async () => {
+  const { fishTTS } = require('../lib/fishaudio');
+  const original = global.fetch;
+  const clave = process.env.FISH_API_KEY;
+  process.env.FISH_API_KEY = 'prueba';
+  const colgada = () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); };
+  const bien = () => new Response(Buffer.from('audio'));
+  const probar = async (...respuestas) => {
+    let llamadas = 0;
+    global.fetch = async () => respuestas[llamadas++]();
+    const fin = await fishTTS('hola', { voz: 'v', pausa: 0 }).then(String, e => e.message);
+    return [fin, llamadas];
+  };
+  try {
+    assert.deepEqual(await probar(bien), ['audio', 1]);
+    assert.deepEqual(await probar(colgada, bien), ['audio', 2]);
+    assert.deepEqual(await probar(() => new Response('{}', { status: 503 }), bien), ['audio', 2]);
+    assert.deepEqual(await probar(colgada, colgada), ['Fish Audio tardó demasiado en responder', 2]);
+    assert.deepEqual(await probar(() => new Response('{}', { status: 402 })), ['la cuenta de Fish Audio no tiene saldo', 1]);
+  } finally {
+    global.fetch = original;
+    if (clave === undefined) delete process.env.FISH_API_KEY; else process.env.FISH_API_KEY = clave;
+  }
+});
