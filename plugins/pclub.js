@@ -15,6 +15,7 @@ const AYUDA = [
   'También ven fotos: responde a una con *!pclub <mensaje>* o envíala con el comando en el pie de foto.',
   '*!pclub reset* — olvida la conversación del grupo (admins); se hace solo cada día a las 3:00 a. m.',
   '*!pclub on* / *!pclub off* — activa o apaga la IA en el grupo (owners)',
+  'La dueña y los owners pueden usarlo siempre y con audio, aunque esté apagado en el grupo.',
   '*!pclub audio on* / *!pclub audio off* — contesta con las voces de los personajes; quien no tenga voz contesta por escrito (owners)',
 ].join('\n');
 
@@ -46,8 +47,10 @@ function elenco(groupJid) {
 module.exports = {
   name: 'pclub',
   public: true,
+  ownersSiempre: true,
   segundoPlano: true, // la IA puede tardar: no frena los demás mensajes del grupo
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply, subbot }) => {
+    const siempre = PClub.siempre({ senderJid, senderPn, subbot, msg });
     const responder = texto => reply({ text: U.aPrefijo(texto) });
     if (!groupJid?.endsWith('@g.us')) return responder('❌ !pclub solo funciona en grupos.');
     const texto = args.join(' ').trim() || (PClub.imagenDe(msg) ? '¿Qué opinan de esta foto?' : '');
@@ -77,7 +80,7 @@ module.exports = {
       const elegido = modo[1] || modo[2];
       if (elegido) PClub.cambiarModo(groupJid, senderJid, elegido);
       const actual = PClub.modoDe(groupJid, senderJid);
-      const sinAudio = actual === 'unificado' && !PClub.conAudio(groupJid) ? '\n⚠️ El audio está apagado en este grupo, así que de momento contestan por escrito.' : '';
+      const sinAudio = actual === 'unificado' && !siempre && !PClub.conAudio(groupJid) ? '\n⚠️ El audio está apagado en este grupo, así que de momento contestan por escrito.' : '';
       return responder(`${MODOS[actual]}${sinAudio}\n\nCámbialo con ${PClub.MODOS.filter(m => m !== actual).map(m => `*!pclub modo ${m}*`).join(' o ')}`);
     }
     if (sub === 'reset') {
@@ -86,12 +89,12 @@ module.exports = {
       return responder('✅ Conversación de The P-Club olvidada.');
     }
 
-    if (!PClub.activo(groupJid)) return responder('🎬 La IA de The P-Club está apagada en este grupo. Un owner puede activarla con *!pclub on*.');
+    if (!siempre && !PClub.activo(groupJid)) return responder('🎬 La IA de The P-Club está apagada en este grupo. Un owner puede activarla con *!pclub on*.');
     const escena = /^escena\b/.test(sub);
     const falta = PClub.espera(groupJid, senderJid, Date.now(), escena ? PClub.ESPERA_ESCENA_MS : undefined);
     if (falta) return responder(`⏳ Espera ${falta} s para volver a preguntar.`);
     try {
-      await PClub.responder({ sock, msg, groupJid, senderJid, texto: escena ? texto.slice('escena'.length) : texto, escena, reply });
+      await PClub.responder({ sock, msg, groupJid, senderJid, senderPn, subbot, texto: escena ? texto.slice('escena'.length) : texto, escena, reply });
     } catch (e) {
       console.error('[PCLUB]', e.message);
       await responder(`❌ !pclub falló: ${e.message}`);

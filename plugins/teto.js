@@ -16,6 +16,7 @@ let turno = Promise.resolve();
 module.exports = {
   name: 'teto',
   public: true,
+  ownersSiempre: true,
   run: async ({ sock, groupJid, msg, args, reply }) => {
     const { emocion, texto } = separarEmocion(args.join(' '));
     if (!texto) {
