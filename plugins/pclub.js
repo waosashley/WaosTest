@@ -6,6 +6,7 @@ const AYUDA = [
   '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
   '*!pclub saori <mensaje>* — te contesta solo ese personaje; también con dos: *!pclub vanny y misi <mensaje>*',
+  '*!pclub modo solo* / *!pclub modo grupo* — en tus charlas contesta solo a quien le hablas, o los demás también se meten',
   '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
@@ -61,6 +62,15 @@ module.exports = {
       PClub.cambiarAudio(groupJid, on);
       if (on) PClub.cambiarActivo(groupJid, true);
       return responder(on ? `🎙️ Modo audio activado. Tienen voz: ${Object.keys(PClub.VOCES).join(', ')}. El resto contesta por escrito.` : '✅ Modo audio apagado: vuelven a contestar por escrito.');
+    }
+    // Cada persona elige cómo son sus charlas, así que puede cambiarlo cualquiera
+    const modo = sub.match(/^(?:modo(?: (solo|grupo))?|(solo|grupo))$/);
+    if (modo) {
+      const elegido = modo[1] || modo[2];
+      if (elegido) PClub.cambiarEnGrupo(groupJid, senderJid, elegido === 'grupo');
+      return responder(PClub.enGrupo(groupJid, senderJid)
+        ? '👥 Tu modo: *grupo*. Los demás personajes pueden meterse en tus charlas. Para hablar con uno solo: *!pclub modo solo*'
+        : '👤 Tu modo: *solo*. Contesta únicamente el personaje al que le hables. Para que se metan los demás: *!pclub modo grupo*');
     }
     if (sub === 'reset') {
       if (!isAdmin) return responder('❌ Solo los admins pueden usar !pclub reset.');
