@@ -88,6 +88,7 @@ const CATEGORIES = [
     ['!punky <texto>', 'Texto dentro del globo de Punky; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!veronica <texto>', 'Texto dentro del globo de Verónica; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!scustom', 'Crea y edita tus propios stickers en un editor web: personaje, globo, fondos y letras. El enlace sale en el grupo, pero solo lo ves tú'],
+    ['!scustom @usuario texto', 'Sticker con la foto de perfil y el nombre del usuario (no se guarda; puedes responder a un sticker, imagen o video). !scustom yo texto: contigo'],
     ['!scustom salir', 'Cierra tu editor de stickers y anula el enlace'],
   ] },
   { key: 'audio', title: 'Audio', items: [
