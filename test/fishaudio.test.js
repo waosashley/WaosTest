@@ -48,3 +48,18 @@ test('!fishaudio cambia de modo solo para la dueña principal', async t => {
   await usar('free');
   assert.equal(await modelo(), 's3-pro-free');
 });
+
+test('!test vladimita entiende el nivel robótico y genera audio en todo el rango', async () => {
+  const { separarNivel } = require('../lib/experimentos/vladimita');
+  const { filtroRobot } = require('../lib/voz-robot');
+  const { aOgg } = require('../lib/voz-fish');
+  for (const t of ['3.5 (feliz) hola', '3,5 (feliz) hola', '(3.5) (feliz) hola']) assert.deepEqual(separarNivel(t), { nivel: 3.5, texto: '(feliz) hola' });
+  for (const t of ['hola', '3gatos', '-1 hola', '']) assert.equal(separarNivel(t), null);
+  assert.equal(filtroRobot(0), undefined);
+  const pcm = Buffer.alloc(48000);
+  for (let i = 0; i < 24000; i++) pcm.writeInt16LE(Math.round(8000 * Math.sin(i / 10)), i * 2);
+  for (const nivel of [0.1, 3.5, 10]) {
+    const ogg = await aOgg(['-f', 's16le', '-ar', '24000', '-ac', '1'], s => { s.end(pcm); }, filtroRobot(nivel));
+    assert.equal(ogg.toString('latin1', 0, 4), 'OggS');
+  }
+});

@@ -99,7 +99,7 @@ const CATEGORIES = [
     ['!teto', 'Texto a nota de voz con la voz de Kasane Teto; la IA pone la emoción o la eliges tú: !teto (triste) <texto>. Hay feliz, triste, sorprendida, asustada, enojada y normal'],
     ['!sayori', 'Texto a nota de voz con la voz de Sayori (Doki Doki Literature Club), con las mismas emociones que !teto: !sayori (feliz) <texto>'],
     ['!monika', 'Texto a nota de voz con la voz de Monika (Doki Doki Literature Club), con las mismas emociones que !teto: !monika (feliz) <texto> (alias !monica)'],
-    ['!vladimita', 'Texto a nota de voz con la voz de Vladimita, con las mismas emociones que !teto: !vladimita (feliz) <texto>'],
+    ['!vladimita', 'Texto a nota de voz con la voz un poco robótica de Vladimita, con las mismas emociones que !teto: !vladimita (feliz) <texto>'],
     ['!yasuri', 'Texto a nota de voz con la voz de Yasuri, con las mismas emociones que !teto: !yasuri (feliz) <texto> (alias !sayuri)'],
     ['!replace', 'Reemplaza el audio de un vídeo: responde a un vídeo con !replace y luego a un audio (o al revés)'],
     ['!videoeditor', 'Editor de vídeo por pasos: responde a un vídeo con !videoeditor; usa recortar, velocidad, volumen, insertar, addaudio, mezclar, saturar, ia (lenguaje natural) y luego aplicar'],
