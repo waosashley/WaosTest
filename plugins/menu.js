@@ -250,7 +250,7 @@ const CATEGORIES = [
     ['!pclub escena <idea>', 'El elenco de The P-Club improvisa un mini episodio con tu idea'],
     ['!pclub modo solo|grupo|unificado', 'En tus charlas con The P-Club contesta un solo personaje, los demás también se meten, o hablan todos en un solo audio'],
     ['!pclub elenco', 'Personajes de The P-Club disponibles y cuáles tienen voz'],
-    ['!pclub audio on|off', 'El elenco de The P-Club contesta con notas de voz (solo owners)'],
+    ['!pclub audio on|off', 'El elenco de The P-Club contesta con notas de voz (solo owners; la dueña y los owners siempre lo tienen con audio)'],
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
     ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],
     ['!distorsion', 'Distorsiona imagen, vídeo o sticker como en mala calidad y satura el audio (responde; nivel 1-10, 10 = peor)'],
