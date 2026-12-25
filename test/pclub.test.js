@@ -11,17 +11,17 @@ let n = 0;
 const crearReply = textos => async m => { textos.push(m.text); return { key: { id: `id${++n}` } }; };
 
 test('reconoce el personaje pedido y da formato de WhatsApp', () => {
-  assert.equal(PClub.personajeDe('Saori, hola'), 'Saori');
-  assert.equal(PClub.personajeDe('natasha qué tal'), 'Natacha');
-  assert.equal(PClub.personajeDe('pe-na hola'), 'Pe-Na');
-  assert.equal(PClub.personajeDe('hola saori'), null);
-  assert.equal(PClub.personajeDe('Mónica, Yasuri: hola'), null);
-  assert.equal(PClub.personajeDe('saori y monica hola'), null);
-  assert.equal(PClub.personajeDe('Luis Miguela, hola'), 'Luis Miguela');
-  assert.equal(PClub.personajeDe('la kiosquera hola'), 'Kiosquera');
-  assert.equal(PClub.personajeDe('saori y luis miguela hola'), null);
-  assert.equal(PClub.personajeDe('luis miguela y saori hola'), null);
-  assert.equal(PClub.personajeDe('papitas'), 'Papitas');
+  assert.deepEqual(PClub.destinatarias('Saori, hola'), ['Saori']);
+  assert.deepEqual(PClub.destinatarias('natasha qué tal'), ['Natacha']);
+  assert.deepEqual(PClub.destinatarias('pe-na hola'), ['Pe-Na']);
+  assert.deepEqual(PClub.destinatarias('hola saori'), ['Saori']);
+  assert.deepEqual(PClub.destinatarias('Mónica, Yasuri: hola'), ['Monica', 'Yasuri']);
+  assert.deepEqual(PClub.destinatarias('saori y monica hola'), ['Saori', 'Monica']);
+  assert.deepEqual(PClub.destinatarias('Luis Miguela, hola'), ['Luis Miguela']);
+  assert.deepEqual(PClub.destinatarias('la kiosquera hola'), ['Kiosquera']);
+  assert.deepEqual(PClub.destinatarias('saori y luis miguela hola'), ['Saori', 'Luis Miguela']);
+  assert.deepEqual(PClub.destinatarias('luis miguela y saori hola'), ['Luis Miguela', 'Saori']);
+  assert.deepEqual(PClub.destinatarias('papitas'), ['Papitas']);
   assert.equal(PClub.formatear('Mónica: a\n**La kiosquera:** b\nYuri: c'), '*Monica:* a\n*Kiosquera:* b\nYuri: c');
   assert.equal(PClub.formatear('Saori: ¡Hola!\n**Pe-Na:** Oe\n**Monica**: Voten\nLuis Miguela: No\nNota: algo'),
     '*Saori:* ¡Hola!\n*Pe-Na:* Oe\n*Monica:* Voten\n*Luis Miguela:* No\nNota: algo');
@@ -55,7 +55,7 @@ test('recuerda la conversación por grupo, sigue las citas y se puede reiniciar'
   assert.equal(PClub.esRespuesta(id), true);
   assert.equal(PClub.esRespuesta('otro'), false);
   assert.equal(PClub.esRespuesta(undefined), false);
-  assert.equal(entradas[0].personaje_pedido, 'Saori');
+  assert.equal(entradas[0].responden[0], 'Saori');
   assert.deepEqual(entradas[0].conversacion, []);
 
   await PClub.responderCita({ ...ctx, texto: '¿y tú?' });
@@ -164,4 +164,60 @@ test('mira la foto enviada o citada, pero no las de ver una vez', async () => {
     assert.match(textos.at(-1), /ver una vez/);
   }
   assert.equal(llamadas.length, 3);
+});
+
+test('distingue a quién se le habla de quién es el tema', () => {
+  const casos = {
+    'oye Saori que tal tu día': ['Saori'],
+    'Saori que piensas de Vanny': ['Saori'],
+    'Saori ¿Vanny y Misi son amigas?': ['Saori'],
+    'a ver, Mónica: ¿y Saori?': ['Monica'],
+    'Monica, Saori y Yasuri, preséntense': ['Monica', 'Saori', 'Yasuri'],
+    'hola, la kiosquera': ['Kiosquera'],
+    '¿qué opinan de Vanny?': null,
+    'dile a Saori que hola': null,
+    '¿qué tal tu día, Saori?': null,
+    'Saori, Vanny te odia': null,
+    'mira a Saori': null,
+    hola: null,
+  };
+  for (const [texto, esperado] of Object.entries(casos)) assert.deepEqual(PClub.destinatarias(texto), esperado, texto);
+});
+
+test('solo contesta a quien se le habla, y las escenas no se filtran', async () => {
+  const g = 'quien@g.us';
+  PClub.cambiarActivo(g, true);
+  const textos = [];
+  let entrada;
+  let salida = 'Saori: Me cae bien.\nVanny: ¡Mentira!\nSaori: Bueno, casi.';
+  const pedir = (texto, extra) => PClub.responder({
+    sock, groupJid: g, senderJid: '8@s.whatsapp.net', texto, ...extra,
+    ia: async (_, e) => { entrada = JSON.parse(e); return salida; }, reply: async m => { textos.push(m.text); return { key: { id: 'q1' } }; },
+  });
+  await pedir('Saori que piensas de Vanny');
+  assert.deepEqual(entrada.responden, ['Saori']);
+  assert.equal(textos.at(-1), '*Saori:* Me cae bien.\n*Saori:* Bueno, casi.');
+  assert.equal(entrada.modo, undefined);
+
+  await pedir(' Saori roba el kiosco', { escena: true });
+  assert.equal(entrada.modo, 'escena');
+  assert.equal(entrada.responden, undefined);
+  assert.match(textos.at(-1), /Vanny/);
+  await pedir('', { escena: true });
+  assert.equal(entrada.mensaje, 'Escena: idea libre');
+  PClub.cambiarAudio(g, true);
+  await pedir('x', { escena: true, sintetizar: async () => null });
+  assert.equal(entrada.modo, 'escena_voz');
+
+  salida = 'Dejo el juego un momento. ¿Estás a salvo?';
+  await pedir('saori me siento muy mal', { sintetizar: async () => null });
+  assert.equal(textos.at(-1), salida);
+  assert.equal(PClub.espera('e', 'a@s', 0, PClub.ESPERA_ESCENA_MS), 0);
+  assert.equal(PClub.espera('e', 'a@s', 10000), 20);
+});
+
+test('limpia las acotaciones de las escenas', () => {
+  const escena = '🎬 *Robo*\n\n*Vanny:* *(Emocionada)* ¡Mi plan!\n\n_(Suena un trueno.)*\n*Misi:* Sí. _(abre una caja)_ ¿Y ahora?\n*Saori:* (llora)';
+  assert.equal(PClub.limpiarEscena(escena, false), '🎬 *Robo*\n*Vanny:* ¡Mi plan!\n_(Suena un trueno.)_\n*Misi:* Sí. ¿Y ahora?');
+  assert.doesNotMatch(PClub.limpiarEscena(escena, true), /trueno/);
 });
