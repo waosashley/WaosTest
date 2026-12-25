@@ -1,19 +1,13 @@
-const { existsSync } = require('node:fs');
-const { copyFile, mkdir, mkdtemp, rm, stat } = require('node:fs/promises');
+const { mkdtemp, rm, stat } = require('node:fs/promises');
 const path = require('node:path');
 const { consultar } = require('../lib/stellarwa');
 const { validarUrl } = require('../lib/http-publico');
-const { correrYtdlp } = require('../lib/media');
+const { ytdlpYouTube, BLOQUEO } = require('../lib/youtube');
 const U = require('../lib/utils');
 
 const API = '/dl/youtubeplay';
 const TIMEOUT_AUDIO = 120_000;
 const MAX_BYTES = 50 * 1024 * 1024;
-// yt-dlp actualizado en su propio entorno; si no existe se usa el del sistema.
-const YTDLP = process.env.YTDLP_BIN || '/opt/yt-dlp-bot/bin/yt-dlp';
-// Cookies de YouTube en formato Netscape, fuera del repositorio. Opcionales.
-const COOKIES = process.env.YOUTUBE_COOKIES || '/root/youtube-cookies.txt';
-const BLOQUEO = /not a bot|HTTP Error 429/i;
 let reservas = 0;
 
 function entradaYouTube(texto) {
@@ -29,29 +23,6 @@ function entradaYouTube(texto) {
       : /^\/(?:shorts|live|embed)\/([\w-]{11})\/?$/.exec(url.pathname)?.[1];
   }
   return /^[\w-]{11}$/.test(id || '') ? `https://www.youtube.com/watch?v=${id}` : null;
-}
-
-// Prueba sin cookies y solo recurre a ellas si YouTube bloquea la IP.
-async function descargarAudio(argumentos, dir) {
-  const binario = existsSync(YTDLP) ? YTDLP : 'yt-dlp';
-  try {
-    return await correrYtdlp(['--no-cookies', ...argumentos], TIMEOUT_AUDIO, binario);
-  } catch (e) {
-    if (!BLOQUEO.test(e.message)) throw e;
-    if (!existsSync(COOKIES)) {
-      console.error(`[PLAYAUDIO] YouTube bloqueó la IP y no hay cookies en ${COOKIES}`);
-      throw e;
-    }
-  }
-  // yt-dlp reescribe el archivo de cookies: se le da una copia que se borra con la carpeta.
-  const copia = path.join(dir, 'cookies.txt');
-  await copyFile(COOKIES, copia);
-  try {
-    return await correrYtdlp(['--cookies', copia, ...argumentos], TIMEOUT_AUDIO, binario);
-  } catch (e) {
-    if (BLOQUEO.test(e.message)) console.error('[PLAYAUDIO] YouTube sigue bloqueando con cookies: probablemente caducaron, hay que renovarlas');
-    throw e;
-  }
 }
 
 async function reproducirAudio({ args, reply }) {
@@ -78,18 +49,13 @@ async function reproducirAudio({ args, reply }) {
   reservas++;
   let dir;
   try {
-    const cache = path.join(U.DATA_DIR, 'yt-dlp-cache');
-    await mkdir(cache, { recursive: true, mode: 0o700 });
     dir = await mkdtemp(path.join(U.TMP_DIR, 'playaudio-'));
-    const stdout = await descargarAudio([
-      '--ignore-config', '--no-plugin-dirs', '--no-cookies-from-browser',
-      '--cache-dir', cache, '--js-runtimes', 'node', '--no-playlist', '--no-progress',
-      '--socket-timeout', '12', '--retries', '1', '--extractor-retries', '1',
+    const stdout = await ytdlpYouTube([
       '--match-filter', 'duration <= 2700 & !is_live', '--max-filesize', '50M',
       '-f', 'bestaudio', '-x', '--audio-format', 'mp3', '--audio-quality', '160K',
       '--no-simulate', '--print', 'after_move:%(title)s',
       '-o', path.join(dir, 'audio.%(ext)s'), '--', entrada,
-    ], dir);
+    ], { timeout: TIMEOUT_AUDIO, etiqueta: 'PLAYAUDIO' });
     const audio = path.join(dir, 'audio.mp3');
     const { size } = await stat(audio);
     if (!size || size > MAX_BYTES) throw new Error('Audio fuera del tamaño admitido.');

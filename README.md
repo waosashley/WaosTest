@@ -125,7 +125,7 @@ Todo se configura con variables de entorno. Las claves son opcionales: sin una d
 | `LOLHUMAN_KEY` | `!amongus` |
 | `BOT_DATA_DIR` | Carpeta del estado; por defecto, `.bot-data/` |
 | `BOT_TMP_DIR` | Carpeta temporal, que **se vacía al arrancar** |
-| `YTDLP_BIN` | Ruta de `yt-dlp` para `!playaudio` |
+| `YTDLP_BIN` | Ruta de `yt-dlp` para `!playaudio` y `!mp4` |
 | `YOUTUBE_COOKIES` | Archivo de cookies de YouTube |
 | `APKEDITOR_JAR` | Ruta de APKEditor |
 
@@ -162,7 +162,9 @@ Necesita `tigervnc-standalone-server`, `novnc`, `websockify`, `xfce4`, `xauth`, 
 2. `yt-dlp` sin cookies.
 3. `yt-dlp` con cookies, solo si YouTube bloquea la IP del servidor.
 
-Usa `/opt/yt-dlp-bot/bin/yt-dlp` y, si no existe, el del sistema. Para instalarlo o actualizarlo:
+`!mp4` prueba antes varios servicios externos y, si fallan, usa el mismo `yt-dlp` con las mismas cookies.
+
+Ambos usan `/opt/yt-dlp-bot/bin/yt-dlp` y, si no existe, el del sistema. Para instalarlo o actualizarlo:
 
 ```bash
 python3 -m venv /opt/yt-dlp-bot

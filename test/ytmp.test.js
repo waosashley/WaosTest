@@ -15,31 +15,35 @@ async function cargar(t, consultar, { sinAudio = false, bloqueos = 0, cookies = 
   const errores = [];
   const archivoCookies = path.join(datos, 'cookies-originales.txt');
   if (cookies) await fs.writeFile(archivoCookies, 'original');
-  const module = { exports: {} };
-  const fuente = await fs.readFile(require.resolve('../plugins/ytmp'), 'utf8');
-  vm.runInNewContext(fuente, {
-    module, URL,
-    console: { ...console, error: (...a) => errores.push(a.join(' ')) },
-    process: { env: { YOUTUBE_COOKIES: archivoCookies, YTDLP_BIN: '/no/existe' } },
-    require(id) {
-      if (id === '../lib/stellarwa') return { consultar };
-      if (id === '../lib/http-publico') return { validarUrl };
-      if (id === '../lib/utils') return { DATA_DIR: datos, TMP_DIR: temporal, aPrefijo: texto => texto };
-      if (id === '../lib/media') return { async correrYtdlp(args) {
-        ejecuciones.push(Array.from(args));
-        const i = args.indexOf('--cookies');
-        if (i >= 0) {
-          assert.equal(await fs.readFile(args[i + 1], 'utf8'), 'original');
-          await fs.writeFile(args[i + 1], 'modificado');
-        }
-        if (ejecuciones.length <= bloqueos) throw new Error('[youtube] x: Sign in to confirm you’re not a bot.');
-        if (!sinAudio) await fs.writeFile(args[args.indexOf('-o') + 1].replace('%(ext)s', 'mp3'), 'audio de prueba');
-        return 'Ejemplo / audio\n';
-      } };
-      return require(id);
-    },
-  });
-  return { audio: module.exports.find(p => p.aliases?.includes('playaudio')), datos, temporal, ejecuciones, errores, archivoCookies };
+  const dependencias = {
+    stellarwa: { consultar },
+    'http-publico': { validarUrl },
+    utils: { DATA_DIR: datos, TMP_DIR: temporal, aPrefijo: texto => texto },
+    media: { async correrYtdlp(args) {
+      ejecuciones.push(Array.from(args));
+      const i = args.indexOf('--cookies');
+      if (i >= 0) {
+        assert.equal(await fs.readFile(args[i + 1], 'utf8'), 'original');
+        await fs.writeFile(args[i + 1], 'modificado');
+      }
+      if (ejecuciones.length <= bloqueos) throw new Error('[youtube] x: Sign in to confirm you’re not a bot.');
+      if (!sinAudio) await fs.writeFile(args[args.indexOf('-o') + 1].replace('%(ext)s', 'mp3'), 'audio de prueba');
+      return 'Ejemplo / audio\n';
+    } },
+  };
+  async function cargarModulo(ruta) {
+    const module = { exports: {} };
+    vm.runInNewContext(await fs.readFile(require.resolve(ruta), 'utf8'), {
+      module, URL,
+      console: { ...console, error: (...a) => errores.push(a.join(' ')) },
+      process: { env: { YOUTUBE_COOKIES: archivoCookies, YTDLP_BIN: '/no/existe' } },
+      require: id => dependencias[id.replace(/^(\.\.\/lib|\.)\//, '')] || require(id),
+    });
+    return module.exports;
+  }
+  dependencias.youtube = await cargarModulo('../lib/youtube');
+  const plugins = await cargarModulo('../plugins/ytmp');
+  return { audio: plugins.find(p => p.aliases?.includes('playaudio')), datos, temporal, ejecuciones, errores, archivoCookies };
 }
 
 test('playaudio mantiene Stellarwa como primera opción', async t => {
