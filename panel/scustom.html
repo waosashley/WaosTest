@@ -17,7 +17,8 @@ h1{font-size:clamp(26px,4vw,40px)}h2{font-size:22px}h3{font-size:18px}p{margin:0
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 main{max-width:1180px;margin:auto;padding:14px clamp(12px,3vw,32px) 90px}
-.logo{display:flex;align-items:center;gap:10px;font:700 18px Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;margin-bottom:16px}.logo svg{width:44px}
+.cara{display:block;flex:none}.cara svg{display:block;width:100%}.con-cara .cara{aspect-ratio:1;border-radius:50%;background:#fff var(--cara) center/cover;box-shadow:0 0 0 3px #f0445c}.con-cara .cara svg{display:none}
+.logo{display:flex;align-items:center;gap:10px;font:700 18px Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;margin-bottom:16px}.logo .cara{width:44px}
 input.t,select,textarea{width:100%;background:var(--soft);border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:46px;font-size:16px}
 input.t,select,textarea{font-weight:600}textarea{min-height:88px;resize:vertical;display:block}.f .t,.f textarea,.f select{margin-top:6px}
 .btn{background:var(--main);color:var(--mainInk);font-weight:800;border-radius:14px;min-height:46px;padding:0 20px;white-space:nowrap}
@@ -25,12 +26,12 @@ input.t,select,textarea{font-weight:600}textarea{min-height:88px;resize:vertical
 .head{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}.head p{color:var(--mut);font-weight:600;margin-top:6px}
 .none{color:var(--mut);padding:12px 0 4px;font-weight:600}
 summary{cursor:pointer;font-weight:800;padding:8px 0}
-.fin{min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center}.fin .card{max-width:440px;padding:32px}.fin svg{width:150px}.fin p{margin-top:12px;font-weight:600}
+.fin{min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center}.fin .card{max-width:440px;padding:32px}.fin .cara{margin:0 auto 14px;width:150px}.fin p{margin-top:12px;font-weight:600}
 /*EDITOR_CSS*/
 </style>
 </head>
 <body>
-<main><div class="logo"><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#bow"/></svg>Editor de stickers</div><div id="sc"><p class="none">Abriendo tu editor…</p></div></main>
+<main><div class="logo"><span class="cara" aria-hidden="true"><svg viewBox="0 0 400 300"><use href="#bow"/></svg></span>Editor de stickers</div><div id="sc"><p class="none">Abriendo tu editor…</p></div></main>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0445c"/><stop offset="1" stop-color="#c91f43"/></linearGradient>
 <g id="bow"><path fill="#a9143a" d="M188 170C172 220 132 262 100 288l54-6 16 20c22-40 36-84 40-126ZM212 170c16 50 56 92 88 118l-54-6-16 20c-22-40-36-84-40-126Z"/>
@@ -39,9 +40,11 @@ summary{cursor:pointer;font-weight:800;padding:8px 0}
 <path fill="#ff8f98" d="M44 72c20-24 66-8 98 16C104 74 70 70 44 72ZM356 72c-20-24-66-8-98 16 38-14 72-18 98-16Z"/>
 <rect x="166" y="108" width="68" height="84" rx="26" fill="#e2314f"/><path fill="#ff8f98" d="M180 126c6-10 22-12 34-8-14 2-24 8-28 20Z"/></g></defs></svg>
 <script>
+// Logo: un personaje al azar; mientras carga (o si falla) se ve el moño. Nivel 1: ya con la sesión, también salen los stickers creados
+const cara=(()=>{let hecho=-1;return async nivel=>{if(nivel<=hecho)return;hecho=nivel;const r=await fetch('logo',{headers:{'X-Auto':'1'}}).catch(()=>null);if(!r?.ok)return;const h=document.documentElement;h.style.setProperty('--cara',`url(${URL.createObjectURL(await r.blob())})`);h.classList.add('con-cara')}})();
 /*EDITOR_JS*/
 (async () => {
-  const fin = (t, m) => { document.querySelector('main').outerHTML = `<div class="fin"><section class="card" style="background:var(--card);border-radius:22px"><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#bow"/></svg><h1></h1><p></p></section></div>`; document.querySelector('h1').textContent = t; document.querySelector('.fin p').textContent = m; };
+  const fin = (t, m) => { cara(0); document.querySelector('main').outerHTML = `<div class="fin"><section class="card" style="background:var(--card);border-radius:22px"><span class="cara" aria-hidden="true"><svg viewBox="0 0 400 300"><use href="#bow"/></svg></span><h1></h1><p></p></section></div>`; document.querySelector('h1').textContent = t; document.querySelector('.fin p').textContent = m; };
   const cerrado = () => fin('Editor cerrado', 'Tus stickers están guardados. Escribe !scustom en el grupo y te llega otro enlace.');
   addEventListener('hashchange', () => { if (location.hash.startsWith('#clave=')) location.reload(); });
   addEventListener('beforeunload', e => { if (Editor.sucio()) e.preventDefault(); });
@@ -55,6 +58,7 @@ summary{cursor:pointer;font-weight:800;padding:8px 0}
       if (!dentro?.ok) return fin('Este enlace ya no sirve', `${(await r?.json().catch(() => ({})))?.error || 'No hay conexión con el bot.'} Escribe !scustom en el grupo y te llega otro.`);
     }
   }
+  cara(1);
   Editor.montar(document.getElementById('sc'), { fin: cerrado });
 })();
 </script>
