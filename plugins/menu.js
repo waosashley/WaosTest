@@ -251,7 +251,7 @@ const CATEGORIES = [
     ['!pclub <mensaje>', 'Habla con el elenco de The P-Club o pregunta por la serie; también ven la foto a la que respondas (!pclub on para activarla, solo owners)'],
     ['!pclub escena <idea>', 'El elenco de The P-Club improvisa un mini episodio con tu idea'],
     ['!pclub modo solo|grupo|unificado', 'En tus charlas con The P-Club contesta un solo personaje, los demás también se meten, o hablan todos en un solo audio'],
-    ['!pclub limit <número>', 'Máximo de palabras en cada respuesta de The P-Club y en las voces del elenco (!saori, !vanny...) en el grupo, de 5 a 300 (solo owners; !pclub limit off lo quita)'],
+    ['!pclub limit <número>', 'Máximo de palabras en cada respuesta de The P-Club y en las voces del elenco (!saori, !vanny...) en el grupo, de 5 a 300 (solo owners, y a ellos no les afecta; !pclub limit off lo quita)'],
     ['!pclub elenco', 'Personajes de The P-Club disponibles y cuáles tienen voz'],
     ['!pclub audio on|off', 'El elenco de The P-Club contesta con notas de voz (solo owners; la dueña y los owners siempre lo tienen con audio)'],
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],

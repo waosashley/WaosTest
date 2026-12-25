@@ -16,7 +16,7 @@ const AYUDA = [
   '*!pclub reset* — olvida la conversación del grupo (admins); se hace solo cada día a las 3:00 a. m.',
   '*!pclub on* / *!pclub off* — activa o apaga la IA en el grupo (owners)',
   'La dueña y los owners pueden usarlo siempre y con audio, aunque esté apagado en el grupo.',
-  '*!pclub limit <número>* — máximo de palabras por respuesta en el grupo, y también en !saori, !vanny y las demás voces del elenco; *!pclub limit off* lo quita (owners)',
+  '*!pclub limit <número>* — máximo de palabras por respuesta en el grupo, y también en !saori, !vanny y las demás voces del elenco; *!pclub limit off* lo quita (lo ponen los owners; a ellos y a la dueña no les afecta)',
   '*!pclub audio on* / *!pclub audio off* — contesta con las voces de los personajes; quien no tenga voz contesta por escrito (owners)',
 ].join('\n');
 
@@ -84,7 +84,7 @@ module.exports = {
       if (!U.isBotOwner(senderJid, senderPn)) return responder('🔒 Solo los owners y VIP pueden cambiar el límite de palabras.');
       if (limite[1] !== 'off' && (n < min || n > max)) return responder(`⚠️ Ese número no vale. ${uso}`);
       PClub.cambiarLimite(groupJid, n);
-      return responder(n ? `📏 Listo: cada respuesta de The P-Club tendrá como máximo *${n}* palabras en este grupo, y lo mismo los textos de !saori, !vanny y las demás voces del elenco. Las escenas no cambian.` : '✅ Límite quitado: vuelven a contestar como siempre.');
+      return responder(n ? `📏 Listo: cada respuesta de The P-Club tendrá como máximo *${n}* palabras en este grupo, y lo mismo los textos de !saori, !vanny y las demás voces del elenco. Las escenas no cambian, y a la dueña y los owners no les afecta.` : '✅ Límite quitado: vuelven a contestar como siempre.');
     }
     // Cada persona elige cómo son sus charlas, así que puede cambiarlo cualquiera
     const modo = sub.match(/^(?:modo(?: (solo|grupo|unificado))?|(solo|grupo|unificado))$/);
