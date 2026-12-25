@@ -10,7 +10,7 @@ const FOUNDER = [
   ['!panel', 'Abre la página web para configurar el bot y ver sus analíticas (enlace por privado; !panel stop la cierra; ni los testers pueden usarla)'],
   ['!dominio <subdominio> <token>', 'Pone una dirección fija de DuckDNS a !panel, !administracion y !scustom (por privado; !dominio explica cómo, !dominio off la quita)'],
   ['!vnc start / stop', 'Abre o cierra el escritorio del servidor en el navegador (enlace por privado, 1 h; ni los testers pueden usarlo)'],
-  ['!fishaudio free / paid', 'Elige si !teto, !sayori, !monika, !vladimita, !natasha, !monica, !yasuri, !saori, !vanny, !misi, !pena, !penaandina, !luismiguela, !papitas, !adefesia y !loquendo usan el modelo gratuito o el de pago de Fish Audio (sin nada: muestra el modo actual)'],
+  ['!fishaudio free / auto / paid', 'Elige si !teto, !sayori, !monika, !vladimita, !natasha, !monica, !yasuri, !saori, !vanny, !misi, !pena, !penaandina, !luismiguela, !papitas, !adefesia, !loquendo y !pclub audio usan el modelo gratuito de Fish Audio, el de pago o el automático: gratis y, si llega a su tope, de pago, con aviso a la dueña (sin nada: muestra el modo actual)'],
   ['!setprefix <símbolo>', 'Cambia el prefijo de los comandos (ej. !setprefix #)'],
   ['!setbotname <nombre>', 'Cambia el nombre del bot que sale en el menú (alias !name)'],
   ['!tester add @usuario [tiempo]', 'Da acceso a todos los comandos, incluido el servidor (solo la dueña principal)'],
