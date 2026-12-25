@@ -588,7 +588,7 @@ async function startBot() {
         try { await IA.responderCita({ sock, groupJid, senderJid, texto: text, reply, citada }); }
         catch (e) { console.error('[IA-CITA]', e.message); }
       } else if (PClub.esRespuesta(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt) && !U.blockedCmds[groupJid]?.includes('pclub')) {
-        const reply = content => sock.sendMessage(groupJid, content, { quoted: msg });
+        const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
         PClub.responderCita({ sock, groupJid, senderJid, texto: text, reply }).catch(e => console.error('[PCLUB-CITA]', e.message));
       }
       return;

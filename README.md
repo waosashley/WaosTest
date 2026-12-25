@@ -40,7 +40,7 @@ Responde a una imagen, un vídeo o un sticker con el nombre del personaje y tu t
 
 ```text
 !ashppie hola a todos
-!saori    !cloe    !kenia    !mkenia    !punky    !veronica
+!saoristicker    !cloe    !kenia    !mkenia    !punky    !veronica
 ```
 
 Con `!stickercustom plantilla` recibes la plantilla para dibujar el tuyo, y con `!stickercustom add <nombre>` lo guardas como comando.
@@ -120,7 +120,7 @@ Todo se configura con variables de entorno. Las claves son opcionales: sin una d
 | `PAIRING_NUMBER` | Vincular con código en lugar de QR |
 | `STELLARWA_KEY` | Descargas, búsquedas, IA y detector +18 ([Stellarwa](https://api.stellarwa.xyz)) |
 | `DEEPSEEK_API_KEY` | `!ia2`, `!pclub`, roleplay y la emoción de `!teto` |
-| `FISH_API_KEY` | Voces de `!sayori`, `!monika`, `!vladimita`, `!natasha`, `!monica`, `!yasuri`, `!pclub audio` y `!teto` ([Fish Audio](https://fish.audio)); sin ella `!teto` usa la voz UTAU local |
+| `FISH_API_KEY` | Voces de `!sayori`, `!monika`, `!vladimita`, `!natasha`, `!monica`, `!yasuri`, `!saori`, `!pclub audio` y `!teto` ([Fish Audio](https://fish.audio)); sin ella `!teto` usa la voz UTAU local |
 | `RAWG_API_KEY` | Videojuegos del gacha |
 | `LOLHUMAN_KEY` | `!amongus` |
 | `BOT_DATA_DIR` | Carpeta del estado; por defecto, `.bot-data/` |
