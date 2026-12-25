@@ -264,3 +264,45 @@ test('pide evitar los chistes gastados, salvo que se pregunte por ellos', () => 
   const siempre = PClub.gastados([], 'Monica, ¿por qué votar por ti?', () => 0.9);
   assert.deepEqual(siempre, [plata, 'los mangos', 'la rotoscopia']);
 });
+
+test('al responder a un mensaje del elenco sigue hablando quien lo dijo', async () => {
+  const g = 'citas@g.us';
+  PClub.cambiarActivo(g, true);
+  PClub.cambiarAudio(g, true);
+  let n = 0;
+  let entrada;
+  let ultimos;
+  const pedir = async (texto, salida, cita, via = 'responder') => {
+    ultimos = [];
+    const msg = { message: { extendedTextMessage: { text: texto, contextInfo: cita && { stanzaId: cita, participant: 'bot@s.whatsapp.net', quotedMessage: { audioMessage: {} } } } } };
+    await PClub[via]({
+      sock, msg, groupJid: g, senderJid: `${100 + n}@s.whatsapp.net`, texto, sintetizar: async p => Buffer.from(p.personaje),
+      ia: async (_, e) => { entrada = JSON.parse(e); return salida; },
+      reply: async m => { const id = `cita${n++}`; ultimos.push({ id, voz: m.audio && String(m.audio) }); return { key: { id } }; },
+    });
+    return ultimos;
+  };
+  const varias = 'Monica: a\nLuis Miguela: b\nSaori: c';
+  const [audio] = await pedir('Luis Miguela ¿cómo estás?', 'Luis Miguela: Regia.');
+
+  assert.deepEqual((await pedir('¿y por qué?', varias, audio.id, 'responderCita')).map(m => m.voz), ['Luis Miguela']);
+  assert.deepEqual(entrada.responden, ['Luis Miguela']);
+  assert.deepEqual(entrada.responde_a, { autor: 'Luis Miguela', mensaje: '*Luis Miguela:* Regia.' });
+
+  // Nombrar a otra puede ser hablarle o ser el tema: decide la IA, pero solo entre ellas dos
+  assert.deepEqual((await pedir('¿qué piensas de Saori?', varias, audio.id)).map(m => m.voz), ['Luis Miguela', 'Saori']);
+  assert.deepEqual(entrada.citan_a, ['Luis Miguela']);
+  assert.deepEqual((await pedir('Saori ¿y tú?', varias, audio.id)).map(m => m.voz), ['Saori']);
+  assert.equal((await pedir('¿qué opinan todas?', varias, audio.id)).length, 3);
+
+  const [, segunda] = await pedir('¿qué hacen?', varias);
+  await pedir('¿en serio?', varias, segunda.id);
+  assert.deepEqual(entrada.responden, ['Luis Miguela']);
+  assert.equal((await pedir('hola', varias, 'ajeno')).length, 3);
+});
+
+test('fuera de las escenas no quedan etiquetas ni nombres a mitad de línea', () => {
+  assert.equal(PClub.limpiarChat('*Luis Miguela:* [normal] Che. *Luis Miguela:* [enojada, encima] ¡No! [riendo] Bueno.'),
+    '*Luis Miguela:* Che.\n*Luis Miguela:* ¡No! Bueno.');
+  assert.equal(PClub.limpiarChat('*Saori:* Hola *ojo:* mira [1]'), '*Saori:* Hola *ojo:* mira [1]');
+});
