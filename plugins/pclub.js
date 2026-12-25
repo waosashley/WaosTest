@@ -8,6 +8,7 @@ const AYUDA = [
   '*!pclub saori <mensaje>* — te contesta ese personaje',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
+  'También ven fotos: responde a una con *!pclub <mensaje>* o envíala con el comando en el pie de foto.',
   '*!pclub reset* — olvida la conversación del grupo (admins)',
   '*!pclub on* / *!pclub off* — activa o apaga la IA en el grupo (owners)',
   '*!pclub audio on* / *!pclub audio off* — contesta con las voces de los personajes; quien no tenga voz contesta por escrito (owners)',
@@ -39,7 +40,7 @@ module.exports = {
   run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const responder = texto => reply({ text: U.aPrefijo(texto) });
     if (!groupJid?.endsWith('@g.us')) return responder('❌ !pclub solo funciona en grupos.');
-    const texto = args.join(' ').trim();
+    const texto = args.join(' ').trim() || (PClub.imagenDe(msg) ? '¿Qué opinan de esta foto?' : '');
     const sub = texto.toLowerCase();
     if (!sub || sub === 'help') return responder(AYUDA);
     if (sub === 'elenco') return responder(elenco(groupJid));

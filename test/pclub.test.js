@@ -139,3 +139,29 @@ test('tiene en cuenta el texto del mensaje citado y lo recuerda', async () => {
   await preguntar(undefined);
   assert.equal(entradas[2].responde_a, undefined);
 });
+
+test('mira la foto enviada o citada, pero no las de ver una vez', async () => {
+  const g = 'foto@g.us';
+  PClub.cambiarActivo(g, true);
+  const llamadas = [];
+  const textos = [];
+  const citada = quotedMessage => ({ message: { extendedTextMessage: { text: 'x', contextInfo: { stanzaId: 'f', participant: '9@s.whatsapp.net', quotedMessage } } } });
+  const enviar = msg => PClub.responder({
+    sock, msg, groupJid: g, senderJid: '7@s.whatsapp.net', texto: '¿qué ves?', preparar: async m => Buffer.from(m.url),
+    ia: async (_, e, imagen) => { llamadas.push({ e: JSON.parse(e), imagen: imagen && String(imagen) }); return 'Saori: ¡Un mango!'; },
+    reply: async m => { textos.push(m.text); return { key: { id: 'foto1' } }; },
+  });
+  await enviar({ message: { imageMessage: { url: 'directa' } } });
+  await enviar(citada({ ephemeralMessage: { message: { imageMessage: { url: 'citada', caption: 'mi perro' } } } }));
+  await enviar(citada({ conversation: 'hola' }));
+  assert.deepEqual(llamadas.map(l => l.imagen || null), ['directa', 'citada', null]);
+  assert.equal(llamadas[1].e.responde_a.mensaje, 'mi perro');
+  assert.equal(llamadas[2].e.conversacion[0].imagen, true);
+  assert.doesNotMatch(JSON.stringify(llamadas[2].e), /directa/);
+
+  for (const m of [{ viewOnceMessageV2: { message: { imageMessage: { url: 'x' } } } }, { imageMessage: { url: 'x', viewOnce: true } }, { ephemeralMessage: { message: { viewOnceMessage: { message: { imageMessage: { url: 'x' } } } } } }]) {
+    await enviar(citada(m));
+    assert.match(textos.at(-1), /ver una vez/);
+  }
+  assert.equal(llamadas.length, 3);
+});

@@ -581,6 +581,9 @@ async function startBot() {
 
     const esRespuestaMenu = !!commandText;
     if (!commandText && U.esComando(text)) commandText = U.normalizarComando(text);
+    // Pie de foto: de momento solo lo entiende !pclub
+    const pie = !commandText && U.normalizarComando(msg.message.imageMessage?.caption || msg.message.ephemeralMessage?.message?.imageMessage?.caption);
+    if (pie && partesComando(pie, U.getPrefix())?.command === 'pclub') commandText = pie;
     if (!commandText) {
       const citada = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
       if (groupJid?.endsWith('@g.us') && IA.esRespuestaIA(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt)) {
