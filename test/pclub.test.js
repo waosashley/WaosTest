@@ -17,6 +17,12 @@ test('reconoce el personaje pedido y da formato de WhatsApp', () => {
   assert.equal(PClub.personajeDe('hola saori'), null);
   assert.equal(PClub.personajeDe('Mónica, Yasuri: hola'), null);
   assert.equal(PClub.personajeDe('saori y monica hola'), null);
+  assert.equal(PClub.personajeDe('Luis Miguela, hola'), 'Luis Miguela');
+  assert.equal(PClub.personajeDe('la kiosquera hola'), 'Kiosquera');
+  assert.equal(PClub.personajeDe('saori y luis miguela hola'), null);
+  assert.equal(PClub.personajeDe('luis miguela y saori hola'), null);
+  assert.equal(PClub.personajeDe('papitas'), 'Papitas');
+  assert.equal(PClub.formatear('Mónica: a\n**La kiosquera:** b\nYuri: c'), '*Monica:* a\n*Kiosquera:* b\nYuri: c');
   assert.equal(PClub.formatear('Saori: ¡Hola!\n**Pe-Na:** Oe\n**Monica**: Voten\nLuis Miguela: No\nNota: algo'),
     '*Saori:* ¡Hola!\n*Pe-Na:* Oe\n*Monica:* Voten\n*Luis Miguela:* No\nNota: algo');
 });
@@ -104,4 +110,14 @@ test('en modo audio manda una nota de voz por personaje y escribe lo que no tien
   salida = 'Dejo el juego un momento.\n\n¿Estás a salvo?';
   await PClub.responder(ctx);
   assert.deepEqual(enviados, [{ text: salida }]);
+});
+
+test('!pclub elenco separa a quienes tienen voz, aunque la IA esté apagada', async () => {
+  let texto;
+  await plugin.run({ sock, groupJid: 'elenco@g.us', senderJid: '5@s.whatsapp.net', args: ['Elenco'], reply: async m => { texto = m.text; } });
+  const [conVoz, sinVoz] = texto.split('Solo por escrito');
+  for (const c of ['monica', 'saori', 'yasuri', 'natasha', 'vladimita', 'vanny', 'misi', 'pena', 'luismiguela', 'papitas']) assert.match(conVoz, new RegExp(`!${c} <texto>`));
+  assert.match(sinVoz, /Kiosquera/);
+  assert.match(sinVoz, /apagada/);
+  assert.ok(Object.keys(PClub.VOCES).every(n => PClub.PERSONAJES[n]));
 });
