@@ -221,3 +221,34 @@ test('limpia las acotaciones de las escenas', () => {
   assert.equal(PClub.limpiarEscena(escena, false), '🎬 *Robo*\n*Vanny:* ¡Mi plan!\n_(Suena un trueno.)_\n*Misi:* Sí. ¿Y ahora?');
   assert.doesNotMatch(PClub.limpiarEscena(escena, true), /trueno/);
 });
+
+test('la escena con voz sale en un solo audio y las voces se pisan donde toca', async () => {
+  const { colocar, RATE } = require('../lib/escena-audio');
+  const guion = PClub.leerGuion('🎬 *Noche 5*\n*Monica:* [asustada, encima] ¿Oyeron?\n*Natacha:* [enojada, encima] ¡La puerta!\n*Saori:* Manguito');
+  assert.equal(guion.titulo, 'Noche 5');
+  assert.deepEqual(guion.replicas.map(r => [r.emocion, r.union]), [['asustada', undefined], ['enojada', 'encima'], [undefined, undefined]]);
+  assert.doesNotMatch(guion.texto, /\[/);
+
+  const l = 2 * RATE;
+  const { inicios, total } = colocar([{ largo: l }, { largo: l, union: 'encima' }, { largo: l }, { largo: l, union: 'juntas' }]);
+  assert.ok(inicios[1] > inicios[0] && inicios[1] < l);
+  assert.ok(inicios[2] > inicios[1] + l);
+  assert.ok(inicios[3] - inicios[2] < RATE / 5);
+  assert.equal(total, inicios[3] + l);
+
+  const enviar = async falla => {
+    const enviados = [];
+    await PClub.enviarEscena(guion, {
+      groupJid: 'e@g.us', senderJid: '1@s.whatsapp.net', reply: async (m, o) => { enviados.push([m, o]); return {}; },
+      sintetizar: async r => (falla.includes(r.personaje) ? null : Buffer.from(r.personaje)),
+      mezclar: async voces => Buffer.from(String(voces.length)),
+    });
+    return enviados;
+  };
+  const bien = await enviar([]);
+  assert.equal(bien.length, 1);
+  assert.equal(String(bien[0][0].audio), '3');
+  assert.match(bien[0][1].quoted.message.conversation, /Noche 5\nMonica, Natacha, Saori/);
+  assert.equal((await enviar(['Saori']))[1][0].text, guion.texto);
+  assert.deepEqual((await enviar(['Monica', 'Natacha', 'Saori'])).map(([m]) => Object.keys(m)), [['text']]);
+});

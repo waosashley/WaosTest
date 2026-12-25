@@ -6,7 +6,7 @@ const AYUDA = [
   '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
   '*!pclub saori <mensaje>* — te contesta solo ese personaje; también con dos: *!pclub vanny y misi <mensaje>*',
-  '*!pclub escena <idea>* — improvisan un mini episodio',
+  '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
   'También ven fotos: responde a una con *!pclub <mensaje>* o envíala con el comando en el pie de foto.',
