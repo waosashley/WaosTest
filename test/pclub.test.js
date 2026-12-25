@@ -332,3 +332,36 @@ test('cada día a las 3:00 de Bogotá olvida todos los grupos, sin perder quién
   }
   assert.equal(PClub.reinicioDiario(hora('2030-01-14T10:00')), true); // estuvo apagado varios días
 });
+
+test('cada persona elige si los demás personajes se meten en su charla', async () => {
+  const plugin = require('../plugins/pclub');
+  const g = 'modos@g.us';
+  PClub.cambiarActivo(g, true);
+  const textos = [];
+  const comando = (args, senderJid) => plugin.run({ sock, groupJid: g, senderJid, args: args.split(' '), reply: async m => { textos.push(m.text); } });
+  let entrada;
+  const pedir = async (senderJid, texto) => {
+    let salida;
+    await PClub.responder({
+      sock, groupJid: g, senderJid, texto, ia: async (_, e) => { entrada = JSON.parse(e); return 'Vanny: ¿Sí o no, Misi?\nMisi: Sí.'; },
+      reply: async m => { salida = m.text; return { key: { id: 'mo1' } }; },
+    });
+    return salida;
+  };
+  const [ana, eva] = ['11@s.whatsapp.net', '22@s.whatsapp.net'];
+  assert.doesNotMatch(await pedir(ana, 'Vanny hola'), /Misi:/);
+  assert.deepEqual([entrada.responden, entrada.charla], [['Vanny'], undefined]);
+
+  await comando('modo grupo', ana);
+  assert.match(textos.at(-1), /grupo/);
+  assert.match(await pedir(ana, 'Vanny hola'), /\*Misi:\*/);
+  assert.deepEqual([entrada.responden, entrada.charla, entrada.principales], [undefined, 'grupo', ['Vanny']]);
+  assert.doesNotMatch(await pedir(eva, 'Vanny hola'), /Misi:/);
+
+  PClub.olvidar(g);
+  assert.equal(PClub.enGrupo(g, ana), true);
+  await comando('modo', ana);
+  assert.match(textos.at(-1), /Tu modo: \*grupo/);
+  await comando('solo', ana);
+  assert.equal(PClub.enGrupo(g, ana), false);
+});
