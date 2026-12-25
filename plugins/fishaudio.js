@@ -1,9 +1,9 @@
 const U = require('../lib/utils');
 const Fish = require('../lib/fishaudio');
 
-const NOMBRES = { free: '🆓 gratuito', paid: '💳 de pago (gasta tu saldo)' };
+const NOMBRES = { free: '🆓 gratuito', auto: '🔁 automático (gratis y, si llega a su límite, de pago)', paid: '💳 de pago (gasta tu saldo)' };
 
-// Solo la dueña principal. Elige el modelo gratuito o el de pago de Fish Audio.
+// Solo la dueña principal. Elige el modelo gratuito, el de pago o el automático de Fish Audio.
 module.exports = {
   name: 'fishaudio',
   privado: true,
@@ -18,7 +18,7 @@ module.exports = {
       `🐟 Fish Audio: modo ${NOMBRES[Fish.modoActual()]}`,
       `🔑 Clave: ${Fish.hayClave() ? 'configurada' : 'falta FISH_API_KEY en el servidor'}`,
       '',
-      'Uso: *!fishaudio free* o *!fishaudio paid*',
+      'Uso: *!fishaudio free*, *!fishaudio auto* o *!fishaudio paid*',
     ].join('\n')) });
   },
 };

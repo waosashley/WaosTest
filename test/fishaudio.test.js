@@ -90,3 +90,49 @@ test('!loquendo usa la voz de Loquendo y, si Fish Audio falla o no hay clave, la
   assert.deepEqual([fetch.mock.callCount(), respaldo.mock.callCount()], [2, 2]);
   assert.match((await usar('...')).text, /Uso/);
 });
+
+test('!fishaudio auto: gratis; en el tope pasa al de pago, avisa una vez a la dueña y luego vuelve al gratis', async t => {
+  const Fish = require('../lib/fishaudio');
+  process.env.FISH_API_KEY = 'secreta';
+  t.mock.method(U, 'esPrincipalReal', () => true);
+  await plugin.run({ args: ['auto'], senderJid: '1', reply: async () => {} });
+  assert.equal(modoActual(), 'auto');
+  const avisos = [];
+  const sock = { onWhatsApp: async n => (n.length === 12 ? [{ exists: true, jid: `${n}@s.whatsapp.net` }] : []), sendMessage: async (jid, m) => { avisos.push([jid, m.text]); } };
+  Fish.preparar(() => sock);
+  t.after(() => { delete process.env.FISH_API_KEY; Fish.cambiarModo('free'); Fish.preparar(() => null); });
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(U, 'listarPrincipal', () => ['11111111111111', '222222222222']); // LID y teléfono
+  let ahora = Date.now() + 1e10, gratis = 'ok', saldo = true, modelos = [];
+  t.mock.method(Date, 'now', () => ahora);
+  t.mock.method(globalThis, 'fetch', async (_u, { headers: { model } }) => {
+    modelos.push(model);
+    if (model === 's3-pro-free' && gratis !== 'ok') return Response.json({}, { status: gratis === 'caido' ? 500 : 429, headers: gratis === 'aLaVez' ? { 'x-fish-error-code': 'concurrency_exceeded' } : {} });
+    return model === 's3-pro' && !saldo ? Response.json({}, { status: 402 }) : new Response('RIFF');
+  });
+  const usar = async () => { modelos = []; const r = await fishTTS('hola', { voz: 'v' }).then(() => 'ok', e => e.message); await new Promise(setImmediate); return [r, ...modelos]; };
+  const F = 's3-pro-free', P = 's3-pro', hora = 61 * 60 * 1000;
+
+  assert.deepEqual(await usar(), ['ok', F]);
+  for (gratis of ['aLaVez', 'caido']) assert.deepEqual((await usar()).slice(1), [F], `${gratis}: no es el tope, no gasta saldo`);
+  assert.equal(avisos.length, 0);
+  gratis = 'tope';
+  assert.deepEqual(await usar(), ['ok', F, P]);
+  assert.deepEqual(await usar(), ['ok', P], 'no insiste con el gratis');
+  assert.equal(avisos.length, 1);
+  assert.equal(avisos[0][0], '222222222222@s.whatsapp.net');
+  assert.match(avisos[0][1], /de pago\* \(gasta/);
+  ahora += hora;
+  assert.deepEqual(await usar(), ['ok', F, P]);
+  assert.equal(avisos.length, 1, 'un aviso al día');
+  ahora += 24 * hora;
+  saldo = false;
+  assert.match((await usar())[0], /no tiene saldo/);
+  assert.match(avisos[1][1], /no funcionó: la cuenta de Fish Audio no tiene saldo/);
+  Fish.cambiarModo('free');
+  assert.deepEqual((await usar()).slice(1), [F], 'en free nunca paga');
+  Fish.cambiarModo('auto');
+  gratis = 'ok';
+  ahora += hora;
+  assert.deepEqual(await usar(), ['ok', F]);
+});
