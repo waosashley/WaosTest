@@ -69,6 +69,7 @@ const CATEGORIES = [
     ['!tovideo', 'Convierte un sticker en vídeo MP4; si tiene sonido, lo incluye completo (responde al sticker)'],
     ['!tomp4', 'Igual que !tovideo: envía el sticker como vídeo MP4 y con su audio si lo tiene (responde al sticker)'],
     ['!s', 'Convierte una imagen, vídeo/GIF (máx. 10 s) o sticker en sticker (responde al archivo)'],
+    ['!lottie', 'Convierte una animación Lottie en sticker animado: responde a un archivo .json, .lottie o .tgs, o !lottie <enlace directo>'],
     ['!sa', 'Sticker con sonido (audio + foto/video/sticker)'],
     ['!sav', 'Sticker con el audio de un video'],
   ] },
