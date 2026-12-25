@@ -306,3 +306,29 @@ test('fuera de las escenas no quedan etiquetas ni nombres a mitad de línea', ()
     '*Luis Miguela:* Che.\n*Luis Miguela:* ¡No! Bueno.');
   assert.equal(PClub.limpiarChat('*Saori:* Hola *ojo:* mira [1]'), '*Saori:* Hola *ojo:* mira [1]');
 });
+
+test('cada día a las 3:00 de Bogotá olvida todos los grupos, sin perder quién habló', async () => {
+  const hora = t => Date.parse(`${t}:00-05:00`);
+  let entrada;
+  const pedir = (g, texto, id, cita) => PClub.responder({
+    sock, groupJid: g, senderJid: '5@s.whatsapp.net', texto,
+    msg: { message: { extendedTextMessage: { text: texto, contextInfo: cita && { stanzaId: cita, participant: 'b@s.whatsapp.net', quotedMessage: { audioMessage: {} } } } } },
+    ia: async (_, e) => { entrada = JSON.parse(e); return 'Misi: Sí.'; }, reply: async () => ({ key: { id } }),
+  });
+  PClub.reinicioDiario(hora('2030-01-10T12:00'));
+  for (const g of ['r1@g.us', 'r2@g.us']) { PClub.cambiarActivo(g, true); await pedir(g, 'hola', `${g}-a`); }
+
+  assert.equal(PClub.reinicioDiario(hora('2030-01-11T02:59')), false);
+  await pedir('r1@g.us', 'hola', 'r-b');
+  assert.equal(entrada.conversacion.length, 1);
+  assert.equal(PClub.reinicioDiario(hora('2030-01-11T03:00')), true);
+  assert.equal(PClub.reinicioDiario(hora('2030-01-11T03:01')), false);
+  for (const g of ['r1@g.us', 'r2@g.us']) {
+    assert.equal(PClub.activo(g), true);
+    await pedir(g, '¿y eso?', `${g}-c`, `${g}-a`);
+    assert.equal(entrada.conversacion.length, 0);
+    assert.deepEqual(entrada.responden, ['Misi']);
+    assert.equal(entrada.responde_a, undefined);
+  }
+  assert.equal(PClub.reinicioDiario(hora('2030-01-14T10:00')), true); // estuvo apagado varios días
+});
