@@ -173,10 +173,11 @@ Desde ahí se puede expulsar, silenciar, advertir, dar o quitar admin, añadir g
 
 Contra la suplantación:
 
-- El enlace llega en el grupo cifrado solo para quien lo pidió, sirve una vez y caduca en 10 minutos.
-- Abrirlo no basta: la página muestra un código que hay que escribir con `!administracion <código>` desde la misma cuenta de WhatsApp. Hasta entonces no enseña ningún dato.
+- El enlace llega en el grupo cifrado solo para quien lo pidió, caduca en 10 minutos y deja de servir en cuanto se confirma una página.
+- Abrirlo no basta: la página muestra un código que hay que escribir con `!administracion <código>` desde la misma cuenta de WhatsApp. Hasta entonces no enseña ningún dato. Al confirmarla se cierra cualquier otra página de esa persona.
 - Antes de cada lectura y de cada cambio se pregunta a WhatsApp si esa cuenta sigue siendo admin. Si WhatsApp no contesta, no se permite.
 - Cada acción queda en un registro que ven todos los admins, con el final del número de quien la hizo.
+- Los pasos de cada intento salen en el registro de PM2 (`[ADMINISTRACION]`), sin enlaces ni códigos.
 - `!administracion salir` cierra la página al momento. También se cierra tras 30 minutos sin uso o a las 3 horas.
 
 > [!WARNING]
