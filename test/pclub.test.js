@@ -121,3 +121,21 @@ test('!pclub elenco separa a quienes tienen voz, aunque la IA esté apagada', as
   assert.match(sinVoz, /apagada/);
   assert.ok(Object.keys(PClub.VOCES).every(n => PClub.PERSONAJES[n]));
 });
+
+test('tiene en cuenta el texto del mensaje citado y lo recuerda', async () => {
+  const g = 'cita@g.us';
+  PClub.cambiarActivo(g, true);
+  const entradas = [];
+  const cita = quotedMessage => ({ message: { extendedTextMessage: { text: 'x', contextInfo: { stanzaId: 'ajeno', participant: '9@s.whatsapp.net', quotedMessage } } } });
+  const preguntar = msg => PClub.responder({
+    sock, msg, groupJid: g, senderJid: '6@s.whatsapp.net', texto: '¿qué opinas?',
+    ia: async (_, e) => { entradas.push(JSON.parse(e)); return 'Yasuri: No.'; }, reply: async () => ({ key: { id: 'cita1' } }),
+  });
+  await preguntar(cita({ ephemeralMessage: { message: { conversation: 'me robaron el pan' } } }));
+  assert.deepEqual(entradas[0].responde_a, { autor: 'Alguien del grupo', mensaje: 'me robaron el pan' });
+  await preguntar(cita({ audioMessage: {} }));
+  assert.equal(entradas[1].responde_a, undefined);
+  assert.equal(entradas[1].conversacion[0].responde_a.mensaje, 'me robaron el pan');
+  await preguntar(undefined);
+  assert.equal(entradas[2].responde_a, undefined);
+});
