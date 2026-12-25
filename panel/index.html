@@ -23,7 +23,8 @@ button{cursor:pointer;border:0;background:none}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 .side{background:var(--side);color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
-.logo{display:flex;align-items:center;gap:10px;font:600 21px Fredoka,Nunito,sans-serif;padding:0 8px 18px}.logo svg{width:46px}
+.cara{display:block;flex:none}.cara svg{display:block;width:100%}.con-cara .cara{aspect-ratio:1;border-radius:50%;background:#fff var(--cara) center/cover;box-shadow:0 0 0 3px #f0445c}.con-cara .cara svg{display:none}
+.logo{display:flex;align-items:center;gap:10px;font:600 21px Fredoka,Nunito,sans-serif;padding:0 8px 18px}.logo .cara{width:46px}
 nav{display:grid;gap:4px}
 nav button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 14px;border-radius:14px;font-weight:700;color:#fff;text-align:start}
 nav button:not([aria-current]):hover{background:#ffffff24}nav [aria-current]{background:var(--sideOn);color:var(--sideOnInk)}
@@ -35,7 +36,7 @@ main{padding:20px clamp(16px,3vw,36px) 120px;max-width:1240px;width:100%}
 .hits button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:start;padding:11px 14px;border-radius:11px;font-weight:700}.hits button:hover{background:var(--soft)}.hits span{color:var(--mut);font-weight:600;font-size:14px}
 .hero{background:var(--hero);border-radius:28px;padding:clamp(24px,4vw,46px);position:relative;overflow:hidden;min-height:310px;display:flex;flex-direction:column;justify-content:space-between;gap:26px}
 .hero>div,.hero>dl{position:relative;z-index:1}.hero p{font-size:18px;font-weight:600;margin-top:10px;max-width:24ch}
-.hero .bow{position:absolute;right:-50px;top:-24px;width:min(64%,520px)}
+.hero .bow{position:absolute;right:-50px;top:-24px;width:min(64%,520px)}.con-cara .hero .bow{right:32px;top:50%;translate:0 -50%;width:min(30%,250px)}
 .hero dl{display:flex;flex-wrap:wrap;gap:10px;margin:0}.hero dl div{background:var(--card);border-radius:18px;padding:10px 18px}
 dt{font-size:14px;color:var(--mut);font-weight:700}dd{margin:0;font:600 24px/1.1 Fredoka,Nunito,sans-serif}
 .cols{columns:2 340px;column-gap:18px;margin-top:18px}
@@ -90,15 +91,15 @@ details{border-top:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;f
 #tip{position:fixed;z-index:20;pointer-events:none;background:light-dark(#43101f,#ffe8eb);color:light-dark(#fff,#43101f);border-radius:12px;padding:7px 12px;font-size:14px;font-weight:600;translate:-50% calc(-100% - 10px);white-space:nowrap}#tip b{display:block;font-size:16px}
 .tab{margin-top:14px}.tab summary{font:700 14px Nunito,sans-serif;color:var(--mut);padding:12px 0 4px}.tab div{max-height:260px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:start;padding:6px 0;border-top:1px solid var(--line)}td:last-child,th:last-child{text-align:end;font-variant-numeric:tabular-nums}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.row b{overflow-wrap:anywhere}.hero h1{max-width:min(100%,14em);overflow-wrap:anywhere}@media(min-width:821px){.hero h1{max-width:62%}}.gs{max-height:230px;overflow:auto;padding:4px 14px;margin:6px 0}
-.fin{min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center}.fin .card{max-width:440px;padding:32px}.fin svg{width:150px}.fin p{margin-top:12px;font-weight:600}
-@media(max-width:820px){.app{display:block}.side{position:sticky;height:auto;padding:10px 12px;z-index:7;overflow:visible}.logo{padding:0 4px 8px;font-size:18px}.logo svg{width:36px}nav{display:flex;overflow-x:auto;scrollbar-width:none}nav button{flex:none;padding:0 13px;gap:8px;min-height:44px}main{padding-top:14px}.card{padding:18px 16px}.hero{padding-top:min(58vw,300px)}.hero .bow{width:min(76vw,390px);right:auto;left:50%;translate:-50% 0;top:-6px}.hero dl div{padding:9px 14px}.hero dd{font-size:20px}}
+.fin{min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center}.fin .card{max-width:440px;padding:32px}.fin .cara{margin:0 auto 14px;width:150px}.fin p{margin-top:12px;font-weight:600}
+@media(max-width:820px){.app{display:block}.side{position:sticky;height:auto;padding:10px 12px;z-index:7;overflow:visible}.logo{padding:0 4px 8px;font-size:18px}.logo .cara{width:36px}nav{display:flex;overflow-x:auto;scrollbar-width:none}nav button{flex:none;padding:0 13px;gap:8px;min-height:44px}main{padding-top:14px}.card{padding:18px 16px}.hero{padding-top:min(58vw,300px)}.hero .bow{width:min(76vw,390px);right:auto;left:50%;translate:-50% 0;top:-6px}.con-cara .hero .bow{right:auto;top:24px;translate:-50% 0;width:190px}.hero dl div{padding:9px 14px}.hero dd{font-size:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /*EDITOR_CSS*/
 </style>
 </head>
 <body>
 <div class="app">
-<aside class="side"><div class="logo"><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#bow"/></svg>Panel del bot</div><nav id="nav" aria-label="Secciones"></nav></aside>
+<aside class="side"><div class="logo"><span class="cara" aria-hidden="true"><svg viewBox="0 0 400 300"><use href="#bow"/></svg></span>Panel del bot</div><nav id="nav" aria-label="Secciones"></nav></aside>
 <main>
 <div class="top"><label class="find"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Buscar un ajuste o comando" aria-label="Buscar un ajuste o comando" autocomplete="off"></label><div class="hits" id="hits" hidden></div></div>
 <div id="view"></div>
@@ -114,6 +115,8 @@ details{border-top:1px solid var(--line)}summary{cursor:pointer;padding:14px 0;f
 <path fill="#ff8f98" d="M44 72c20-24 66-8 98 16C104 74 70 70 44 72ZM356 72c-20-24-66-8-98 16 38-14 72-18 98-16Z"/>
 <rect x="166" y="108" width="68" height="84" rx="26" fill="#e2314f"/><path fill="#ff8f98" d="M180 126c6-10 22-12 34-8-14 2-24 8-28 20Z"/></g></defs></svg>
 <script>
+// Logo: un personaje al azar; mientras carga (o si falla) se ve el moño. Nivel 1: ya con la sesión, también salen los stickers creados
+const cara=(()=>{let hecho=-1;return async nivel=>{if(nivel<=hecho)return;hecho=nivel;const r=await fetch('logo',{headers:{'X-Auto':'1'}}).catch(()=>null);if(!r?.ok)return;const h=document.documentElement;h.style.setProperty('--cara',`url(${URL.createObjectURL(await r.blob())})`);h.classList.add('con-cara')}})();
 /*EDITOR_JS*/
 {
 const LIVE=document.documentElement.hasAttribute('data-vivo');
@@ -198,7 +201,7 @@ const verEst=async auto=>{if(!LIVE)return;try{est=await api('api/estado',null,au
 const tip=e=>{const b=e.target.closest?.('[data-t]'),t=$('tip');t.hidden=!b;if(!b)return;t.innerHTML=`<b>${esc(b.dataset.n)}</b>${esc(b.dataset.t)}`;const q=(b.querySelector('i')||b).getBoundingClientRect(),w=t.offsetWidth/2+8;t.style.left=Math.min(innerWidth-w,Math.max(w,q.left+q.width/2))+'px';t.style.top=Math.max(64,q.top)+'px'};
 for(const k of['pointerover','pointerdown'])document.addEventListener(k,tip);addEventListener('scroll',()=>$('tip').hidden=true,{passive:true});
 // ---------- Conexión con el bot ----------
-const fin=(t,m)=>{LIVEOK=false;stop();clearInterval(reloj);$('save').hidden=true;document.querySelector('.app').outerHTML=`<div class="fin"><section class="card"><svg viewBox="0 0 400 300" aria-hidden="true"><use href="#bow"/></svg><h1 style="font-size:32px">${esc(t)}</h1><p>${esc(m)}</p></section></div>`};
+const fin=(t,m)=>{cara(0);LIVEOK=false;stop();clearInterval(reloj);$('save').hidden=true;document.querySelector('.app').outerHTML=`<div class="fin"><section class="card"><span class="cara" aria-hidden="true"><svg viewBox="0 0 400 300"><use href="#bow"/></svg></span><h1 style="font-size:32px">${esc(t)}</h1><p>${esc(m)}</p></section></div>`};
 let LIVEOK=false,reloj;
 const api=async(ruta,datos,auto)=>{let r;try{r=await fetch(ruta,{method:datos?'POST':'GET',headers:{...(datos?{'Content-Type':'application/json','X-Panel':'1'}:{}),...(auto?{'X-Auto':'1'}:{})},body:datos?JSON.stringify(datos):undefined})}catch{throw Error('No hay conexión con el bot. Si se cerró el panel, pide otro enlace con !panel.')}
  const j=await r.json().catch(()=>({}));if(r.status===401){if(ruta!=='api/entrar'||!LIVEOK)fin('Panel cerrado',(j.error||'')+' Escribe !panel en WhatsApp para recibir otro enlace.');throw Error(j.error||'La sesión terminó.')}if(!r.ok)throw Error(j.error||'El bot no contestó bien. Prueba otra vez.');return j};
@@ -212,7 +215,7 @@ const guardar=async()=>{if(!LIVE){old=copy(S);return bar('Guardado solo en esta 
 const accion=async(a,grupo)=>{if(!LIVE)return bar(a==='olvidar'?'Conversación olvidada (muestra)':'En el panel real, aquí se reinicia');try{await api('api/accion',{a,grupo});if(a==='olvidar')bar('Conversación olvidada');else fin('Reiniciando el bot','Este panel ya se cerró. En un minuto, escribe !panel para recibir otro enlace.')}catch(e){bar(e.message)}};
 let reini=false;
 const V={
-inicio:()=>{const on=k=>S.groups.filter(g=>g.on[k]).length;return`<section class="hero"><svg class="bow" viewBox="0 0 400 300" aria-hidden="true"><use href="#bow"/></svg><div><h1>${esc(S.general.name.normalize('NFC').replace(/[\u0300-\u036f]/g,''))} ${est.bot?'está en línea':'está desconectado'}</h1><p>${est.bot?'Todo tranquilo por el club. ¿Qué cambiamos hoy?':'Está intentando volver a conectarse a WhatsApp.'}</p></div><dl><div><dt>Grupos</dt><dd>${S.groups.length}</dd></div><div><dt>Subbot</dt><dd>${S.general.subbot?'Encendido':'Apagado'}</dd></div><div><dt>Voces</dt><dd>${S.general.fish==='free'?'Gratis':'De pago'}</dd></div></dl></section>${LIVE?'':'<p class="demo">Muestra con grupos, personas y cifras inventados. No está conectada al bot.</p>'}
+inicio:()=>{const on=k=>S.groups.filter(g=>g.on[k]).length;return`<section class="hero"><span class="cara bow" aria-hidden="true"><svg viewBox="0 0 400 300"><use href="#bow"/></svg></span><div><h1>${esc(S.general.name.normalize('NFC').replace(/[\u0300-\u036f]/g,''))} ${est.bot?'está en línea':'está desconectado'}</h1><p>${est.bot?'Todo tranquilo por el club. ¿Qué cambiamos hoy?':'Está intentando volver a conectarse a WhatsApp.'}</p></div><dl><div><dt>Grupos</dt><dd>${S.groups.length}</dd></div><div><dt>Subbot</dt><dd>${S.general.subbot?'Encendido':'Apagado'}</dd></div><div><dt>Voces</dt><dd>${S.general.fish==='free'?'Gratis':'De pago'}</dd></div></dl></section>${LIVE?'':'<p class="demo">Muestra con grupos, personas y cifras inventados. No está conectada al bot.</p>'}
 <div class="cols">${card('Tus grupos','Toca uno para configurarlo.',[...S.groups].sort((a,b)=>b.n-a.n).slice(0,8).map((g,i)=>`<div class="row">${av(g.name,i)}<div style="flex:1"><b>${esc(g.name)}</b><small>${g.n} miembros, ${PROT.filter(([k])=>g.on[k]).length} de ${PROT.length} protecciones</small></div><button class="btn b" data-a="open" data-i="${g.id}">Abrir</button></div>`).join('')+(S.groups.length>8?`<div class="add"><button class="btn b" data-a="go" data-i="grupos">Ver los ${S.groups.length}</button></div>`:''))}
 ${card('Funciones activas','En cuántos grupos está cada una.',[...FUN,PROT[0],PROT[1],PROT[2]].map(([k,n])=>`<div class="row"><div><b>${n}</b><div style="height:10px;border-radius:10px;background:var(--soft);margin-top:7px"><div style="height:100%;border-radius:10px;background:var(--main);width:${on(k)/S.groups.length*100}%"></div></div></div><b>${on(k)} de ${S.groups.length}</b></div>`).join(''))}</div>`},
 estado:()=>head('Estado','Cómo está el bot y cuánto se usa.')+`<div id="est">${estHtml()}</div><div class="head" style="margin-top:30px"><div><h2>Analíticas</h2><p>Mensajes de texto que ha visto el bot. Hora de Colombia y Perú.</p></div><div class="seg" role="group" aria-label="Periodo">${[7,30].map(n=>`<button data-a="dias" data-i="${n}" aria-pressed="${dias===n}">${n} días</button>`).join('')}</div></div><div id="ana">${anaHtml()}</div>`,
@@ -276,7 +279,7 @@ addEventListener('beforeunload',e=>{if(LIVEOK&&(changes()||Editor.sucio()))e.pre
 if(LIVE)(async()=>{
  $('view').innerHTML='<p class="none">Abriendo tu panel…</p>';const c=/^#clave=([0-9a-f]+)$/.exec(location.hash)?.[1];
  try{if(c){history.replaceState(null,'','#inicio');await api('api/entrar',{clave:c})}
-  const d=await api('api/datos');CMDS=d.cmds;poner(d.S);est=await api('api/estado');LIVEOK=true;reloj=setInterval(()=>{if(!document.hidden&&['inicio','estado'].includes(v))verEst(true)},2e4);go(location.hash.slice(1))}
+  const d=await api('api/datos');CMDS=d.cmds;poner(d.S);est=await api('api/estado');LIVEOK=true;cara(1);reloj=setInterval(()=>{if(!document.hidden&&['inicio','estado'].includes(v))verEst(true)},2e4);go(location.hash.slice(1))}
  catch(e){if(document.querySelector('.app'))fin('No se pudo abrir',e.message)}
 })();else{
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,old,v,gid}));
