@@ -145,6 +145,20 @@ Añade un tiempo para que sea temporal (`!vip add @usuario 7d`). Se quitan con `
 > [!WARNING]
 > Un tester puede ejecutar comandos en el servidor con `!sh` y `!eval`. Dáselo solo a personas de total confianza.
 
+## Panel web
+
+`!panel` envía a la dueña principal, por privado, un enlace a una página para configurar el bot desde el navegador: ajustes de cada grupo, filtros, baneados, comandos, The P-Club, horarios, roles y opciones generales. También muestra el estado del bot y sus analíticas.
+
+- El enlace sirve una sola vez y caduca en 10 minutos. Para entrar desde otro navegador, pide otro con `!panel`.
+- Se cierra con `!panel stop`, tras 30 minutos sin usarlo o al reiniciar el bot. La dirección cambia cada vez que se abre, y no se abre ningún puerto en el servidor.
+- Las analíticas salen del historial de mensajes de texto (los últimos 30 días). Los fallos se cuentan desde el último arranque.
+- Al abrir `panel/index.html` como archivo se ve una muestra con datos inventados.
+
+Necesita [`cloudflared`](https://github.com/cloudflare/cloudflared).
+
+> [!WARNING]
+> Quien abra el enlace puede cambiar los ajustes del bot. No lo reenvíes.
+
 ## Escritorio remoto
 
 `!vnc start` abre el escritorio del servidor y envía a la dueña principal, por privado, un enlace para usarlo desde el navegador del móvil. Se cierra con `!vnc stop`, al cabo de una hora o al reiniciar el bot. Cada enlace lleva una clave nueva, y no se abre ningún puerto en el servidor.
