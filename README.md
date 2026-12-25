@@ -147,7 +147,7 @@ Añade un tiempo para que sea temporal (`!vip add @usuario 7d`). Se quitan con `
 
 ## Panel web
 
-`!panel` envía a la dueña principal, por privado, un enlace a una página para configurar el bot desde el navegador: ajustes de cada grupo, filtros, baneados, comandos, The P-Club, horarios, roles y opciones generales. También muestra el estado del bot y sus analíticas.
+`!panel` envía a la dueña principal, por privado, un enlace a una página para configurar el bot desde el navegador: ajustes de cada grupo, filtros, baneados, alertas, comandos, The P-Club, horarios, roles y opciones generales. También muestra el estado del bot y sus analíticas.
 
 - El enlace sirve una sola vez y caduca en 10 minutos. Para entrar desde otro navegador, pide otro con `!panel`.
 - Se cierra con `!panel stop`, tras 30 minutos sin usarlo o al reiniciar el bot. La dirección cambia cada vez que se abre, y no se abre ningún puerto en el servidor.
