@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const sharp = require('sharp');
 const { jidNormalizedUser } = require('@whiskeysockets/baileys');
 const SC = require('../lib/stickercustom');
@@ -75,6 +73,7 @@ module.exports = {
       // En el subbot los nombres se resuelven con el socket principal (su mapa LID→número sí está completo)
       const enCaliente = crearComandoGlobo('scustom', 'plantilla-base.png', {
         prepararPlantilla: ({ sock: s }) => SC.personajeDe(s, objetivo, sockPrincipal || s),
+        ...SC.opcionesCaliente(),
       });
       const resto = quiereYo ? args.slice(1) : args;
       return enCaliente.run({ sock, msg, groupJid, args: resto.filter(a => !a.startsWith('@')), reply });
@@ -131,9 +130,7 @@ module.exports = {
         return reply({ text: 'Número inválido. Mira la lista con *!stickercustom list*.' });
       }
       const cmd = lista[n - 1];
-      fs.rmSync(path.join(SC.CARPETA, registro[cmd].archivo), { force: true });
-      delete registro[cmd];
-      SC.guardarRegistro(registro);
+      SC.eliminar(cmd);
       return reply({ text: `🗑️ Eliminado !${cmd}` });
     }
 
