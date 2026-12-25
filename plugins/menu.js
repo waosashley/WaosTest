@@ -84,7 +84,7 @@ const CATEGORIES = [
     ['!mkenia <texto>', 'Texto dentro del globo de Mkenia; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!punky <texto>', 'Texto dentro del globo de Punky; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
     ['!veronica <texto>', 'Texto dentro del globo de Verónica; responde a sticker, imagen o video (usa $m para arriba y abajo)'],
-    ['!scustom', 'Crea y edita tus propios stickers en un editor web: personaje, globo, fondos y letras. El enlace te llega por privado'],
+    ['!scustom', 'Crea y edita tus propios stickers en un editor web: personaje, globo, fondos y letras. El enlace sale en el grupo, pero solo lo ves tú'],
     ['!scustom salir', 'Cierra tu editor de stickers y anula el enlace'],
   ] },
   { key: 'audio', title: 'Audio', items: [
