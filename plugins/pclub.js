@@ -5,12 +5,32 @@ const { hayClave } = require('../lib/fishaudio');
 const AYUDA = [
   '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
-  '*!pclub saori <mensaje>* — te contesta ese personaje: monica, saori, yasuri, natacha, vanny, misi, vladimita o pena',
+  '*!pclub saori <mensaje>* — te contesta ese personaje',
+  '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación.',
   '*!pclub reset* — olvida la conversación del grupo (admins)',
   '*!pclub on* / *!pclub off* — activa o apaga la IA en el grupo (owners)',
   '*!pclub audio on* / *!pclub audio off* — contesta con las voces de los personajes; quien no tenga voz contesta por escrito (owners)',
 ].join('\n');
+
+function elenco(groupJid) {
+  const nombres = Object.keys(PClub.PERSONAJES);
+  const conVoz = nombres.filter(n => PClub.VOCES[n]);
+  const sinVoz = nombres.filter(n => !PClub.VOCES[n]);
+  const estado = !PClub.activo(groupJid) ? 'apagada' : PClub.conAudio(groupJid) ? 'activada, con audio' : 'activada, por escrito';
+  return [
+    '🎬 *Elenco de The P-Club*',
+    '',
+    `🎙️ *Con voz (${conVoz.length})*`,
+    ...conVoz.map(n => `• ${n} → !${PClub.VOCES[n].name} <texto>`),
+    '',
+    `💬 *Solo por escrito (${sinVoz.length})*`,
+    ...sinVoz.map(n => `• ${n}`),
+    '',
+    'Para hablar con cualquiera: !pclub <personaje> <mensaje>',
+    `IA en este grupo: ${estado}.`,
+  ].join('\n');
+}
 
 module.exports = {
   name: 'pclub',
@@ -22,6 +42,7 @@ module.exports = {
     const texto = args.join(' ').trim();
     const sub = texto.toLowerCase();
     if (!sub || sub === 'help') return responder(AYUDA);
+    if (sub === 'elenco') return responder(elenco(groupJid));
 
     if (sub === 'on' || sub === 'off') {
       // Cada respuesta gasta saldo de DeepSeek, así que decide un owner en qué grupos se usa
@@ -37,7 +58,7 @@ module.exports = {
       if (on && !hayClave()) return responder('❌ Falta la variable FISH_API_KEY en el servidor.');
       PClub.cambiarAudio(groupJid, on);
       if (on) PClub.cambiarActivo(groupJid, true);
-      return responder(on ? `🎙️ Modo audio activado. Tienen voz: ${Object.keys(PClub.VOCES).join(', ')}. Las demás contestan por escrito.` : '✅ Modo audio apagado: vuelven a contestar por escrito.');
+      return responder(on ? `🎙️ Modo audio activado. Tienen voz: ${Object.keys(PClub.VOCES).join(', ')}. El resto contesta por escrito.` : '✅ Modo audio apagado: vuelven a contestar por escrito.');
     }
     if (sub === 'reset') {
       if (!isAdmin) return responder('❌ Solo los admins pueden usar !pclub reset.');
