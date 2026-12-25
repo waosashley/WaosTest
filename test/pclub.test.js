@@ -466,8 +466,18 @@ test('!pclub limit: lo cambia un owner, va en la petición y la respuesta nunca 
   assert.match(await decir('saori', '(feliz) uno dos tres cuatro cinco seis siete'), /máximo es de 6 palabras/);
   assert.match(await decir('saori', '(feliz) uno dos tres cuatro cinco seis 🎀'), /FISH_API_KEY/);
   assert.match(await decir('miku', 'uno dos tres cuatro cinco seis siete'), /FISH_API_KEY/);
+  assert.equal(PClub.pasaDelLimite('penaandina', 'uno dos tres cuatro cinco seis siete', { groupJid: g, senderJid: '1@s.whatsapp.net' }), 6);
   assert.match(await decir('saori', 'uno dos tres cuatro cinco seis siete', 'otro@g.us'), /FISH_API_KEY/);
   assert.match(await pedir('Saori: a b c d e f g h i j', { escena: true }), /i j/, 'las escenas no se cortan');
+  // La dueña y los owners no tienen límite, tampoco en las voces
+  const alta = t.mock.method(U, 'esDuenaPrincipal', jid => jid === '1@s.whatsapp.net');
+  await pedir(larga, { sintetizar: async () => null });
+  assert.equal(entrada.limite_palabras, undefined);
+  assert.match(textos.at(-1), /diez/);
+  const comoOwner = [];
+  await require('../plugins/saori').run({ sock, groupJid: g, senderJid: '1@s.whatsapp.net', args: 'uno dos tres cuatro cinco seis siete'.split(' '), reply: crearReply(comoOwner) });
+  assert.match(comoOwner[0], /FISH_API_KEY/);
+  alta.mock.restore();
   await orden('limit', 'off');
   assert.equal(await pedir(larga), PClub.formatear(larga));
 
