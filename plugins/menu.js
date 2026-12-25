@@ -46,6 +46,8 @@ const CATEGORIES = [
     ['!nd exeption add', 'Responde a un archivo para que el detector +18 no lo borre en ningún grupo'],
     ['!nd exeption del', 'Responde a un archivo o usa !nd exeption del <número> para quitar la excepción'],
     ['!nd exeption list', 'Muestra las excepciones +18 globales'],
+    ['!administracion', 'Página web para administrar tus comunidades y grupos (admins). El enlace solo lo ves tú y se confirma con un código'],
+    ['!administracion salir', 'Cierra tu página de administración y anula el enlace'],
   ] },
   { key: 'filtros', title: 'Filtros', items: [
     ['!banword', 'Prohíbe palabras a @usuario'],

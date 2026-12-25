@@ -161,6 +161,27 @@ Necesita [`cloudflared`](https://github.com/cloudflare/cloudflared).
 > [!WARNING]
 > Quien abra el enlace puede cambiar los ajustes del bot. No lo reenvíes.
 
+## Administración web para admins
+
+`!administracion` abre una página para que cada admin maneje lo suyo desde el navegador. El bot mira en WhatsApp qué administra quien lo pide:
+
+- **Admin de una comunidad:** ve la comunidad y, dentro, todos sus grupos en los que esté el bot, aunque no sea admin de cada uno.
+- **Admin de grupos:** ve solo los grupos en los que es admin.
+- **Quien no es admin de nada** no recibe enlace.
+
+Desde ahí se puede expulsar, silenciar, advertir, dar o quitar admin, añadir gente, aceptar solicitudes, abrir y cerrar grupos, cambiar nombre, descripción, foto, enlace y permisos, enviar mensajes firmados y ajustar el bot en cada grupo. Las funciones que gastan saldo o que son de los owners no salen.
+
+Contra la suplantación:
+
+- El enlace llega en el grupo cifrado solo para quien lo pidió, sirve una vez y caduca en 10 minutos.
+- Abrirlo no basta: la página muestra un código que hay que escribir con `!administracion <código>` desde la misma cuenta de WhatsApp. Hasta entonces no enseña ningún dato.
+- Antes de cada lectura y de cada cambio se pregunta a WhatsApp si esa cuenta sigue siendo admin. Si WhatsApp no contesta, no se permite.
+- Cada acción queda en un registro que ven todos los admins, con el final del número de quien la hizo.
+- `!administracion salir` cierra la página al momento. También se cierra tras 30 minutos sin uso o a las 3 horas.
+
+> [!WARNING]
+> Escribe solo el código que veas en tu propia pantalla. Si escribes uno que te mandó otra persona, le das acceso.
+
 ## Escritorio remoto
 
 `!vnc start` abre el escritorio del servidor y envía a la dueña principal, por privado, un enlace para usarlo desde el navegador del móvil. Se cierra con `!vnc stop`, al cabo de una hora o al reiniciar el bot. Cada enlace lleva una clave nueva, y no se abre ningún puerto en el servidor.
