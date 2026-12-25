@@ -63,3 +63,30 @@ test('!test vladimita entiende el nivel robótico y genera audio en todo el rang
     assert.equal(ogg.toString('latin1', 0, 4), 'OggS');
   }
 });
+
+test('!loquendo usa la voz de Loquendo y, si Fish Audio falla o no hay clave, la de respaldo', async t => {
+  const { execFileSync } = require('node:child_process');
+  const { EdgeTTS } = require('node-edge-tts');
+  const { FFMPEG } = require('../lib/ffmpeg');
+  if (!FFMPEG) return t.skip('sin ffmpeg');
+  const sonido = f => execFileSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=0.3', '-f', f, 'pipe:1']);
+  const wav = sonido('wav'), mp3 = sonido('mp3');
+  process.env.FISH_API_KEY = 'secreta';
+  t.after(() => { delete process.env.FISH_API_KEY; });
+  let falla = false;
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(globalThis, 'fetch', async () => (falla ? Response.json({}, { status: 429 }) : new Response(wav)));
+  const respaldo = t.mock.method(EdgeTTS.prototype, 'ttsPromise', async (_x, ruta) => require('node:fs').writeFileSync(ruta, mp3));
+  const loquendo = require('../plugins/loquendo');
+  const usar = async texto => { let r; await loquendo.run({ args: texto.split(' '), groupJid: 'g', msg: {}, sock: { sendMessage: async (_j, m) => { r = m; } }, reply: m => { r = m; } }); return r; };
+
+  assert.equal((await usar('hola a todos')).audio.subarray(0, 4).toString(), 'OggS');
+  const { text, reference_id: voz } = JSON.parse(fetch.mock.calls[0].arguments[1].body);
+  assert.deepEqual([text, voz, respaldo.mock.callCount()], ['hola a todos', loquendo.voz, 0]);
+  falla = true;
+  assert.equal((await usar('hola')).audio.subarray(0, 4).toString(), 'OggS');
+  delete process.env.FISH_API_KEY;
+  assert.equal((await usar('hola')).audio.subarray(0, 4).toString(), 'OggS');
+  assert.deepEqual([fetch.mock.callCount(), respaldo.mock.callCount()], [2, 2]);
+  assert.match((await usar('...')).text, /Uso/);
+});
