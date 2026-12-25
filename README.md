@@ -43,7 +43,7 @@ Responde a una imagen, un vídeo o un sticker con el nombre del personaje y tu t
 !saoristicker    !cloe    !kenia    !mkenia    !punky    !veronica
 ```
 
-Con `!stickercustom plantilla` recibes la plantilla para dibujar el tuyo, y con `!stickercustom add <nombre>` lo guardas como comando. La dueña principal también puede crearlos y editarlos desde `!panel`.
+Con `!scustom` cualquiera puede crear los suyos en un editor web, sin instalar nada: el bot le manda por privado un enlace a su perfil. Ahí pone y arrastra su personaje, elige entre 20 globos, fondos por dentro y por detrás (o ninguno), la letra y los colores, y lo guarda como comando propio, por ejemplo `!smiau hola`. Para volver a editar, basta con escribir `!scustom` otra vez.
 
 </details>
 
@@ -152,7 +152,8 @@ Añade un tiempo para que sea temporal (`!vip add @usuario 7d`). Se quitan con `
 - El enlace sirve una sola vez y caduca en 10 minutos. Para entrar desde otro navegador, pide otro con `!panel`.
 - Se cierra con `!panel stop`, tras 30 minutos sin usarlo o al reiniciar el bot. La dirección cambia cada vez que se abre, y no se abre ningún puerto en el servidor.
 - Las analíticas salen del historial de mensajes de texto (los últimos 30 días). Los fallos se cuentan desde el último arranque.
-- En «Stickers custom» hay un editor visual para crear y retocar los comandos de `!stickercustom` y el diseño de `!scustom @usuario`: personaje, globo, zona del texto, letra y colores. La vista previa usa el mismo dibujo que el bot.
+- En «Stickers custom» están los perfiles de todas las personas que usan `!scustom`: la dueña puede ver, editar, crear y borrar sus stickers, y bloquear a quien abuse. Los de antes del editor aparecen en «Sin perfil».
+- El editor público de `!scustom` es otro sitio, con otra dirección y otras sesiones. No contiene ninguna función del panel, y cada persona solo accede a sus propios stickers. Hay un máximo de 10 por persona (los owners no tienen límite).
 - Al abrir `panel/index.html` como archivo se ve una muestra con datos inventados.
 
 Necesita [`cloudflared`](https://github.com/cloudflare/cloudflared).
