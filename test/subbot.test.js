@@ -329,7 +329,7 @@ test('scustom redirige las menciones a la dueña hacia quien escribió el comand
     require(id) {
       if (id === '../lib/utils') return U;
       if (id === '../lib/nombres') return { variantesMexico: () => [] };
-      if (id === '../lib/stickercustom') return { personajeDe: (_s, objetivo) => perfiles.push(objetivo) };
+      if (id === '../lib/stickercustom') return { opcionesCaliente: () => ({}), personajeDe: (_s, objetivo) => perfiles.push(objetivo) };
       if (id === '../lib/globo') return (_cmd, _plantilla, { prepararPlantilla }) => ({
         run: ({ sock, args }) => {
           argumentos.push(Array.from(args));

@@ -43,7 +43,7 @@ Responde a una imagen, un vídeo o un sticker con el nombre del personaje y tu t
 !saoristicker    !cloe    !kenia    !mkenia    !punky    !veronica
 ```
 
-Con `!stickercustom plantilla` recibes la plantilla para dibujar el tuyo, y con `!stickercustom add <nombre>` lo guardas como comando.
+Con `!stickercustom plantilla` recibes la plantilla para dibujar el tuyo, y con `!stickercustom add <nombre>` lo guardas como comando. La dueña principal también puede crearlos y editarlos desde `!panel`.
 
 </details>
 
@@ -147,11 +147,12 @@ Añade un tiempo para que sea temporal (`!vip add @usuario 7d`). Se quitan con `
 
 ## Panel web
 
-`!panel` envía a la dueña principal, por privado, un enlace a una página para configurar el bot desde el navegador: ajustes de cada grupo, filtros, baneados, alertas, comandos, The P-Club, horarios, roles y opciones generales. También muestra el estado del bot y sus analíticas.
+`!panel` envía a la dueña principal, por privado, un enlace a una página para configurar el bot desde el navegador: ajustes de cada grupo, filtros, baneados, alertas, stickers custom, comandos, The P-Club, horarios, roles y opciones generales. También muestra el estado del bot y sus analíticas.
 
 - El enlace sirve una sola vez y caduca en 10 minutos. Para entrar desde otro navegador, pide otro con `!panel`.
 - Se cierra con `!panel stop`, tras 30 minutos sin usarlo o al reiniciar el bot. La dirección cambia cada vez que se abre, y no se abre ningún puerto en el servidor.
 - Las analíticas salen del historial de mensajes de texto (los últimos 30 días). Los fallos se cuentan desde el último arranque.
+- En «Stickers custom» hay un editor visual para crear y retocar los comandos de `!stickercustom` y el diseño de `!scustom @usuario`: personaje, globo, zona del texto, letra y colores. La vista previa usa el mismo dibujo que el bot.
 - Al abrir `panel/index.html` como archivo se ve una muestra con datos inventados.
 
 Necesita [`cloudflared`](https://github.com/cloudflare/cloudflared).
