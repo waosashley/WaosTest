@@ -27,6 +27,7 @@ function cargar({ espejo = false, silencios = [] } = {}) {
   const U = {
     userNum: jid => jid?.split(/[@:]/)[0],
     isBotOwner: (...jids) => jids.includes('200@s.whatsapp.net'),
+    esDuenaPrincipal: (...jids) => jids.includes('200@s.whatsapp.net'),
     isSenderAdmin: async () => true,
     loadJSON: (archivo, defecto) => datos.get(archivo) ?? defecto,
     saveJSON: (archivo, valor) => datos.set(archivo, valor),
@@ -153,6 +154,24 @@ test('el subbot responde a la dueña en grupo aunque no esté en la lista de acc
   const total = enviados.length;
   await ejecutar('!subbot list', {}, '300@lid');
   assert.equal(enviados.length, total);
+});
+
+test('la dueña y los owners usan !pclub y las voces en el subbot sin estar en su lista', async () => {
+  const { sock, enviados, lib } = cargar();
+  const responde = (name, extra) => ({ name, public: true, ...extra, run: async ({ reply }) => { await reply({ text: name }); await reply({ audio: name }); } });
+  await lib.iniciar(new Map([
+    ['pclub', responde('pclub', { ownersSiempre: true })], ['saori', responde('saori', { ownersSiempre: true })], ['otro', responde('otro')],
+  ]));
+  const [procesar] = sock.ev.listeners('messages.upsert');
+  const ejecutar = async (conversation, participantAlt) => {
+    enviados.length = 0;
+    await procesar({ type: 'notify', messages: [{ key: { remoteJid: 'grupo@g.us', participant: '123@lid', participantAlt }, message: { conversation } }] });
+    return enviados.map(e => e.mensaje.text || `audio ${e.mensaje.audio}`);
+  };
+  assert.deepEqual(await ejecutar('!pclub hola', '200@s.whatsapp.net'), ['pclub', 'audio pclub']);
+  assert.deepEqual(await ejecutar('!saori hola', '200@s.whatsapp.net'), ['audio saori'], 'en las voces solo sale el audio');
+  assert.deepEqual(await ejecutar('!otro', '200@s.whatsapp.net'), [], 'los demás comandos siguen pidiendo la lista');
+  assert.deepEqual(await ejecutar('!pclub hola', '300@s.whatsapp.net'), []);
 });
 
 test('qc de audio respeta la mención de un usuario autorizado solo en el subbot', async () => {

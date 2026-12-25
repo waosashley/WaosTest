@@ -403,3 +403,38 @@ test('el modo unificado contesta en un solo audio', async () => {
   assert.equal(enviados[0][0].audio.toString('latin1', 0, 4), 'OggS');
   assert.equal(enviados[0][1].quoted.message.conversation, 'Vanny, Misi:');
 });
+
+test('la dueña y los owners siempre lo usan y con audio, aunque esté apagado en el grupo', async t => {
+  t.mock.method(U, 'esDuenaPrincipal', (...jids) => jids.includes('77@s.whatsapp.net'));
+  const g = 'apagado@g.us';
+  const enviados = [];
+  const ctx = {
+    sock, groupJid: g, texto: 'saori hola', ia: async () => 'Saori: ¡Mango!', sintetizar: async p => Buffer.from(p.texto),
+    reply: async m => { enviados.push(m.text || String(m.audio)); return { key: { id: `siempre${enviados.length}` } }; },
+  };
+  const owner = { ...ctx, senderJid: '7@lid', senderPn: '77@s.whatsapp.net' };
+  await PClub.responder(owner);
+  await PClub.responderCita(owner);
+  assert.deepEqual(enviados, ['¡Mango!', '¡Mango!']);
+  assert.equal(PClub.activo(g), false, 'para los demás sigue apagado');
+  await PClub.responderCita({ ...ctx, senderJid: '8@lid', senderPn: '88@s.whatsapp.net' });
+  assert.equal(enviados.length, 2);
+
+  // Desde el propio número del subbot, igual que la dueña
+  await PClub.responder({ ...ctx, senderJid: '9@s.whatsapp.net', subbot: true, msg: { key: { fromMe: true }, message: {} } });
+  assert.equal(enviados.at(-1), '¡Mango!');
+
+  // Con la IA activada pero sin audio: los demás, por escrito; la owner, con voz
+  PClub.cambiarActivo(g, true);
+  await PClub.responder({ ...ctx, senderJid: '8@lid', senderPn: '88@s.whatsapp.net' });
+  await PClub.responder(owner);
+  assert.deepEqual(enviados.slice(-2), ['*Saori:* ¡Mango!', '¡Mango!']);
+
+  // El comando: apagado para quien no es owner, disponible para quien sí
+  PClub.cambiarActivo(g, false);
+  t.mock.method(PClub, 'responder', async c => { enviados.push(`llega ${c.senderPn}`); });
+  await plugin.run({ ...ctx, senderJid: '8@lid', senderPn: '88@s.whatsapp.net', args: ['hola'] });
+  assert.match(enviados.at(-1), /apagada/);
+  await plugin.run({ ...owner, senderJid: '10@lid', args: ['hola'] });
+  assert.equal(enviados.at(-1), 'llega 77@s.whatsapp.net');
+});
