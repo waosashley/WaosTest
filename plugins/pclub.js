@@ -1,0 +1,58 @@
+const U = require('../lib/utils');
+const PClub = require('../lib/pclub');
+const { hayClave } = require('../lib/fishaudio');
+
+const AYUDA = [
+  '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
+  '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
+  '*!pclub saori <mensaje>* — te contesta ese personaje: monica, saori, yasuri, natacha, vanny, misi, vladimita o pena',
+  'Responde a uno de sus mensajes para seguir la conversación.',
+  '*!pclub reset* — olvida la conversación del grupo (admins)',
+  '*!pclub on* / *!pclub off* — activa o apaga la IA en el grupo (owners)',
+  '*!pclub audio on* / *!pclub audio off* — contesta con las voces de los personajes; quien no tenga voz contesta por escrito (owners)',
+].join('\n');
+
+module.exports = {
+  name: 'pclub',
+  public: true,
+  segundoPlano: true, // la IA puede tardar: no frena los demás mensajes del grupo
+  run: async ({ sock, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
+    const responder = texto => reply({ text: U.aPrefijo(texto) });
+    if (!groupJid?.endsWith('@g.us')) return responder('❌ !pclub solo funciona en grupos.');
+    const texto = args.join(' ').trim();
+    const sub = texto.toLowerCase();
+    if (!sub || sub === 'help') return responder(AYUDA);
+
+    if (sub === 'on' || sub === 'off') {
+      // Cada respuesta gasta saldo de DeepSeek, así que decide un owner en qué grupos se usa
+      if (!U.isBotOwner(senderJid, senderPn)) return responder('🔒 Solo los owners y VIP pueden activar o apagar !pclub.');
+      PClub.cambiarActivo(groupJid, sub === 'on');
+      return responder(sub === 'on' ? '🎬 IA de The P-Club activada en este grupo. Prueba con !pclub hola' : '✅ IA de The P-Club apagada en este grupo.');
+    }
+    if (/^audio( (on|off))?$/.test(sub)) {
+      if (sub === 'audio') return responder(`🎙️ Modo audio: ${PClub.conAudio(groupJid) ? 'activado' : 'apagado'}. Usa *!pclub audio on* o *!pclub audio off*.`);
+      // Las voces gastan Fish Audio: también lo decide un owner
+      if (!U.isBotOwner(senderJid, senderPn)) return responder('🔒 Solo los owners y VIP pueden cambiar el modo audio.');
+      const on = sub === 'audio on';
+      if (on && !hayClave()) return responder('❌ Falta la variable FISH_API_KEY en el servidor.');
+      PClub.cambiarAudio(groupJid, on);
+      if (on) PClub.cambiarActivo(groupJid, true);
+      return responder(on ? `🎙️ Modo audio activado. Tienen voz: ${Object.keys(PClub.VOCES).join(', ')}. Las demás contestan por escrito.` : '✅ Modo audio apagado: vuelven a contestar por escrito.');
+    }
+    if (sub === 'reset') {
+      if (!isAdmin) return responder('❌ Solo los admins pueden usar !pclub reset.');
+      PClub.olvidar(groupJid);
+      return responder('✅ Conversación de The P-Club olvidada.');
+    }
+
+    if (!PClub.activo(groupJid)) return responder('🎬 La IA de The P-Club está apagada en este grupo. Un owner puede activarla con *!pclub on*.');
+    const falta = PClub.espera(groupJid, senderJid);
+    if (falta) return responder(`⏳ Espera ${falta} s para volver a preguntar.`);
+    try {
+      await PClub.responder({ sock, groupJid, senderJid, texto, reply });
+    } catch (e) {
+      console.error('[PCLUB]', e.message);
+      await responder(`❌ !pclub falló: ${e.message}`);
+    }
+  },
+};

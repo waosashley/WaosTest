@@ -1,0 +1,104 @@
+require('./datos-aislados');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const U = require('../lib/utils');
+const PClub = require('../lib/pclub');
+const plugin = require('../plugins/pclub');
+
+const grupo = 'pclub@g.us';
+const sock = {};
+let n = 0;
+const crearReply = textos => async m => { textos.push(m.text); return { key: { id: `id${++n}` } }; };
+
+test('reconoce el personaje pedido y da formato de WhatsApp', () => {
+  assert.equal(PClub.personajeDe('Saori, hola'), 'Saori');
+  assert.equal(PClub.personajeDe('natasha qué tal'), 'Natacha');
+  assert.equal(PClub.personajeDe('pe-na hola'), 'Pe-Na');
+  assert.equal(PClub.personajeDe('hola saori'), null);
+  assert.equal(PClub.personajeDe('Mónica, Yasuri: hola'), null);
+  assert.equal(PClub.personajeDe('saori y monica hola'), null);
+  assert.equal(PClub.formatear('Saori: ¡Hola!\n**Pe-Na:** Oe\n**Monica**: Voten\nLuis Miguela: No\nNota: algo'),
+    '*Saori:* ¡Hola!\n*Pe-Na:* Oe\n*Monica:* Voten\n*Luis Miguela:* No\nNota: algo');
+});
+
+test('empieza apagada y solo un owner la activa', async t => {
+  const textos = [];
+  const ctx = { sock, groupJid: grupo, senderJid: '1@s.whatsapp.net', isAdmin: true, reply: crearReply(textos) };
+  await plugin.run({ ...ctx, args: ['hola'] });
+  assert.match(textos.at(-1), /apagada/);
+  await plugin.run({ ...ctx, args: ['on'] });
+  assert.match(textos.at(-1), /Solo los owners/);
+  assert.equal(PClub.activo(grupo), false);
+  t.mock.method(U, 'isBotOwner', () => true);
+  await plugin.run({ ...ctx, args: ['on'] });
+  assert.equal(PClub.activo(grupo), true);
+});
+
+test('recuerda la conversación por grupo, sigue las citas y se puede reiniciar', async () => {
+  PClub.cambiarActivo(grupo, true);
+  const textos = [];
+  const entradas = [];
+  const ia = async (sistema, entrada) => {
+    assert.equal(sistema, PClub.SISTEMA);
+    entradas.push(JSON.parse(entrada));
+    return 'Saori: ¡Mango!';
+  };
+  const ctx = { sock, groupJid: grupo, senderJid: '2@s.whatsapp.net', reply: crearReply(textos), ia };
+  await PClub.responder({ ...ctx, texto: 'saori hola' });
+  const id = `id${n}`;
+  assert.equal(PClub.esRespuesta(id), true);
+  assert.equal(PClub.esRespuesta('otro'), false);
+  assert.equal(PClub.esRespuesta(undefined), false);
+  assert.equal(entradas[0].personaje_pedido, 'Saori');
+  assert.deepEqual(entradas[0].conversacion, []);
+
+  await PClub.responderCita({ ...ctx, texto: '¿y tú?' });
+  assert.equal(entradas[1].conversacion[0].respuesta, '*Saori:* ¡Mango!');
+  await PClub.responderCita({ ...ctx, texto: 'otra vez' }); // demasiado pronto
+  assert.equal(entradas.length, 2);
+
+  for (let i = 0; i < 20; i++) await PClub.responder({ ...ctx, texto: 'x'.repeat(1500) });
+  assert.ok(JSON.stringify(entradas.at(-1).conversacion).length <= 8000);
+  assert.equal(entradas.at(-1).mensaje.length, 1000);
+
+  PClub.olvidar(grupo);
+  await PClub.responder({ ...ctx, texto: 'hola' });
+  assert.deepEqual(entradas.at(-1).conversacion, []);
+
+  PClub.cambiarActivo(grupo, false);
+  const antes = entradas.length;
+  await PClub.responderCita({ ...ctx, senderJid: '3@s.whatsapp.net', texto: 'hola' });
+  assert.equal(entradas.length, antes);
+});
+
+test('la espera es por persona', () => {
+  assert.equal(PClub.espera('g', 'a@s', 100000), 0);
+  assert.equal(PClub.espera('g', 'a@s', 103000), 5);
+  assert.equal(PClub.espera('g', 'b@s', 103000), 0);
+  assert.equal(PClub.espera('g', 'a@s', 108000), 0);
+});
+
+test('en modo audio manda una nota de voz por personaje y escribe lo que no tiene voz', async () => {
+  const g = 'audio@g.us';
+  PClub.cambiarActivo(g, true);
+  PClub.cambiarAudio(g, true);
+  for (const { voz } of Object.values(PClub.VOCES)) assert.match(voz, /^[0-9a-f]{32}$/);
+  const enviados = [];
+  let entrada;
+  let salida = 'Monica: Voten.\nPor mí.\nSaori: ¡Mango!\nMisi: Hola.\nYasuri: No.\nNatacha: Falla.';
+  const ctx = {
+    sock, groupJid: g, senderJid: '4@s.whatsapp.net', texto: 'hola',
+    ia: async (_, e) => { entrada = JSON.parse(e); return salida; },
+    reply: async m => { enviados.push(m); return { key: { id: `v${enviados.length}` } }; },
+    sintetizar: async p => (['Monica', 'Yasuri'].includes(p.personaje) ? Buffer.from(p.texto) : null),
+  };
+  await PClub.responder(ctx);
+  assert.equal(entrada.modo, 'voz');
+  assert.deepEqual(enviados.map(m => m.text || String(m.audio)), ['Voten.\nPor mí.', '*Saori:* ¡Mango!\n*Misi:* Hola.', 'No.', '*Natacha:* Falla.']);
+  assert.ok(['v1', 'v4'].every(PClub.esRespuesta));
+
+  enviados.length = 0;
+  salida = 'Dejo el juego un momento.\n\n¿Estás a salvo?';
+  await PClub.responder(ctx);
+  assert.deepEqual(enviados, [{ text: salida }]);
+});
