@@ -438,3 +438,39 @@ test('la dueña y los owners siempre lo usan y con audio, aunque esté apagado e
   await plugin.run({ ...owner, senderJid: '10@lid', args: ['hola'] });
   assert.equal(enviados.at(-1), 'llega 77@s.whatsapp.net');
 });
+
+test('!pclub limit: lo cambia un owner, va en la petición y la respuesta nunca se pasa', async t => {
+  const g = 'limite@g.us', textos = [];
+  PClub.cambiarActivo(g, true);
+  let owner = false, entrada;
+  t.mock.method(U, 'isBotOwner', () => owner);
+  const orden = async (...args) => { await plugin.run({ sock, groupJid: g, senderJid: '1@s.whatsapp.net', args, reply: crearReply(textos) }); return textos.at(-1); };
+  const pedir = async (dice, extra) => { await PClub.responder({ sock, groupJid: g, senderJid: '1@s.whatsapp.net', texto: 'hola', reply: crearReply(textos), ia: async (_, e) => { entrada = JSON.parse(e); return dice; }, ...extra }); return textos.at(-1); };
+  const larga = 'Saori: Uno dos tres. Cuatro cinco seis siete.\nMonica: Ocho nueve diez.';
+
+  assert.match(await orden('limit', '6'), /Solo los owners/);
+  assert.equal(await pedir(larga), PClub.formatear(larga));
+  assert.equal(entrada.limite_palabras, undefined);
+  owner = true;
+  for (const mal of ['0', '4', '301', 'abc', '-5']) assert.match(await orden('limit', mal), /no vale/);
+  assert.match(await orden('Límite', '6'), /\*6\* palabras/);
+  assert.match(await orden('limit'), /palabras: 6/);
+  assert.equal(await pedir(larga), '*Saori:* Uno dos tres.');
+  assert.equal(entrada.limite_palabras, 5, 'a la IA se le pide un poco menos');
+
+  // También en las voces del elenco, pero no en las demás ni en otros grupos
+  const clave = process.env.FISH_API_KEY;
+  delete process.env.FISH_API_KEY; // así, lo que pasa el límite se queda en el aviso de que falta la clave
+  t.after(() => { if (clave !== undefined) process.env.FISH_API_KEY = clave; });
+  const decir = async (cmd, texto, grupoJid = g) => { await require(`../plugins/${cmd}`).run({ sock, groupJid: grupoJid, args: texto.split(' '), reply: crearReply(textos) }); return textos.at(-1); };
+  assert.match(await decir('saori', '(feliz) uno dos tres cuatro cinco seis siete'), /máximo es de 6 palabras/);
+  assert.match(await decir('saori', '(feliz) uno dos tres cuatro cinco seis 🎀'), /FISH_API_KEY/);
+  assert.match(await decir('miku', 'uno dos tres cuatro cinco seis siete'), /FISH_API_KEY/);
+  assert.match(await decir('saori', 'uno dos tres cuatro cinco seis siete', 'otro@g.us'), /FISH_API_KEY/);
+  assert.match(await pedir('Saori: a b c d e f g h i j', { escena: true }), /i j/, 'las escenas no se cortan');
+  await orden('limit', 'off');
+  assert.equal(await pedir(larga), PClub.formatear(larga));
+
+  assert.equal(PClub.recortar('*Saori:* [feliz, encima] Uno dos. 🎀\n*Misi:* Tres cuatro.', 4), '*Saori:* [feliz, encima] Uno dos. 🎀\n*Misi:* Tres cuatro.', 'no cuenta nombres, etiquetas ni emojis');
+  assert.equal(PClub.recortar('*Saori:* uno dos, tres cuatro', 2), '*Saori:* uno dos…');
+});
