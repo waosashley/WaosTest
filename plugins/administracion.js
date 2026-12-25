@@ -43,7 +43,7 @@ module.exports = {
     }
     if (!mio.comunidades.length && !mio.grupos.length) return responder('🔒 No eres admin de ninguna comunidad ni grupo donde esté el bot.');
 
-    if (!Sitio.abierto()) await responder('⏳ Preparando tu página, puede tardar un minuto…');
+    if (!Sitio.rapido()) await responder('⏳ Preparando tu página, puede tardar un minuto…');
     try {
       const url = await Sitio.enlace(ids, msg.pushName);
       const detectado = [

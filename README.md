@@ -161,6 +161,16 @@ Necesita [`cloudflared`](https://github.com/cloudflare/cloudflared).
 > [!WARNING]
 > Quien abra el enlace puede cambiar los ajustes del bot. No lo reenvíes.
 
+## Dirección fija
+
+De serie, cada página se abre con un túnel temporal de `cloudflared` y su dirección cambia. Con `!dominio` se sirven directamente desde la VPS, en una dirección fija y gratis de [DuckDNS](https://www.duckdns.org) con HTTPS:
+
+1. Crea un subdominio en DuckDNS y copia tu token.
+2. Mándale al bot, por privado, `!dominio <subdominio> <token>`. Solo puede hacerlo la dueña principal.
+3. Abre la dirección de prueba que te contesta. Hasta entonces se sigue usando el túnel.
+
+Cada página usa su propio subdominio (`panel.`, `admin.` y `stickers.`). El certificado es de Let's Encrypt y se renueva solo; usarlo implica aceptar sus condiciones. Hace falta el puerto 443 libre y accesible desde fuera, y la IP del servidor queda a la vista. `!dominio off` vuelve al túnel, que también se usa si el dominio falla.
+
 ## Administración web para admins
 
 `!administracion` abre una página para que cada admin maneje lo suyo desde el navegador. El bot mira en WhatsApp qué administra quien lo pide:

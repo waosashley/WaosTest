@@ -17,7 +17,7 @@ module.exports = {
 
     const enGrupo = groupJid.endsWith('@g.us');
     const privado = enGrupo ? (senderPn || senderJid) : groupJid;
-    if (!Panel.abierto()) await reply({ text: '⏳ Abriendo el panel, puede tardar un minuto…' });
+    if (!Panel.rapido()) await reply({ text: '⏳ Abriendo el panel, puede tardar un minuto…' });
     let url;
     try { url = await Panel.enlace(); }
     catch (e) {
