@@ -84,17 +84,20 @@ test('en modo audio manda una nota de voz por personaje y escribe lo que no tien
   PClub.cambiarAudio(g, true);
   for (const { voz } of Object.values(PClub.VOCES)) assert.match(voz, /^[0-9a-f]{32}$/);
   const enviados = [];
+  const citas = [];
   let entrada;
   let salida = 'Monica: Voten.\nPor mí.\nSaori: ¡Mango!\nMisi: Hola.\nYasuri: No.\nNatacha: Falla.';
   const ctx = {
     sock, groupJid: g, senderJid: '4@s.whatsapp.net', texto: 'hola',
     ia: async (_, e) => { entrada = JSON.parse(e); return salida; },
-    reply: async m => { enviados.push(m); return { key: { id: `v${enviados.length}` } }; },
+    reply: async (m, opts) => { enviados.push(m); citas.push(opts?.quoted); return { key: { id: `v${enviados.length}` } }; },
     sintetizar: async p => (['Monica', 'Yasuri'].includes(p.personaje) ? Buffer.from(p.texto) : null),
   };
   await PClub.responder(ctx);
   assert.equal(entrada.modo, 'voz');
   assert.deepEqual(enviados.map(m => m.text || String(m.audio)), ['Voten.\nPor mí.', '*Saori:* ¡Mango!\n*Misi:* Hola.', 'No.', '*Natacha:* Falla.']);
+  assert.deepEqual(citas.map(c => c?.message.conversation), ['Monica:', undefined, 'Yasuri:', undefined]);
+  assert.equal(citas[0].key.participant, ctx.senderJid);
   assert.ok(['v1', 'v4'].every(PClub.esRespuesta));
 
   enviados.length = 0;
