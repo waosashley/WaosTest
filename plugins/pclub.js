@@ -7,7 +7,7 @@ const AYUDA = [
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
   '*!pclub saori <mensaje>* — te contesta ese personaje',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
-  'Responde a uno de sus mensajes para seguir la conversación.',
+  'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
   '*!pclub reset* — olvida la conversación del grupo (admins)',
   '*!pclub on* / *!pclub off* — activa o apaga la IA en el grupo (owners)',
   '*!pclub audio on* / *!pclub audio off* — contesta con las voces de los personajes; quien no tenga voz contesta por escrito (owners)',
@@ -36,7 +36,7 @@ module.exports = {
   name: 'pclub',
   public: true,
   segundoPlano: true, // la IA puede tardar: no frena los demás mensajes del grupo
-  run: async ({ sock, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply }) => {
     const responder = texto => reply({ text: U.aPrefijo(texto) });
     if (!groupJid?.endsWith('@g.us')) return responder('❌ !pclub solo funciona en grupos.');
     const texto = args.join(' ').trim();
@@ -70,7 +70,7 @@ module.exports = {
     const falta = PClub.espera(groupJid, senderJid);
     if (falta) return responder(`⏳ Espera ${falta} s para volver a preguntar.`);
     try {
-      await PClub.responder({ sock, groupJid, senderJid, texto, reply });
+      await PClub.responder({ sock, msg, groupJid, senderJid, texto, reply });
     } catch (e) {
       console.error('[PCLUB]', e.message);
       await responder(`❌ !pclub falló: ${e.message}`);
