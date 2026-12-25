@@ -149,7 +149,7 @@ test('una persona es un solo perfil con su número o su LID, y pedir otro enlace
   assert.equal((await soloPn.pedir('scustom/lista')).status, 401);
   assert.match((await escribir(ANA, ['salir'])).grupo[0], /Cerré tu editor/);
   assert.equal((await junta.pedir('scustom/lista')).status, 401);
-  assert.match((await escribir(ANA, ['add', 'miau'])).grupo[0], /ahora es un editor web/);
+  assert.match((await escribir(ANA, ['add', 'miau'])).grupo[0], /abre tu editor de stickers/);
 });
 
 test('reglas de nombres y máximo de stickers', async () => {
@@ -258,4 +258,27 @@ test('el texto nunca se sale de su zona, con cualquier letra', async () => {
   // Muchísimas letras distintas no rompen el dibujo
   const raras = Array.from({ length: 480 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join('');
   assert.ok((await Globo.capasDeTexto(raras, zona, W, H, Dibujo.DISENO.estilo)).length);
+});
+
+test('!scustom @usuario y !scustom yo hacen el sticker sin abrir el editor', async () => {
+  const foto = await svg(200, 200, '<rect width="200" height="200" fill="#ff0000"/>');
+  const servidor = require('node:http').createServer((_q, res) => res.end(foto));
+  await new Promise(ok => servidor.listen(0, '127.0.0.1', ok));
+  const fotos = [], salida = [];
+  const lanzar = async (args, contextInfo) => {
+    await comando.run({
+      sock: { profilePictureUrl: async jid => { fotos.push(jid); return `http://127.0.0.1:${servidor.address().port}/`; }, signalRepository: { lidMapping: { getPNForLID: async () => '520@s.whatsapp.net' } } },
+      msg: { message: { extendedTextMessage: { contextInfo } } }, groupJid: 'g@g.us', senderJid: '510@lid', senderPn: '511@s.whatsapp.net', args, reply: async c => salida.push(c),
+    });
+    return salida.at(-1);
+  };
+  const conTexto = await lanzar(['@520', 'hola'], { mentionedJid: ['521@lid'] });
+  assert.equal((await sharp(conTexto.sticker).metadata()).format, 'webp', conTexto.text);
+  const citada = { conversation: '' };
+  assert.ok((await lanzar(['yo', 'hola'], { quotedMessage: citada })).sticker);
+  assert.deepEqual(fotos, ['521@lid', '510@lid']);
+  assert.match((await lanzar(['hola'])).text, /@usuario/, 'texto suelto: explica cómo se usa');
+  assert.equal(Sitio.abierto(), false);
+  assert.deepEqual(Perfiles.leer(), {}, 'ni crea un perfil');
+  servidor.close();
 });

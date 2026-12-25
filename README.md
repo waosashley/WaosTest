@@ -45,6 +45,8 @@ Responde a una imagen, un vídeo o un sticker con el nombre del personaje y tu t
 
 Con `!scustom` cualquiera puede crear los suyos en un editor web, sin instalar nada: el bot le manda en el mismo grupo un enlace a su perfil que solo esa persona puede ver. Ahí pone y arrastra su personaje, elige entre 20 globos, fondos por dentro y por detrás (o ninguno), la letra y los colores, y lo guarda como comando propio, por ejemplo `!smiau hola`. Para volver a editar, basta con escribir `!scustom` otra vez.
 
+`!scustom @usuario texto` no abre el editor: hace al momento un sticker con la foto de perfil y el nombre de esa persona. También se puede responder a un sticker, imagen o video, y `!scustom yo texto` usa los tuyos.
+
 </details>
 
 <details>
