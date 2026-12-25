@@ -161,6 +161,16 @@ Necesita [`cloudflared`](https://github.com/cloudflare/cloudflared).
 > [!WARNING]
 > Quien abra el enlace puede cambiar los ajustes del bot. No lo reenvíes.
 
+## Dirección fija
+
+De serie, cada página se abre con un túnel temporal de `cloudflared` y su dirección cambia. Con `!dominio` se sirven directamente desde la VPS, en una dirección fija y gratis de [DuckDNS](https://www.duckdns.org) con HTTPS:
+
+1. Crea un subdominio en DuckDNS y copia tu token.
+2. Mándale al bot, por privado, `!dominio <subdominio> <token>`. Solo puede hacerlo la dueña principal.
+3. Abre la dirección de prueba que te contesta. Hasta entonces se sigue usando el túnel.
+
+Cada página usa su propio subdominio (`panel.`, `admin.` y `stickers.`). El certificado es de Let's Encrypt y se renueva solo; usarlo implica aceptar sus condiciones. Hace falta el puerto 443 libre y accesible desde fuera, y la IP del servidor queda a la vista. `!dominio off` vuelve al túnel, que también se usa si el dominio falla.
+
 ## Administración web para admins
 
 `!administracion` abre una página para que cada admin maneje lo suyo desde el navegador. El bot mira en WhatsApp qué administra quien lo pide:
@@ -173,10 +183,11 @@ Desde ahí se puede expulsar, silenciar, advertir, dar o quitar admin, añadir g
 
 Contra la suplantación:
 
-- El enlace llega en el grupo cifrado solo para quien lo pidió, sirve una vez y caduca en 10 minutos.
-- Abrirlo no basta: la página muestra un código que hay que escribir con `!administracion <código>` desde la misma cuenta de WhatsApp. Hasta entonces no enseña ningún dato.
+- El enlace llega en el grupo cifrado solo para quien lo pidió, caduca en 10 minutos y deja de servir en cuanto se confirma una página.
+- Abrirlo no basta: la página muestra un código que hay que escribir con `!administracion <código>` desde la misma cuenta de WhatsApp. Hasta entonces no enseña ningún dato. Al confirmarla se cierra cualquier otra página de esa persona.
 - Antes de cada lectura y de cada cambio se pregunta a WhatsApp si esa cuenta sigue siendo admin. Si WhatsApp no contesta, no se permite.
 - Cada acción queda en un registro que ven todos los admins, con el final del número de quien la hizo.
+- Los pasos de cada intento salen en el registro de PM2 (`[ADMINISTRACION]`), sin enlaces ni códigos.
 - `!administracion salir` cierra la página al momento. También se cierra tras 30 minutos sin uso o a las 3 horas.
 
 > [!WARNING]

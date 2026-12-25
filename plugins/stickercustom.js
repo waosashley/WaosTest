@@ -22,7 +22,7 @@ module.exports = {
     }
     if (!Perfiles.activo(perfil)) return reply({ text: '🚫 No puedes usar el editor de stickers.' });
 
-    if (!Sitio.abierto()) await reply({ text: '⏳ Preparando el editor, puede tardar un minuto…' });
+    if (!Sitio.rapido()) await reply({ text: '⏳ Preparando el editor, puede tardar un minuto…' });
     let url;
     try { url = await Sitio.enlace(perfil); }
     catch (e) {

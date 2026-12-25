@@ -134,18 +134,42 @@ test('un código de otra página no la abre, y probar códigos la cierra', async
   assert.match((await escribir(ANA, mio)).grupo[0], /No tienes ninguna página/);
 });
 
-test('el enlace sirve una vez, pedir otro cierra la página anterior y salir la cierra', async () => {
+test('pedir otro enlace o abrirlo dos veces no molesta hasta confirmar; al confirmar se cierra lo demás', async () => {
   const s = await sesion(ANA);
-  const enlace = enlaceDe(await escribir(ANA));
-  assert.equal((await s.pedir('api/inicio'))[0], 401, 'la sesión vieja muere al pedir otro enlace');
-  const n = await abrir(enlace);
-  assert.equal((await abrir(enlace)).status, 401);
-  assert.equal((await n.pedir('api/inicio'))[0], 403, 'la nueva tiene que confirmarse otra vez');
+  const uno = enlaceDe(await escribir(ANA)), dos = enlaceDe(await escribir(ANA));
+  assert.equal((await s.pedir('api/inicio'))[0], 200, 'la página confirmada sigue mientras no se confirme otra');
+  const a = await abrir(uno), b = await abrir(uno), n = await abrir(dos);
+  assert.deepEqual([a.status, b.status, n.status], [200, 200, 200]);
+  for (const x of [a, b, n]) { await x.codigo(); assert.equal((await x.pedir('api/inicio'))[0], 403, 'abrirlo no da acceso'); }
   await escribir(ANA, await n.codigo());
+  assert.equal((await n.pedir('api/inicio'))[0], 200);
+  for (const x of [s, a, b]) assert.equal((await x.pedir('api/inicio'))[0], 401);
+  for (const e of [uno, dos]) assert.equal((await abrir(e)).status, 401, 'confirmada una, los enlaces mueren');
   assert.equal((await n.pedir('api/inicio', null, { Cookie: '' }))[0], 401);
   assert.equal((await n.pedir(`api/accion?id=${HIJO}`, { a: 'cerrar' }, { 'X-Panel': '' }))[0], 403);
   assert.match((await escribir(ANA, 'salir')).grupo[0], /Cerré/);
   assert.equal((await n.pedir('api/inicio'))[0], 401);
+});
+
+test('abrir muchas veces un enlace no acumula páginas ni echa la confirmada', async () => {
+  const s = await sesion(ANA), enlace = enlaceDe(await escribir(ANA));
+  const xs = []; for (let i = 0; i < 7; i++) xs.push(await abrir(enlace));
+  const vivas = []; for (const x of xs) vivas.push((await x.pedir('api/estado'))[0]);
+  assert.deepEqual(vivas, [401, 401, 200, 200, 200, 200, 200]);
+  assert.equal((await s.pedir('api/inicio'))[0], 200);
+});
+
+test('el rastro dice en qué paso se quedó cada quien, sin enlaces ni códigos', async t => {
+  const lineas = []; t.mock.method(console, 'log', x => lineas.push(String(x)));
+  const enlace = enlaceDe(await escribir(BETO)), [base, clave] = enlace.split('/#clave=');
+  const cab = { 'X-Panel': '1', 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/120.0 Mobile' };
+  const r = await fetch(`${base}/api/entrar`, { method: 'POST', headers: cab, body: JSON.stringify({ clave }) });
+  const e = await (await fetch(`${base}/api/estado`, { headers: { ...cab, Cookie: r.headers.get('set-cookie').split(';')[0] } })).json();
+  await fetch(`${base}/api/estado`, { headers: cab });
+  await escribir(BETO, e.codigo);
+  const todo = lineas.filter(l => l.startsWith('[ADMINISTRACION]')).join('\n');
+  for (const re of [/\(…1222\) pidió un enlace/, /abrió el enlace · Chrome 120 en Android/, /ve su código/, /Alguien llegó sin sesión/, /confirmó su página/]) assert.match(todo, re);
+  assert.ok(!todo.includes(clave) && !todo.includes(e.codigo) && !todo.includes('521222') && !todo.includes('http'));
 });
 
 test('la comunidad sale con sus grupos dentro; quien no la administra solo ve sus grupos', async () => {

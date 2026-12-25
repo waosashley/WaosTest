@@ -16,6 +16,7 @@
     "@qadeer-xtech/rich": "^1.0.0",
     "@whiskeysockets/baileys": "^7.2.4",
     "ab-downloader": "^2.0.0",
+    "acme-client": "^5.4.0",
     "adm-zip": "^0.5.18",
     "akinator-client": "^1.3.1",
     "cheerio": "^1.2.0",
