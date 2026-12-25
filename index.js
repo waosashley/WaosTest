@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const U = require('./lib/utils');
 const { partesComando, permiteComando, colaPorChat } = require('./lib/ruta-comandos');
+const Panel = require('./lib/panel');
+const Analiticas = require('./lib/panel-analiticas');
 const { crearReconexion } = require('./lib/reconexion');
 const { crearCacheGrupos } = require('./lib/cachegrupos');
 
@@ -391,7 +393,7 @@ async function startBot() {
           let huboError = false;
           try {
             await plugin.run({ sock, msg, groupJid, senderJid: U.getSenderJid(msg), senderPn: msg.key.remoteJidAlt || null, isAdmin: true, isOwner: true, args, commandText: textoComando, command, reply, plugins });
-          } catch (e) { huboError = true; console.error(`[PLUGIN PRIVADO ${command}]`, e); }
+          } catch (e) { huboError = true; Analiticas.anotarFallo(command, e); console.error(`[PLUGIN PRIVADO ${command}]`, e); }
           await seg.terminar(huboError);
         }
       }
@@ -634,7 +636,7 @@ async function startBot() {
     const ejecutar = async () => {
       let huboError = false;
       try { await plugin.run(ctx); }
-      catch (e) { huboError = true; console.error(`[PLUGIN ${command}]`, e); }
+      catch (e) { huboError = true; Analiticas.anotarFallo(command, e); console.error(`[PLUGIN ${command}]`, e); }
       await seg.terminar(huboError);
       if (msg.message.listResponseMessage || msg.message.interactiveResponseMessage || msg.message.templateButtonReplyMessage) {
         await borrarRespuestaInteractiva(sock, msg, groupJid);
@@ -648,4 +650,5 @@ async function startBot() {
 startBot().catch(e => console.error('Error fatal:', e));
 Subbot.iniciar(plugins, () => socketPrincipal).catch(e => console.error('[SUBBOT]', e.message));
 StickerHash.sincronizar().catch(e => console.error('[STICKER-VISUAL]', e.message));
+Panel.preparar(plugins, () => socketPrincipal);
 ImageHash.sincronizar().catch(e => console.error('[IMAGEN-VISUAL]', e.message));
