@@ -5,7 +5,8 @@ const { hayClave } = require('../lib/fishaudio');
 const AYUDA = [
   '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
-  '*!pclub saori <mensaje>* — te contesta ese personaje',
+  '*!pclub saori <mensaje>* — te contesta solo ese personaje; también con dos: *!pclub vanny y misi <mensaje>*',
+  '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
   'También ven fotos: responde a una con *!pclub <mensaje>* o envíala con el comando en el pie de foto.',
@@ -68,10 +69,11 @@ module.exports = {
     }
 
     if (!PClub.activo(groupJid)) return responder('🎬 La IA de The P-Club está apagada en este grupo. Un owner puede activarla con *!pclub on*.');
-    const falta = PClub.espera(groupJid, senderJid);
+    const escena = /^escena\b/.test(sub);
+    const falta = PClub.espera(groupJid, senderJid, Date.now(), escena ? PClub.ESPERA_ESCENA_MS : undefined);
     if (falta) return responder(`⏳ Espera ${falta} s para volver a preguntar.`);
     try {
-      await PClub.responder({ sock, msg, groupJid, senderJid, texto, reply });
+      await PClub.responder({ sock, msg, groupJid, senderJid, texto: escena ? texto.slice('escena'.length) : texto, escena, reply });
     } catch (e) {
       console.error('[PCLUB]', e.message);
       await responder(`❌ !pclub falló: ${e.message}`);
