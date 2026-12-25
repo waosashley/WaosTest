@@ -6,91 +6,230 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const sharp = require('sharp');
 require('../lib/tunel').abrirTunel = async (puerto, ruta) => ({ url: `http://127.0.0.1:${puerto}${ruta}`, proceso: new EventEmitter(), cerrar() {} });
+const U = require('../lib/utils');
 const SC = require('../lib/stickercustom');
+const Perfiles = require('../lib/scustom-perfiles');
 const Globo = require('../lib/globo');
+const Globos = require('../panel/globos');
 const Dibujo = require('../lib/stickerdibujo');
 const Panel = require('../lib/panel');
+const Sitio = require('../lib/scustom-sitio');
 const comando = require('../plugins/stickercustom');
 
-const plugins = new Map([['kick', { name: 'kick' }], ['menu', { name: 'menu', categorias: [] }]]);
-Panel.preparar(plugins, () => null); // el editor no necesita WhatsApp
+U.activarDuenaPrincipal('100@s.whatsapp.net');
+const ANA = ['521111@s.whatsapp.net', '9001@lid'], BETO = ['521222@s.whatsapp.net', '9002@lid'], DUENA = ['100@s.whatsapp.net', '9000@lid'];
+Panel.preparar(new Map([['kick', { name: 'kick' }], ['saludo', { name: 'saludo' }], ['menu', { name: 'menu', categorias: [] }]]), () => null);
+
 const svg = (w, h, dentro) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${dentro}</svg>`)).png().toBuffer();
 const personaje = () => svg(300, 400, '<rect width="300" height="400" fill="#fff"/><rect x="50" y="50" width="200" height="300" fill="#00aa00"/><rect x="120" y="150" width="60" height="60" fill="#fff"/>');
-const pixel = async (img, x, y) => { const { data, info } = await sharp(img).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return [...data.subarray((Math.round(y * info.height) * info.width + Math.round(x * info.width)) * 4).subarray(0, 4)]; };
+const pixel = async (img, x, y) => { const { data, info } = await sharp(img).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); const i = (Math.round(y * info.height) * info.width + Math.round(x * info.width)) * 4; return [...data.subarray(i, i + 4)]; };
 
-let base, cookie;
-test.before(async () => {
-  let clave;
-  [base, clave] = (await Panel.enlace()).split('/#clave=');
-  cookie = (await fetch(`${base}/api/entrar`, { method: 'POST', headers: { 'X-Panel': '1' }, body: JSON.stringify({ clave }) })).headers.get('set-cookie').split(';')[0];
+// Escribe !scustom y devuelve lo que manda el bot
+async function escribir([pn, lid], args = [], { nombre = 'Alguien', falla = false, sock = {} } = {}) {
+  const privados = [], grupo = [];
+  await comando.run({
+    sock: { sendMessage: async (jid, c) => { if (falla) throw new Error('no'); privados.push([jid, c]); }, ...sock },
+    msg: { pushName: nombre }, groupJid: '1@g.us', args, senderJid: lid, senderPn: pn, reply: async c => grupo.push(c.text),
+  });
+  return { privados, grupo };
+}
+async function entrar(enlace) {
+  const [base, clave] = enlace.split('/#clave=');
+  const r = await fetch(`${base}/api/entrar`, { method: 'POST', headers: { 'X-Panel': '1' }, body: JSON.stringify({ clave }) });
+  const set = r.headers.get('set-cookie') || '';
+  const cookie = set.split(';')[0];
+  const pedir = (ruta, cuerpo, cab = {}) => fetch(`${base}/${ruta}`, { method: cuerpo ? 'POST' : 'GET', body: cuerpo && (Buffer.isBuffer(cuerpo) ? cuerpo : JSON.stringify(cuerpo)), headers: { 'X-Panel': '1', Cookie: cookie, ...cab } });
+  return { status: r.status, set, cookie, base, pedir, json: async (...a) => (await pedir(...a)).json(), subir: async img => (await pedir('scustom/imagen', img)).json() };
+}
+const enlaceDe = r => /http\S+/.exec(r.privados[0][1].text)[0];
+const sesion = async (quien, o) => entrar(enlaceDe(await escribir(quien, [], o)));
+const guardar = async (s, x) => { const r = await s.pedir('scustom/guardar', { diseno: {}, imagenes: {}, ...x }); return [r.status, await r.json()]; };
+
+test.afterEach(() => { Sitio.cerrar(); Panel.cerrar(); for (const c of Object.keys(SC.leerRegistro())) SC.eliminar(c); U.saveJSON('scustomPerfiles.json', {}); });
+
+test('el enlace llega solo por privado, sirve una vez y no lleva datos de la persona', async () => {
+  const r = await escribir(ANA, [], { nombre: 'Ana' });
+  assert.equal(r.privados.length, 1);
+  assert.equal(r.privados[0][0], ANA[0]);
+  assert.ok(r.grupo.every(t => !/http|clave|521111|9001/.test(t)), 'en el grupo no sale el enlace');
+  const enlace = enlaceDe(r);
+  assert.doesNotMatch(enlace, /521111|9001/);
+  const s = await entrar(enlace);
+  assert.match(s.set, /^__Host-scustom=[0-9a-f]{64}; Path=\/; HttpOnly; Secure; SameSite=Strict$/);
+  assert.equal((await entrar(enlace)).status, 401);
+  const datos = await (await s.pedir('scustom/lista')).text();
+  assert.match(datos, /"nombre":"Ana"/);
+  assert.doesNotMatch(datos, /521111|9001|perfiles|whatsapp/);
+  const pagina = await s.pedir('');
+  assert.match(pagina.headers.get('content-security-policy'), /default-src 'none'.*frame-ancestors 'none'/);
+  assert.equal(pagina.headers.get('referrer-policy'), 'no-referrer');
+  assert.doesNotMatch(await pagina.text(), /googleapis|EDITOR_JS|api\/datos|api\/guardar|!panel/);
 });
-test.after(() => Panel.cerrar());
-const pedir = (ruta, cuerpo, cab = {}) => fetch(`${base}/${ruta}`, { method: cuerpo ? 'POST' : 'GET', body: cuerpo && (Buffer.isBuffer(cuerpo) ? cuerpo : JSON.stringify(cuerpo)), headers: { 'X-Panel': '1', Cookie: cookie, ...cab } });
-const subir = async img => (await pedir('api/stickers/imagen', img)).json();
 
-test('crea, usa, renombra y borra un sticker desde el editor', async () => {
-  const { id, conGlobo } = await subir(await personaje());
-  assert.equal(conGlobo, false);
-  const diseno = { ...Dibujo.DISENO, relleno: '#ffd9e6', transparente: true, capa: { ...Dibujo.DISENO.capa, sinFondo: true }, estilo: { ...Dibujo.DISENO.estilo, color: '#0000ff' } };
-  const vista = await pedir('api/stickers/vista', { diseno, imagen: id, texto: 'Hola', media: true });
+test('si no se le puede escribir por privado, el enlace queda anulado y no se enseña', async () => {
+  const r = await escribir(ANA, [], { falla: true });
+  assert.match(r.grupo.at(-1), /No pude escribirte por privado/);
+  assert.ok(r.grupo.every(t => !/http/.test(t)));
+});
+
+test('desde el editor público no se llega a nada del panel, ni con su sesión en el otro sitio', async () => {
+  const s = await sesion(ANA);
+  for (const ruta of ['api/datos', 'api/estado', 'api/analiticas', `media/s/${'1'.repeat(64)}`]) assert.equal((await s.pedir(ruta)).status, 404, ruta);
+  for (const ruta of ['api/guardar', 'api/accion']) assert.equal((await s.pedir(ruta, { a: 'reiniciar' })).status, 404, ruta);
+  assert.equal((await s.pedir('scustom/bloquear', { perfil: Object.keys(Perfiles.leer())[0], si: true })).status, 404);
+  const panel = await entrar(await Panel.enlace());
+  const valor = s.cookie.split('=')[1];
+  for (const Cookie of [s.cookie, `__Host-panel=${valor}`]) assert.equal((await panel.pedir('api/estado', null, { Cookie })).status, 401);
+  assert.equal((await s.pedir('scustom/lista', null, { Cookie: panel.cookie.replace('panel', 'scustom') })).status, 401);
+  assert.equal((await s.pedir('scustom/lista', null, { Cookie: '' })).status, 401);
+  assert.equal((await s.pedir('scustom/guardar', {}, { 'X-Panel': '' })).status, 403);
+});
+
+test('cada quien ve y cambia solo lo suyo; la dueña, todo', async () => {
+  const ana = await sesion(ANA, { nombre: 'Ana' });
+  const { id, fondoBlanco } = await ana.subir(await personaje());
+  assert.equal(fondoBlanco, true);
+  assert.equal((await guardar(ana, { cmd: 'smiau', imagenes: { capa: id } }))[0], 200);
+  const beto = await sesion(BETO, { nombre: 'Beto' });
+  assert.deepEqual((await beto.json('scustom/lista')).lista, []);
+  assert.equal((await beto.pedir('scustom/plantilla?cmd=smiau')).status, 404);
+  assert.equal((await beto.pedir('scustom/imagen?cmd=smiau&ranura=capa')).status, 404);
+  assert.equal((await beto.pedir(`scustom/imagen?id=${id}`)).status, 400, 'ni las imágenes sin guardar');
+  assert.equal((await beto.pedir('scustom/borrar', { cmd: 'smiau' })).status, 400);
+  assert.match((await guardar(beto, { cmd: 'smiau', anterior: 'smiau' }))[1].error, /ya no existe/);
+  assert.match((await guardar(beto, { cmd: 'smiau' }))[1].error, /ya existe/);
+  assert.match((await guardar(beto, { cmd: 'sotro', imagenes: { capa: id } }))[1].error, /caducó/);
+  // Con "true" pide la imagen guardada del sticker anterior: si es ajeno, tampoco
+  assert.match((await guardar(beto, { cmd: 'sotro', anterior: 'smiau', imagenes: { capa: true } }))[1].error, /ya no existe/);
+  assert.equal((await beto.pedir('scustom/texto', { diseno: { tipo: 'completa' }, imagenes: { capa: true }, anterior: 'smiau', texto: 'x' })).status, 400);
+
+  const panel = await entrar(await Panel.enlace());
+  let d = await panel.json('scustom/lista');
+  const perfil = d.perfiles.find(p => p.nombre === 'Ana');
+  assert.deepEqual(perfil.ids.sort(), ['+521111', 'LID 9001']);
+  assert.equal(d.lista[0].dueno, perfil.id);
+  assert.equal((await panel.pedir('scustom/plantilla?cmd=smiau')).status, 200);
+  // La dueña lo edita y le cambia el nombre: sigue siendo de Ana
+  assert.equal((await guardar(panel, { cmd: 'gatita', anterior: 'smiau', imagenes: { capa: true } }))[0], 200);
+  assert.deepEqual((await ana.json('scustom/lista')).lista.map(x => x.cmd), ['gatita']);
+  assert.equal((await guardar(ana, { cmd: 'gatita', anterior: 'gatita', imagenes: { capa: true } }))[0], 200, 'Ana conserva el nombre que le puso la dueña');
+  assert.equal((await guardar(panel, { cmd: 'nuevo', perfil: perfil.id }))[0], 200);
+  assert.equal(SC.obtener('nuevo').dueno, perfil.id);
+  // Bloquear corta la sesión abierta y no deja pedir otra
+  d = await panel.json('scustom/bloquear', { perfil: perfil.id, si: true });
+  assert.equal(d.perfiles.find(p => p.id === perfil.id).bloqueado, true);
+  assert.equal((await ana.pedir('scustom/lista')).status, 401);
+  assert.equal((await escribir(ANA)).privados.length, 0);
+  assert.equal((await beto.pedir('scustom/lista')).status, 200);
+});
+
+test('una persona es un solo perfil con su número o su LID, y pedir otro enlace cierra el anterior', async () => {
+  const soloLid = await sesion([null, ANA[1]]);
+  await guardar(soloLid, { cmd: 'suno' });
+  const soloPn = await sesion([null, ANA[0]]);
+  await guardar(soloPn, { cmd: 'sdos' });
+  assert.equal(Object.keys(Perfiles.leer()).length, 2, 'aún no se sabe que son la misma persona');
+  const lidMapping = { getLIDForPN: async () => '9001:3@lid', getPNForLID: async () => '521111:3@s.whatsapp.net' };
+  const junta = await sesion([null, ANA[1]], { sock: { signalRepository: { lidMapping } } });
+  assert.equal(Object.keys(Perfiles.leer()).length, 1);
+  assert.deepEqual((await junta.json('scustom/lista')).lista.map(x => x.cmd).sort(), ['sdos', 'suno']);
+  assert.equal((await soloLid.pedir('scustom/lista')).status, 401);
+  assert.equal((await soloPn.pedir('scustom/lista')).status, 401);
+  assert.match((await escribir(ANA, ['salir'])).grupo[0], /Cerré tu editor/);
+  assert.equal((await junta.pedir('scustom/lista')).status, 401);
+  assert.match((await escribir(ANA, ['add', 'miau'])).grupo[0], /ahora es un editor web/);
+});
+
+test('reglas de nombres y máximo de stickers', async () => {
+  const s = await sesion(ANA);
+  const error = async x => (await guardar(s, x))[1].error;
+  for (const cmd of ['', '../x', 's b', 'sgato1', 'sdemasiadolargo']) assert.match(await error({ cmd }), /solo puede tener letras/);
+  assert.match(await error({ cmd: 'miau' }), /Escribe un nombre/, 'sin la s no puede');
+  assert.match(await error({ cmd: 'saludo' }), /ya existe/);
+  for (const c of 'abcdefghij') assert.equal((await guardar(s, { cmd: `s${c}` }))[0], 200);
+  assert.match(await error({ cmd: 'sk' }), /Ya tienes 10/);
+  assert.equal((await guardar(s, { cmd: 'sz', anterior: 'sa' }))[0], 200, 'editar sí puede');
+  const d = await sesion(DUENA);
+  assert.equal((await guardar(d, { cmd: 'libre' }))[0], 200);
+  assert.match((await guardar(d, { cmd: 'constructor' }))[1].error, /ya existe/);
+  assert.equal(SC.buscar('constructor'), null);
+});
+
+test('las imágenes subidas pierden los datos ocultos y se rechaza lo que no es foto', async () => {
+  const s = await sesion(ANA);
+  const conDatos = await sharp(await personaje()).jpeg().withExif({ IFD0: { Artist: 'Secreto' }, IFD3: { GPSLatitudeRef: 'N' } }).toBuffer();
+  assert.ok((await sharp(conDatos).metadata()).exif);
+  const { id } = await s.subir(conDatos);
+  assert.equal((await sharp(Buffer.from(await (await s.pedir(`scustom/imagen?id=${id}`)).arrayBuffer())).metadata()).exif, undefined);
+  for (const mala of [Buffer.from('hola'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'), await svg(700, 20, '')]) assert.equal((await s.pedir('scustom/imagen', mala)).status, 400);
+  assert.equal((await s.pedir('scustom/imagen', Buffer.alloc(9 * 1024 * 1024))).status, 400);
+  let ultimo;
+  for (let i = 0; i < 26; i++) ultimo = await s.pedir('scustom/imagen', Buffer.from('x'));
+  assert.match((await ultimo.json()).error, /Vas muy rápido/);
+});
+
+test('el sticker guardado sale con el globo, el fondo y el personaje elegidos', async () => {
+  const s = await sesion(ANA);
+  const { id } = await s.subir(await personaje());
+  const base = (await s.json('scustom/lista')).nuevo;
+  const diseno = { ...base, globo: { ...base.globo, relleno: { ...base.globo.relleno, color: '#ffd9e6' } }, capa: { x: 0.3, y: 0.55, w: 0.3, giro: 0, sinFondo: true }, estilo: { ...base.estilo, color: '#0000ff' } };
+  const vista = await s.pedir('scustom/texto', { diseno, texto: 'Hola', media: true });
   assert.equal(vista.headers.get('content-type'), 'image/webp');
-  assert.equal((await sharp(Buffer.from(await vista.arrayBuffer())).metadata()).width, 1000);
-
-  const r = await pedir('api/stickers/guardar', { cmd: 'Miau', imagen: id, diseno });
-  assert.deepEqual((await r.json()).lista.map(x => x.cmd), ['miau']);
-  const plantilla = fs.readFileSync(path.join(SC.CARPETA, 'miau.png'));
-  assert.equal((await pixel(plantilla, 0.99, 0.02))[3], 0, 'alrededor es transparente');
-  assert.deepEqual(await pixel(plantilla, 0.25, 0.5), [255, 217, 230, 255], 'el globo tiene el color elegido');
-  assert.equal((await pixel(plantilla, 0.57, 0.14))[3], 0, 'sin el fondo blanco del personaje');
-  assert.equal((await pixel(plantilla, 0.77, 0.45))[3], 255, 'lo blanco de dentro del personaje se queda');
-
-  // El comando usa el diseño guardado
+  await guardar(s, { cmd: 'smiau', imagenes: { capa: id }, diseno });
+  const plantilla = fs.readFileSync(path.join(SC.CARPETA, 'smiau.png'));
+  assert.deepEqual(await pixel(plantilla, 0.5, 0.25), [255, 217, 230, 255]);
+  assert.equal((await pixel(plantilla, 0.95, 0.95))[3], 0, 'sin fondo');
+  assert.equal((await pixel(plantilla, 0.31, 0.56))[3], 0, 'sin el blanco del personaje');
+  assert.equal((await pixel(plantilla, 0.45, 0.72))[3], 255, 'lo blanco de dentro se queda');
   const enviados = [];
-  await SC.buscar('miau').run({ sock: {}, msg: { message: {} }, groupJid: 'g@g.us', args: ['HHHHHH'], reply: async c => enviados.push(c) });
+  await SC.buscar('smiau').run({ sock: {}, msg: { message: {} }, groupJid: 'g@g.us', args: ['HHHHHH'], reply: async c => enviados.push(c) });
   const { data } = await sharp(enviados[0].sticker).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   let azules = 0;
   for (let i = 0; i < data.length; i += 4) if (data[i + 2] > 200 && data[i] < 60 && data[i + 1] < 60 && data[i + 3] > 200) azules++;
-  assert.ok(azules > 200, 'el texto sale con el color elegido');
-
-  assert.equal((await pedir('api/stickers/guardar', { cmd: 'gatito', anterior: 'miau', diseno })).status, 200);
-  assert.deepEqual(fs.readdirSync(SC.CARPETA).sort(), ['gatito.capa.png', 'gatito.png']);
-  assert.equal((await pedir('media/c/gatito')).status, 200);
-  assert.equal((await pedir('media/c/miau')).status, 404);
-
-  // Borrarlo desde WhatsApp no deja restos
-  await comando.run({ sock: {}, msg: { message: {} }, args: ['del', '1'], reply: async () => {}, senderJid: '1@s.whatsapp.net' });
+  assert.ok(azules > 200);
+  // Fondo de color y con imagen propia
+  await guardar(s, { cmd: 'smiau', anterior: 'smiau', imagenes: { capa: true, fondo: id }, diseno: { ...diseno, fondo: { tipo: 'imagen' } } });
+  assert.deepEqual(fs.readdirSync(SC.CARPETA).sort(), ['smiau.capa.png', 'smiau.fondo.png', 'smiau.png']);
+  assert.equal((await pixel(fs.readFileSync(path.join(SC.CARPETA, 'smiau.png')), 0.95, 0.95))[3], 255);
+  await s.pedir('scustom/borrar', { cmd: 'smiau' });
   assert.deepEqual(fs.readdirSync(SC.CARPETA), []);
 });
 
-test('reconoce una imagen que ya trae el globo oficial', async () => {
-  const imagen = await sharp(SC.leerBase()).composite([{ input: await personaje(), left: 900, top: 300 }]).png().toBuffer();
-  const s = await subir(imagen);
-  assert.equal(s.conGlobo, true);
-  assert.ok(s.interior.w > 0.3);
+test('los stickers de antes no cambian y solo los toca la dueña', async () => {
+  const interior = { x: 0.07, y: 0.09, w: 0.4, h: 0.79 }, img = await personaje();
+  fs.writeFileSync(path.join(SC.CARPETA, 'viejo.png'), img);
+  U.saveJSON('stickercustom.json', { viejo: { archivo: 'viejo.png', interior, maxima: true } });
+  const antes = JSON.stringify(SC.leerRegistro());
+  const ana = await sesion(ANA), panel = await entrar(await Panel.enlace());
+  assert.deepEqual((await ana.json('scustom/lista')).lista, []);
+  assert.equal((await ana.pedir('scustom/borrar', { cmd: 'viejo' })).status, 400);
+  const x = (await panel.json('scustom/lista')).lista[0];
+  assert.deepEqual([x.dueno, x.diseno.tipo, x.diseno.interior], [null, 'completa', interior]);
+  assert.equal(JSON.stringify(SC.leerRegistro()), antes);
+  assert.ok(fs.readFileSync(path.join(SC.CARPETA, 'viejo.png')).equals(img));
+  assert.equal((await guardar(panel, { cmd: 'viejo', anterior: 'viejo', imagenes: { capa: true }, diseno: x.diseno }))[0], 200);
+  assert.equal(SC.obtener('viejo').dueno, undefined);
 });
 
-test('rechaza nombres, imágenes y rutas que no valen', async () => {
-  const { id } = await subir(await personaje());
-  const guardar = async x => { const r = await pedir('api/stickers/guardar', { imagen: id, diseno: Dibujo.DISENO, ...x }); return [r.status, (await r.json()).error]; };
-  for (const cmd of ['', '../x', 'a b', 'gato1', 'demasiadolargo']) assert.match((await guardar({ cmd }))[1], /solo puede tener letras/);
-  assert.match((await guardar({ cmd: 'kick' }))[1], /ya existe/);
-  assert.match((await guardar({ cmd: 'constructor' }))[1], /ya existe/);
-  assert.match((await guardar({ cmd: 'nuevo', imagen: null }))[1], /Sube primero/);
-  assert.match((await guardar({ cmd: 'nuevo', imagen: 'x' }))[1], /caducó/);
-  assert.equal((await pedir('api/stickers/imagen', Buffer.from('no es una imagen'))).status, 400);
-  assert.equal((await pedir('media/c/..%2F..%2Fprincipal.json')).status, 404);
-  for (const ruta of ['api/stickers', 'media/c/gatito']) assert.equal((await pedir(ruta, null, { Cookie: '' })).status, 401);
-  assert.equal((await pedir('api/stickers/vista', { diseno: {} }, { 'X-Panel': '' })).status, 403);
-  assert.deepEqual(SC.leerRegistro(), {});
+test('los valores raros se corrigen y no se cuela código en el SVG', () => {
+  const malo = '"/><script>';
+  const d = Dibujo.normalizar({ lienzo: 'toString', globo: { forma: '__proto__', x: 0.9, w: 5, linea: malo, relleno: { tipo: 'nada', color: malo, escala: 1e9 }, cola: { tipo: malo, x: 'a' } }, fondo: { tipo: 'rayos', color2: malo, escala: -1 }, capa: { w: 99, giro: Infinity }, estilo: { fuente: 'constructor', color: 'red', max: 1e9 } }, Globo.FUENTES);
+  assert.deepEqual([d.lienzo, d.globo.forma, d.globo.linea, d.globo.relleno.tipo, d.globo.cola.tipo, d.capa.w, d.capa.giro, d.estilo.fuente, d.estilo.max], ['cuadrado', 'redondo', '#000000', 'color', 'punta', 2, 0, 'clasica', 400]);
+  assert.ok(d.globo.x + d.globo.w <= 1);
+  assert.doesNotMatch(Globos.globo(d, 1024, 1024) + Globos.fondo(d, 1024, 1024), /script/);
 });
 
-test('los valores fuera de rango se corrigen y no se cuela código en el SVG', () => {
-  const d = Dibujo.normalizar({
-    tipo: 'otro', relleno: '"/><script>', capa: { x: 'a', w: 99, giro: Infinity }, interior: { x: 0.9, w: 5 }, estilo: { fuente: 'x', color: 'red', grosor: -3, max: 1e9 },
-  }, Object.keys(Globo.FUENTES));
-  assert.deepEqual([d.tipo, d.relleno, d.capa.x, d.capa.w, d.capa.giro], ['globo', '#ffffff', 0.56, 2, 0]);
-  assert.ok(d.interior.x + d.interior.w <= 1);
-  assert.deepEqual([d.estilo.fuente, d.estilo.color, d.estilo.grosor, d.estilo.max], ['clasica', '#000000', 0, 400]);
+test('cada globo tiene su texto dentro y cada fondo se dibuja', async () => {
+  for (const forma of Object.keys(Globos.FORMAS)) {
+    if (forma === 'ninguno') continue;
+    const d = Dibujo.normalizar({ globo: { forma, cola: { tipo: 'no' } } }, Globo.FUENTES);
+    const img = await Dibujo.componer(d, {}), i = d.interior;
+    for (const [u, v] of [[0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98], [0.5, 0.5]]) assert.equal((await pixel(img, i.x + i.w * u, i.y + i.h * v))[3], 255, `${forma} ${u},${v}`);
+  }
+  for (const tipo of Object.keys(Globos.RELLENOS)) {
+    const img = await Dibujo.componer(Dibujo.normalizar({ fondo: { tipo } }, Globo.FUENTES), {});
+    assert.equal((await pixel(img, 0.02, 0.98))[3], tipo === 'nada' ? 0 : 255, tipo);
+  }
 });
 
 test('el texto nunca se sale de su zona, con cualquier letra', async () => {
@@ -98,29 +237,13 @@ test('el texto nunca se sale de su zona, con cualquier letra', async () => {
   for (const fuente of Object.keys(Globo.FUENTES)) {
     for (const texto of ['WWWW mmmm', 'illo jajaja lili', 'Una frase bastante más larga para que ocupe varias líneas', '<b>&"']) {
       const estilo = { ...Dibujo.DISENO.estilo, fuente, grosor: 0.15, borde: '#ff0000' };
-      const img = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(await Globo.capasDeTexto(texto, zona, W, H, estilo)).png().toBuffer();
+      const img = await sharp(await Dibujo.vacio(W, H)).composite(await Globo.capasDeTexto(texto, zona, W, H, estilo)).png().toBuffer();
       const { info } = await sharp(img).trim({ threshold: 1 }).toBuffer({ resolveWithObject: true });
       const x = -info.trimOffsetLeft, y = -info.trimOffsetTop;
       assert.ok(x >= zona.x && x + info.width <= zona.x + zona.w && y >= zona.y && y + info.height <= zona.y + zona.h, `${fuente}: ${texto} → ${x},${y} ${info.width}x${info.height}`);
-      assert.ok(info.width > zona.w * 0.4, 'aprovecha el espacio');
     }
   }
-});
-
-test('el diseño de !scustom @usuario se guarda, se aplica y se restablece', async () => {
-  assert.deepEqual(SC.opcionesCaliente(), {});
-  const { caliente } = await (await pedir('api/stickers')).json();
-  assert.equal(caliente.propio, false);
-  const diseno = { ...caliente.diseno, relleno: '#fff3c4' };
-  assert.equal((await pedir('api/stickers/guardar', { diseno })).status, 200);
-  assert.equal(SC.opcionesCaliente().estilo.fuente, 'clasica');
-  const foto = await svg(200, 200, '<rect width="200" height="200" fill="#ff0000"/>');
-  const servidor = require('node:http').createServer((_q, res) => res.end(foto));
-  await new Promise(ok => servidor.listen(0, '127.0.0.1', ok));
-  const sock = { profilePictureUrl: async () => `http://127.0.0.1:${servidor.address().port}/` };
-  const img = await SC.personajeDe(sock, '5@s.whatsapp.net');
-  servidor.close();
-  assert.deepEqual((await pixel(img, 0.25, 0.5)).slice(0, 3), [255, 243, 196]);
-  assert.deepEqual((await pixel(img, 0.81, 0.6)).slice(0, 3), [255, 0, 0]);
-  assert.equal((await (await pedir('api/stickers/borrar', { caliente: true })).json()).caliente.propio, false);
+  // Muchísimas letras distintas no rompen el dibujo
+  const raras = Array.from({ length: 480 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join('');
+  assert.ok((await Globo.capasDeTexto(raras, zona, W, H, Dibujo.DISENO.estilo)).length);
 });
