@@ -243,6 +243,8 @@ const CATEGORIES = [
     ['!ia2 help', 'Muestra los comandos de DeepSeek, chat temporal compartido con !ia y roleplay'],
     ['!ia2 roleplay create|list|delete|on|off|bot|modo', 'Roleplays de DeepSeek con su propio historial (solo owners)'],
     ['!ia2 add|rename|remove @usuario <rol>', 'Gestiona participantes de un roleplay (nombre de personaje opcional)'],
+    ['!pclub <mensaje>', 'Habla con el elenco de The P-Club o pregunta por la serie (!pclub on para activarla, solo owners)'],
+    ['!pclub audio on|off', 'El elenco de The P-Club contesta con notas de voz (solo owners)'],
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
     ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],
     ['!distorsion', 'Distorsiona imagen, vídeo o sticker como en mala calidad y satura el audio (responde; nivel 1-10, 10 = peor)'],
