@@ -484,3 +484,36 @@ test('!pclub limit: lo cambia un owner, va en la petición y la respuesta nunca 
   assert.equal(PClub.recortar('*Saori:* [feliz, encima] Uno dos. 🎀\n*Misi:* Tres cuatro.', 4), '*Saori:* [feliz, encima] Uno dos. 🎀\n*Misi:* Tres cuatro.', 'no cuenta nombres, etiquetas ni emojis');
   assert.equal(PClub.recortar('*Saori:* uno dos, tres cuatro', 2), '*Saori:* uno dos…');
 });
+
+test('en las escenas entran las voces de fuera del elenco que nombre la idea, y solo ahí', async t => {
+  for (const c of ['miku', 'teto', 'sayori', 'monika', 'loquendo']) require(`../plugins/${c}`);
+  const de = idea => PClub.invitadasDe(idea).map(v => v.name).sort();
+  assert.deepEqual(de('Kasane Teto y MIKU roban el kiosco'), ['miku', 'teto']);
+  assert.deepEqual(de('hatsune conoce a Saori, Mónica y Pe-Na'), ['miku']);
+  assert.deepEqual(de('Monika y Sayori'), ['monika', 'sayori']);
+  assert.deepEqual(de('Vanny vende mikumanitos con Vladimita'), []);
+  // Una voz nueva entra sin tocar nada más
+  const { comandoVoz, COMANDOS } = require('../lib/voz-fish');
+  comandoVoz({ name: 'rinprueba', nombre: 'Kagamine Rin', voz: 'v' });
+  t.after(() => COMANDOS.delete('rinprueba'));
+  assert.deepEqual(de('Kagamine llega al club'), ['rinprueba']);
+
+  const g = 'invitadas@g.us', dichas = [], textos = [];
+  let entrada, enviados = 0;
+  const pedir = (texto, escena, salida) => PClub.responder({
+    sock, groupJid: g, senderJid: '1@s.whatsapp.net', texto, escena, ia: async (_, e) => { entrada = JSON.parse(e); return salida; },
+    sintetizar: async r => { dichas.push(r); return null; }, reply: async m => { textos.push(m.text); return { key: { id: `inv${++enviados}` } }; },
+  });
+  const guion = '🎬 *Concierto*\nMiku: [feliz] ¡A cantar!\nSaori: [feliz, encima] ¡Manguito!\nKasane Teto: [normal] Voy.';
+  await pedir('Miku y Teto cantan con Saori', true, guion.replace(/\[[^\]]*\] /g, ''));
+  assert.deepEqual(entrada.invitadas.map(v => v.nombre).sort(), ['Hatsune Miku', 'Kasane Teto']);
+  assert.match(textos.at(-1), /\*Hatsune Miku:\* ¡A cantar!/, 'también por escrito');
+  PClub.cambiarAudio(g, true);
+  await pedir('Miku y Teto cantan con Saori', true, guion);
+  assert.deepEqual(dichas.map(r => [r.personaje, r.invitada?.name]), [['Hatsune Miku', 'miku'], ['Saori', undefined], ['Kasane Teto', 'teto']]);
+  // Al responder a la escena solo sigue el elenco
+  await PClub.responder({ sock, groupJid: g, senderJid: '1@s.whatsapp.net', texto: 'jaja', msg: { message: { extendedTextMessage: { contextInfo: { stanzaId: `inv${enviados}` } } } }, ia: async (_, e) => { entrada = JSON.parse(e); return 'Saori: Sí.'; }, sintetizar: async () => null, reply: async () => ({}) });
+  assert.deepEqual(entrada.responden, ['Saori']);
+  await pedir('qué opinan de Miku', false, 'Saori: Canta.');
+  assert.equal(entrada.invitadas, undefined);
+});

@@ -2,7 +2,7 @@ const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const teto = require('../lib/teto');
 const { hayClave } = require('../lib/fishaudio');
-const { vozFish, aOgg, MAX_FISH } = require('../lib/voz-fish');
+const { registrar, vozFish, aOgg, MAX_FISH } = require('../lib/voz-fish');
 const { separarEmocion, interpretar } = require('../lib/teto-emocion');
 
 const VOZ_FISH = '42f70c38fa054b65a6baecd4f817d696'; // "Kasane Teto", voz pública de fish.audio
@@ -13,8 +13,11 @@ const vozLocal = lectura => aOgg(['-f', 's16le', '-ar', String(teto.SR), '-ac', 
 // La voz local no tiene límite de texto, pero va de una en una: varios textos enormes a la vez saturarían el servidor.
 let turno = Promise.resolve();
 
-module.exports = {
+module.exports = registrar({
   name: 'teto',
+  nombre: 'Kasane Teto',
+  origen: 'cantante virtual de UTAU',
+  voz: VOZ_FISH,
   public: true,
   ownersSiempre: true,
   run: async ({ sock, groupJid, msg, args, reply }) => {
@@ -43,4 +46,4 @@ module.exports = {
       await reply({ text: `❌ No pude generar la voz de Teto. (${e.message})` });
     }
   },
-};
+});

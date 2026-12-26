@@ -9,7 +9,7 @@ const AYUDA = [
   '*!pclub modo solo* — en tus charlas contesta solo a quien le hablas',
   '*!pclub modo grupo* — los demás personajes también se meten',
   '*!pclub modo unificado* — como grupo, pero todos en un solo audio',
-  '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz',
+  '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz. Si nombras a Miku, Teto u otra voz del bot, también actúa',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
   'También ven fotos: responde a una con *!pclub <mensaje>* o envíala con el comando en el pie de foto.',

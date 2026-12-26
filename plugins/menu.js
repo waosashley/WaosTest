@@ -249,7 +249,7 @@ const CATEGORIES = [
     ['!ia2 roleplay create|list|delete|on|off|bot|modo', 'Roleplays de DeepSeek con su propio historial (solo owners)'],
     ['!ia2 add|rename|remove @usuario <rol>', 'Gestiona participantes de un roleplay (nombre de personaje opcional)'],
     ['!pclub <mensaje>', 'Habla con el elenco de The P-Club o pregunta por la serie; también ven la foto a la que respondas (!pclub on para activarla, solo owners)'],
-    ['!pclub escena <idea>', 'El elenco de The P-Club improvisa un mini episodio con tu idea'],
+    ['!pclub escena <idea>', 'El elenco de The P-Club improvisa un mini episodio con tu idea. Si nombras a Miku, Teto u otra voz del bot, también actúa'],
     ['!pclub modo solo|grupo|unificado', 'En tus charlas con The P-Club contesta un solo personaje, los demás también se meten, o hablan todos en un solo audio'],
     ['!pclub limit <número>', 'Máximo de palabras en cada respuesta de The P-Club y en las voces del elenco (!saori, !vanny...) en el grupo, de 5 a 300 (solo owners, y a ellos no les afecta; !pclub limit off lo quita)'],
     ['!pclub elenco', 'Personajes de The P-Club disponibles y cuáles tienen voz'],
