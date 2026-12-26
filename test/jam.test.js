@@ -39,6 +39,7 @@ test.beforeEach(() => {
     if (ruta === '/models/goku') return si({ data: { id: 'g1', name: 'Goku' } });
     if (ruta === '/models/gru-latino-HXQkx') return si({ data: { id: 'r1', name: 'Gru' } });
     if (ruta === '/models/luis-miguela-p-club-tum2u') return si({ data: { id: 'l1', name: 'Luis Miguela' } });
+    if (ruta === '/models/monica-p-club-jIVQH') return si({ data: { id: 'o2', name: 'Monica' } });
     if (ruta === '/uploads') return si({ data: { upload_url: 'https://subida.example/x', headers: { 'Content-Type': 'audio/mpeg' }, audio_url: 'https://audio.example/f.mp3' } }, 201);
     if (ruta === '/covers') return si({ data: { id: 'c1', status: 'pending' } }, 201);
     if (ruta === '/covers/c1') return si({ data: { status: estados.shift() || 'completed', output_urls: { audio: 'https://audio.example/r.mp3' } } });
@@ -113,6 +114,7 @@ test('las voces fijas siempre son las mismas, y si desaparece no se cambia por o
   assert.equal((await Jam.elegirVoz('Goku')).id, 'g1');
   assert.equal((await Jam.elegirVoz('Gru')).id, 'r1');
   for (const n of ['Luis Miguela', 'luismiguela']) assert.equal((await Jam.elegirVoz(n)).id, 'l1');
+  assert.equal((await Jam.elegirVoz('Mónica')).id, 'o2');
   hay = false;
   await assert.rejects(Jam.elegirVoz('Saori'), /ya no está/);
 });
@@ -120,8 +122,8 @@ test('las voces fijas siempre son las mismas, y si desaparece no se cambia por o
 test('perdona errores de dedo en nombres largos, y explica si el buscador falla', async () => {
   for (const n of ['Luis muguela', 'luis migela']) assert.equal((await Jam.elegirVoz(n)).id, 'l1');
   assert.equal((await Jam.elegirVoz('calamrdo')).id, 'q1');
-  for (const n of ['luis miguel', 'sayori']) assert.equal(await Jam.elegirVoz(n), null, n);
+  for (const n of ['luis miguel', 'sayori', 'monika']) assert.equal(await Jam.elegirVoz(n), null, n);
   const antes = global.fetch;
   global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
-  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela$/);
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela, monica$/);
 });
