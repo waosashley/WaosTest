@@ -41,6 +41,7 @@ test.beforeEach(() => {
     if (ruta === '/models/luis-miguela-p-club-tum2u') return si({ data: { id: 'l1', name: 'Luis Miguela' } });
     if (ruta === '/models/monica-p-club-jIVQH') return si({ data: { id: 'o2', name: 'Monica' } });
     if (ruta === '/models/vanny-p-club-nQDTP') return si({ data: { id: 'v1', name: 'Vanny' } });
+    if (/^\/models\/[\w-]+-p-club-\w{5}$/.test(ruta)) return si({ data: { id: ruta.slice(8), name: 'P-Club' } });
     if (ruta === '/uploads') return si({ data: { upload_url: 'https://subida.example/x', headers: { 'Content-Type': 'audio/mpeg' }, audio_url: 'https://audio.example/f.mp3' } }, 201);
     if (ruta === '/covers') return si({ data: { id: 'c1', status: 'pending' } }, 201);
     if (ruta === '/covers/c1') return si({ data: { status: estados.shift() || 'completed', output_urls: { audio: 'https://audio.example/r.mp3' } } });
@@ -108,6 +109,15 @@ test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip
   }
 });
 
+test('!jam list enseña cada voz fija una vez, separadas por grupo', async () => {
+  const [texto] = (await escribir('list')).textos;
+  const [club, otros] = texto.split('Otros personajes');
+  assert.equal((texto.match(/^• /gm) || []).length, Jam.fijas().length);
+  for (const n of ['saori', 'luis miguela', 'pena', 'adefesia']) assert.ok(club.includes(`*!jam ${n}*`), n);
+  for (const n of ['calamardo', 'goku', 'gru']) assert.ok(otros.includes(`*!jam ${n}*`), n);
+  assert.equal((await escribir('voces')).textos[0], texto);
+});
+
 test('las voces fijas siempre son las mismas, y si desaparece no se cambia por otra', async () => {
   assert.equal((await Jam.elegirVoz('SAORI')).id, 's1');
   for (const n of ['Calamardo', 'squidward']) assert.equal((await Jam.elegirVoz(n)).id, 'q1');
@@ -117,6 +127,7 @@ test('las voces fijas siempre son las mismas, y si desaparece no se cambia por o
   for (const n of ['Luis Miguela', 'luismiguela']) assert.equal((await Jam.elegirVoz(n)).id, 'l1');
   assert.equal((await Jam.elegirVoz('Mónica')).id, 'o2');
   assert.equal((await Jam.elegirVoz('Vanny')).id, 'v1');
+  for (const [n, id] of [['Vladimita', 'vladimita'], ['natasha', 'natasha'], ['yasuri', 'yasuri'], ['misi', 'misi'], ['Pe-Na', 'pe-na'], ['pena', 'pe-na'], ['Papitas', 'papitas'], ['adefecia', 'adefesia']]) assert.match((await Jam.elegirVoz(n)).id, new RegExp(`^${id}-p-club-`));
   hay = false;
   await assert.rejects(Jam.elegirVoz('Saori'), /ya no está/);
 });
@@ -127,5 +138,5 @@ test('perdona errores de dedo en nombres largos, y explica si el buscador falla'
   for (const n of ['luis miguel', 'sayori', 'monika']) assert.equal(await Jam.elegirVoz(n), null, n);
   const antes = global.fetch;
   global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
-  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela, monica, vanny$/);
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
 });
