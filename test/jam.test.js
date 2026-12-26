@@ -109,3 +109,12 @@ test('las voces fijas siempre son las mismas, y si desaparece no se cambia por o
   hay = false;
   await assert.rejects(Jam.elegirVoz('Saori'), /ya no está/);
 });
+
+test('perdona errores de dedo en nombres largos, y explica si el buscador falla', async () => {
+  for (const n of ['Luis muguela', 'luis migela']) assert.equal((await Jam.elegirVoz(n)).id, 'l1');
+  assert.equal((await Jam.elegirVoz('calamrdo')).id, 'q1');
+  for (const n of ['luis miguel', 'sayori']) assert.equal(await Jam.elegirVoz(n), null, n);
+  const antes = global.fetch;
+  global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela$/);
+});
