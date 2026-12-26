@@ -71,7 +71,8 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
 <h3>Acomodo rápido</h3><div class="sc-op txt">${ACOMODOS.map((a, i) => `<button data-sc="acomodo" data-v="${i}">${a[0]}</button>`).join('')}</div>`),
     globo: () => `<h3>Forma</h3><div class="sc-op">${Object.entries(G.FORMAS).map(([k, f]) => opcion('globo.forma', k, muestraGlobo(k, 'no'), f[0])).join('')}</div>${E.d.globo.forma === 'ninguno' ? '' : `<h3>Punta</h3><div class="sc-op">${Object.entries(G.COLAS).map(([k, n]) => opcion('globo.cola.tipo', k, muestraGlobo('redondo', k), n)).join('')}</div><h3>Por dentro</h3>${rellenos('globo.relleno', 'globo')}<h3>Línea</h3><div class="sc-g">${color('globo.linea', 'Color de la línea')}${rango('globo.grosor', 'Grosor', 0, 0.03, 0.001, 'w')}${marca('globo.sombra', 'Sombra')}</div>`}`,
     fondo: () => `<h3>Detrás del globo</h3>${rellenos('fondo', 'fondo', true)}<h3>Formato</h3><div class="sc-op txt">${Object.entries(G.LIENZOS).map(([k, l]) => opcion('lienzo', k, '', l[0])).join('')}</div>`,
-    texto: () => `<h3>Texto de prueba</h3><input class="t" data-sc-texto maxlength="500" style="margin-top:8px" aria-label="Texto de prueba" value="${esc(E.texto)}"><label class="sc-k"><input type="checkbox" data-sc-media ${E.media ? 'checked' : ''}>Probar respondiendo a una foto o sticker</label>
+    texto: () => `<h3>Probar con</h3><div class="sc-op txt">${[['texto', 'Texto'], ['ambos', 'Texto y foto'], ['sola', 'Foto o sticker solo']].map(([k, n]) => `<button data-sc="prueba" data-v="${k}" aria-pressed="${E.prueba === k}">${n}</button>`).join('')}</div>
+${E.prueba === 'sola' ? `<p class="none">Así queda si respondes a una foto o sticker sin escribir nada. Mueve el cuadro y cambia su tamaño.</p>${E.d.estilo.sola ? '<button class="btn b" data-sc="sinsola">Volver a llenar el globo</button>' : ''}` : `<input class="t" data-sc-texto maxlength="500" style="margin-top:8px" aria-label="Texto de prueba" value="${esc(E.texto)}">`}
 <h3>Letra</h3><div class="sc-g">${elegir('estilo.fuente', 'Tipo de letra', L.fuentes, 'w')}${color('estilo.color', 'Color')}${rango('estilo.grosor', 'Borde de la letra', 0, 0.3, 0.01, 'w')}${E.d.estilo.grosor ? color('estilo.borde', 'Color del borde') : ''}${marca('estilo.mayus', 'Todo en mayúsculas')}</div>
 <details ${E.mas ? 'open' : ''} data-sc-mas><summary>Más ajustes</summary><div class="sc-g">${elegir('estilo.alinear', 'Alinear', [['izquierda', 'Izquierda'], ['centro', 'Centro'], ['derecha', 'Derecha']])}${elegir('estilo.vertical', 'Altura', [['arriba', 'Arriba'], ['centro', 'Centro'], ['abajo', 'Abajo']])}${rango('estilo.max', 'Tamaño máximo', 20, 400, 5)}${rango('estilo.interlinea', 'Entre líneas', 0.8, 2, 0.05)}${rango('estilo.margen', 'Margen', 0, 0.2, 0.005, 'w')}${rango('estilo.media', 'Espacio para la foto respondida', 0.2, 0.8, 0.01, 'w')}${marca('estilo.mediaArriba', 'Foto arriba y texto abajo')}</div></details>`,
     guardar: () => { const pre = prefijo(); return `<h3>Nombre del comando</h3><label class="sc-nom">!${pre}<input class="t" data-sc-nombre maxlength="${L.maxLetras - pre.length}" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Nombre del comando" placeholder="miau" value="${esc(E.cmd)}"></label><p class="none">Solo letras. Lo usarás así: <b>!${pre}<span data-sc-ej>${esc(E.cmd || 'miau')}</span> hola a todos</b>. Con $m separas el texto de arriba y el de abajo.</p>`; },
@@ -89,7 +90,7 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
     if (!n) return;
     n.innerHTML = P[E.tab]();
     for (const b of N.querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', b.dataset.v === E.tab);
-    $('.sc-pista').textContent = PISTAS[E.tab];
+    $('.sc-pista').textContent = moviendoSola() ? 'Arrastra la foto. El círculo azul cambia su tamaño.' : PISTAS[E.tab];
   }
   // Pinta el sticker en la página con el mismo dibujo que usa el bot
   function escena(soloCajas) {
@@ -113,16 +114,20 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
     guias(W, H);
     if (N.querySelector('[data-sc=atras]')) { $('[data-sc=atras]').disabled = E.pos < 1; $('[data-sc=adelante]').disabled = E.pos >= E.hist.length - 1; }
   }
-  const CAJAS = { capa: 'Personaje', globo: 'Globo', interior: 'Texto' };
+  const CAJAS = { capa: 'Personaje', globo: 'Globo', interior: 'Texto', sola: 'Foto o sticker solo' };
+  const moviendoSola = () => E.tab === 'texto' && E.prueba === 'sola';
+  const zonaTexto = () => (completa() ? E.d.interior : G.interior(E.d.globo));
+  const cajaDe = k => (k === 'cola' ? E.d.globo.cola : k !== 'sola' ? E.d[k] : E.d.estilo.sola ? G.cajaSola(zonaTexto(), E.d.estilo.sola) : zonaTexto());
   function guias(W, H) {
     const d = E.d, g = $('.guias'), foco = document.activeElement?.dataset?.b, cajas = [];
-    if (completa()) { if (E.tab === 'texto') cajas.push(['interior', d.interior]); }
+    if (moviendoSola()) cajas.push(['sola', cajaDe('sola')]);
+    else if (completa()) { if (E.tab === 'texto') cajas.push(['interior', d.interior]); }
     else if (E.tab !== 'texto' && E.tab !== 'guardar' && E.tab !== 'fondo') {
       const personaje = E.img.capa ? ['capa', { ...d.capa, h: d.capa.w * W / E.asp / H }] : null;
       cajas.push(...(E.sel === 'capa' ? [['globo', d.globo], personaje] : [personaje, ['globo', d.globo]]).filter(Boolean));
     }
     g.style.cssText = 'position:absolute;inset:0;z-index:3';
-    g.innerHTML = cajas.map(([k, c]) => `<div class="sc-caja ${E.sel === k || k === 'interior' ? 'on' : ''}" data-b="${k}" tabindex="0" role="group" aria-label="${CAJAS[k]}. Se mueve con las flechas; con Mayús cambia el tamaño" style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%;${k === 'capa' && c.giro ? `rotate:${c.giro}deg` : ''}"><i></i></div>`).join('')
+    g.innerHTML = cajas.map(([k, c]) => `<div class="sc-caja ${E.sel === k || k === 'interior' || k === 'sola' ? 'on' : ''}" data-b="${k}" tabindex="0" role="group" aria-label="${CAJAS[k]}. Se mueve con las flechas; con Mayús cambia el tamaño" style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%;${k === 'capa' && c.giro ? `rotate:${c.giro}deg` : ''}"><i></i></div>`).join('')
       + (cajas.some(c => c[0] === 'globo') && E.sel === 'globo' && d.globo.cola.tipo !== 'no' && d.globo.forma !== 'ninguno' ? `<div class="sc-cola" data-b="cola" tabindex="0" role="group" aria-label="Punta del globo. Se mueve con las flechas" style="left:${d.globo.cola.x * 100}%;top:${d.globo.cola.y * 100}%"></div>` : '')
       + (!completa() && !E.img.capa && E.tab === 'personaje' ? `<label class="sc-vacio" style="left:${d.capa.x * 100}%;top:${d.capa.y * 100}%;width:${d.capa.w * 100}%;height:${Math.min(1 - d.capa.y - 0.02, d.capa.w * W / H * 0.9) * 100}%">Toca para poner<br>tu personaje<input type="file" data-subir="capa" accept="image/png,image/jpeg,image/webp"></label>` : '');
     if (foco) g.querySelector(`[data-b=${foco}]`)?.focus({ preventScroll: true });
@@ -134,7 +139,7 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
       const e = E, n = ++pide;
       if (!e) return;
       try {
-        const u = URL.createObjectURL(await (await pedir('texto', { diseno: e.d, imagenes: imagenes(), anterior: e.ant, texto: e.texto, media: e.media })).blob());
+        const u = URL.createObjectURL(await (await pedir('texto', { diseno: e.d, imagenes: imagenes(), anterior: e.ant, texto: e.prueba === 'sola' ? '' : e.texto, media: e.prueba !== 'texto' })).blob());
         const t = $('.sc-lienzo .t');
         if (n !== pide || E !== e || !t) return URL.revokeObjectURL(u);
         if (e.url) URL.revokeObjectURL(e.url);
@@ -152,7 +157,7 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
   async function abrir(cmd, perfil) {
     const x = cmd && L.lista.find(y => y.cmd === cmd), d = copia(x ? x.diseno : L.nuevo);
     const conPrefijo = x && L.prefijo && cmd.startsWith(L.prefijo), nombre = x ? (conPrefijo ? cmd.slice(L.prefijo.length) : cmd) : '';
-    const e = E = { d, ant: x ? cmd : null, perfil: perfil || null, cmd: nombre, cmd0: nombre, img: { capa: null, globo: null, fondo: null }, asp: 1, texto: '¡Hola! Este es mi sticker', media: false, tab: 'personaje', sel: 'capa', hist: [], pos: 0, url: '' };
+    const e = E = { d, ant: x ? cmd : null, perfil: perfil || null, cmd: nombre, cmd0: nombre, img: { capa: null, globo: null, fondo: null }, asp: 1, texto: '¡Hola! Este es mi sticker', prueba: 'texto', tab: 'personaje', sel: 'capa', hist: [], pos: 0, url: '' };
     if (x) {
       if (d.tipo !== 'completa') { e.img.globo = d.globo.relleno.tipo === 'imagen' || null; e.img.fondo = d.fondo.tipo === 'imagen' || null; }
       e.img.capa = true;
@@ -212,11 +217,13 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
   // ---------- Gestos ----------
   function ajustar(k, o, dx, dy, tam) {
     if (k === 'cola') return Object.assign(E.d.globo.cola, { x: lim(o.x + dx, 0, 1), y: lim(o.y + dy, 0, 1) });
-    const c = E.d[k];
+    const c = k === 'sola' ? copia(o) : E.d[k];
     if (k === 'capa') return tam ? (c.w = lim(o.w + dx, 0.05, 1.5)) : Object.assign(c, { x: lim(o.x + dx, -o.w * 0.8, 1 - o.w * 0.2), y: lim(o.y + dy, -0.9, 0.95) });
     if (tam) { c.w = lim(o.w + dx, 0.12, 1 - o.x); c.h = lim(o.h + dy, 0.1, 1 - o.y); } else { c.x = lim(o.x + dx, 0, 1 - o.w); c.y = lim(o.y + dy, 0, 1 - o.h); }
+    if (k === 'sola') { const z = zonaTexto(); E.d.estilo.sola = { x: (c.x - z.x) / z.w, y: (c.y - z.y) / z.h, w: c.w / z.w, h: c.h / z.h }; }
   }
-  const origen = k => copia(k === 'cola' ? E.d.globo.cola : E.d[k]);
+  const origen = k => copia(cajaDe(k));
+  const conTexto = k => ['globo', 'interior', 'sola'].includes(k); // al moverlo cambia lo que dibuja el bot
   function alBajar(e) {
     const b = e.target.closest?.('[data-b]');
     if (!E || !b || e.button) return;
@@ -233,9 +240,9 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
     ajustar(arr.k, arr.o, dx, dy, arr.tam);
     escena(arr.k);
     const t = $('.sc-lienzo .t');
-    if (arr.k === 'globo' || arr.k === 'interior') { if (arr.tam) t.style.opacity = 0.35; else t.style.translate = `${(E.d[arr.k].x - arr.o.x) * arr.s.width}px ${(E.d[arr.k].y - arr.o.y) * arr.s.height}px`; }
+    if (conTexto(arr.k)) { if (arr.tam) t.style.opacity = 0.35; else t.style.translate = `${(cajaDe(arr.k).x - arr.o.x) * arr.s.width}px ${(cajaDe(arr.k).y - arr.o.y) * arr.s.height}px`; }
   }
-  function alSoltar() { if (!arr) return; const k = arr.k; arr = null; if (!E) return; paso(); panel(); escena(); if (k === 'globo' || k === 'interior') texto(0); }
+  function alSoltar() { if (!arr) return; const k = arr.k; arr = null; if (!E) return; paso(); panel(); escena(); if (conTexto(k)) texto(0); }
 
   function alPulsar(e) {
     const b = e.target.closest('[data-sc]');
@@ -255,6 +262,8 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
     }
     if (a === 'color') { poner(b.dataset.p, x); cambio(); $(`[data-p="${b.dataset.p}"][data-v="${x}"]`)?.focus({ preventScroll: true }); }
     if (a === 'acomodo') { const [, lienzo, [gx, gy, w, h], [cx, cy], sitio] = ACOMODOS[x]; E.d.lienzo = lienzo; Object.assign(E.d.globo, { x: gx, y: gy, w, h }); Object.assign(E.d.globo.cola, { x: cx, y: cy }); encajar(sitio); cambio(); }
+    if (a === 'prueba') { E.prueba = x; panel(); escena(); texto(0); $(`[data-sc=prueba][data-v=${x}]`)?.focus({ preventScroll: true }); }
+    if (a === 'sinsola') { E.d.estilo.sola = null; cambio(); }
     if (a === 'sinpersonaje') { E.img.capa = null; cambio(); }
     if (a === 'atras') mover(-1);
     if (a === 'adelante') mover(1);
@@ -267,7 +276,6 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
     if ('scFiltro' in t.dataset) { filtro = t.value; const p = t.selectionStart; dibujar(); const n = $('[data-sc-filtro]'); n.focus(); n.setSelectionRange(p, p); return; }
     if (!E) return;
     if ('scTexto' in t.dataset) { E.texto = t.value; return texto(); }
-    if ('scMedia' in t.dataset) { E.media = t.checked; return texto(0); }
     if ('scNombre' in t.dataset) { const v = t.value.replace(/[^\p{L}]/gu, ''); if (v !== t.value) t.value = v; E.cmd = v; $('[data-sc-ej]').textContent = v.toLowerCase() || 'miau'; return; }
     const p = t.dataset.e;
     if (!p) return;
@@ -291,7 +299,7 @@ ${L.perfiles.filter(p => casa(p, de(p.id))).map(p => `<section class="sc-perfil"
     e.preventDefault();
     ajustar(k, origen(k), ...m, e.shiftKey && k !== 'cola');
     paso(); escena();
-    if (k === 'globo' || k === 'interior') texto();
+    if (conTexto(k)) texto();
   }
   function alArrastrarArchivo(e) {
     if (!E || !N?.isConnected) return;
