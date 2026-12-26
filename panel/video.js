@@ -10,6 +10,7 @@ const I = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>', ok: '<path d="m5 13 4 4L19 7"/>', mas: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>', des: '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>', re: '<path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/>',
   play: '<path d="M7 4v16l13-8z"/>', pausa: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', llena: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', punto: '<path d="m12 4 8 8-8 8-8-8z"/>',
   video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>', nota: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', txt: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  sticker: '<path d="M20 12V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5zM12 20c0-5 3-8 8-8M9 9v1M15 9v1M8.5 14c1 1 2 1.3 3 1.3"/>',
   capas: '<rect x="3" y="3" width="13" height="13" rx="2"/><path d="M20 9v9a3 3 0 0 1-3 3H8"/>', lapiz: '<path d="m4 20 1-5L16 4l4 4L9 19z"/>', tapa: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h8V4M12 12v8M12 12h8" />', marco: '<rect x="6" y="3" width="12" height="18" rx="2"/>', gota: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>', ia: '<path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.500 18.500h5"/>', caja: '<path d="M3 7h7l2 2h9v11H3z"/>',
   parte: '<path d="M3 12h4M17 12h4M7 6v12M17 6v12M10 10v4M14 9v6"/>',
   corte: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.500 8 20 19M8.500 16 20 5"/>', basura: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', doble: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>', rapido: '<path d="M4 18a9 9 0 1 1 16 0M12 15l4-5"/>', son: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.500 6a8 8 0 0 1 0 12"/>', voz: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/>',
@@ -103,7 +104,7 @@ async function subir(f) {
 let paraQue = null, desdeT = 0; // la aguja se apunta al elegir: puede moverse mientras el archivo llega
 function pedirArchivos(que, acepta, varios = true) { paraQue = que; desdeT = t; const e = $('elige'); e.accept = acepta; e.multiple = varios; e.value = ''; e.click(); }
 async function alElegir(archivos) {
-  const que = paraQue, x0 = desdeT; let donde = null;
+  const que = paraQue, x0 = desdeT; let donde = null; if (['musica', 'video', 'encima'].includes(hojaActual)) cerrarHoja();
   for (const f of archivos) { try { const id = await subir(f); await listo(id); donde = meter(id, que, donde, x0); } catch (e) { falla(e); } }
 }
 // Pone un archivo ya listo en el proyecto
@@ -116,7 +117,8 @@ function meter(id, que, tras = null, x0 = t) {
     x0 = Math.min(x0, Math.max(0, Ti.total - 0.2)); const queda = Ti.total - x0, a = { id: nid(), m: id, ini: 0, fin: queda > 0.5 ? Math.min(m.dur, queda) : m.dur, t0: x0, vel: 1, ...SON, bajar: false }; P.audios.push(a); hecho(); elegir('audio', a.id); return null;
   }
   if (que === 'audio') return decir(`«${m.nombre}» no tiene sonido.`), null;
-  if (que === 'capa' && P.clips.length) { const c = hacerCapa('medio', { m: id, ...IMG(), ...SON, ini: 0, fin: m.tipo === 'imagen' ? 3 : m.dur, vel: 1, z: m.ancho >= m.alto ? 0.6 : 0.4, forma: '', croma: null, t0: x0, t1: x0 + 3 }); if (m.tipo === 'video') c.t1 = c.t0 + m.dur; P.capas.push(c); hecho(); elegir('capa', c.id); return null; }
+  const pega = que === 'sticker'; if (pega) { que = 'capa'; x0 = Math.min(x0, Math.max(0, Ti.total - 1)); }
+  if (que === 'capa' && P.clips.length) { const c = hacerCapa('medio', { m: id, ...IMG(), ...SON, ini: 0, fin: m.tipo === 'imagen' ? 3 : m.dur, vel: 1, z: pega ? 0.35 : m.ancho >= m.alto ? 0.6 : 0.4, forma: '', croma: null, t0: x0, t1: x0 + 3 }); if (m.tipo === 'video') c.t1 = c.t0 + m.dur; P.capas.push(c); hecho(); elegir('capa', c.id); return null; }
   const c = hacerClip(id); let i = tras ? iClip(tras) + 1 : P.clips.length;
   if (!tras && P.clips.length) { const j = clipEn(x0); if (j >= 0 && x0 > 0.05) i = j + 1; }
   P.clips.splice(i, 0, c); const primero = P.clips.length === 1; recalcular(); if (!primero) t = Ti.filas[i].t0 + 0.02; hecho(); irA(t); return c.id;
@@ -212,9 +214,16 @@ const conEfecto = o => gl && (M.matriz(o) || Object.values(o.fx || {}).some(Bool
 const hoja2d = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const tA = hoja2d(2, 2), tB = hoja2d(2, 2), tM = hoja2d(2, 2), chico = hoja2d(2, 2), medio = hoja2d(2, 2);
 const talla = (c, w, h) => { if (c.width !== w) c.width = w; if (c.height !== h) c.height = h; return c.getContext('2d'); };
-function fuente(clave, o) { const m = MED[o.m]; if (!m || m.estado !== 'listo') return null; if (m.tipo === 'imagen') { const f = foto(o.m); return f.complete && f.naturalWidth ? f : null; } const r = reps.get(clave); return r && r.e.readyState >= 2 ? r.e : null; }
+// Sticker animado: su lámina trae todos los cuadros y aquí se saca el que toca. Se repite solo.
+const laminas = new Map();
+function cuadroDe(m, f, u) {
+  const a = m.anim, j = Math.floor(Math.max(0, u) * a.fps + 1e-6) % a.n; let l = laminas.get(m.id); if (!l) laminas.set(m.id, l = { cv: hoja2d(a.w, a.h), j: -1 });
+  if (l.j !== j) { const x = l.cv.getContext('2d'); x.clearRect(0, 0, a.w, a.h); x.drawImage(f, j % a.cols * a.w, Math.floor(j / a.cols) * a.h, a.w, a.h, 0, 0, a.w, a.h); l.j = j; } return l.cv;
+}
+const mira = m => `api/${m.anim ? 'tira' : 'medio'}/${m.id}`;
+function fuente(clave, o, u) { const m = MED[o.m]; if (!m || m.estado !== 'listo') return null; if (m.tipo === 'imagen') { const f = foto(o.m); if (!f.complete || !f.naturalWidth) return null; return m.anim ? cuadroDe(m, f, u ?? (o === obj() ? local(o) : 0)) : f; } const r = reps.get(clave); return r && r.e.readyState >= 2 ? r.e : null; }
 function dibujarClip(x, i, tt) {
-  const c = P.clips[i], f = Ti.filas[i], m = MED[c.m], src = m && fuente(`c${c.id}`, c); x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); if (!src) return;
+  const c = P.clips[i], f = Ti.filas[i], m = MED[c.m], src = m && fuente(`c${c.id}`, c, lim(tt - f.t0, 0, f.dur)); x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); if (!src) return;
   const u = lim(tt - f.t0, 0, f.dur), e = M.estado(c, f.dur), b = M.encajar(c, m, W, H), z = e.z.v(u), w = b.w * z, h = b.h * z, ang = e.ang.v(u), px = e.x.v(u), py = e.y.v(u);
   const img = conEfecto(c) ? gl(src, c, b.w, b.h, u) : src, lado = Math.abs(Math.round(ang / Math.PI * 2)) % 2 === 1, recto = Math.abs(Math.sin(ang * 2)) < 1e-3;
   if (!(recto && !px && !py && (lado ? h : w) >= W - 1 && (lado ? w : h) >= H - 1)) {
@@ -273,7 +282,7 @@ function dibujarCapa(x, c, tt) {
     const l = c.modo === 'pixel' ? Math.max(4, Math.min(W, H) / 28) : Math.min(W, H) * 0.045, k = talla(medio, Math.max(2, Math.round(d.w / l)), Math.max(2, Math.round(d.h / l))); k.imageSmoothingQuality = 'high'; k.drawImage(x.canvas, X, Y, d.w, d.h, 0, 0, medio.width, medio.height);
     x.imageSmoothingEnabled = c.modo !== 'pixel'; x.drawImage(medio, X, Y, d.w, d.h); x.imageSmoothingEnabled = true; return;
   }
-  let img = c.tipo === 'texto' ? dibujarTexto(c, W, lim(M.mayorZ(c), 1, 4)) : fuente(`k${c.id}`, c); if (!img) return; if (c.tipo === 'medio' && conEfecto(c)) img = gl(img, c, d.w, d.h, d.u);
+  let img = c.tipo === 'texto' ? dibujarTexto(c, W, lim(M.mayorZ(c), 1, 4)) : fuente(`k${c.id}`, c, d.u); if (!img) return; if (c.tipo === 'medio' && conEfecto(c)) img = gl(img, c, d.w, d.h, d.u);
   x.save(); x.globalAlpha = d.op; x.translate(d.x, d.y); x.rotate(d.ang); if (c.forma) { x.beginPath(); if (c.forma === 'circulo') x.arc(0, 0, Math.min(d.w, d.h) / 2, 0, 7); else x.roundRect(-d.w / 2, -d.h / 2, d.w, d.h, Math.min(d.w, d.h) * 0.12); x.clip(); }
   x.scale(c.eh ? -1 : 1, c.ev ? -1 : 1); x.drawImage(img, -d.w / 2, -d.h / 2, d.w, d.h); x.restore();
 }
@@ -334,7 +343,7 @@ function linea() {
     let tira = ''; const nota = [c.vel !== 1 && `${dec(c.vel, 2)}×`, (c.mudo || !c.vol) && m?.audio && 'sin sonido', dec(f.dur) + ' s'].filter(Boolean).join(' · ');
     if (m?.estado === 'listo') {
       const an = m.ancho && m.alto ? lim(58 * m.ancho / m.alto, 24, 120) : 58, n = Math.min(40, Math.ceil((b - a) * pps / an)), real = 58 * (m.ancho || 1) / (m.alto || 1);
-      if (arrastre?.id !== c.id || !e.firma) for (let j = 0; j < n; j++) { if (m.tipo === 'imagen') { tira += `<i style="width:${an}px;background-image:url(api/medio/${c.m});background-size:cover;background-position:center"></i>`; continue; } const q = lim(Math.floor((c.ini + (a - f.t0 + (j + 0.5) * an / pps) * c.vel) / m.dur * m.tira), 0, m.tira - 1); tira += `<i style="width:${an}px;background-image:url(api/tira/${c.m});background-size:${real * m.tira}px 58px;background-position:${-(q * real + (real - an) / 2)}px 0"></i>`; }
+      if (arrastre?.id !== c.id || !e.firma) for (let j = 0; j < n; j++) { if (m.tipo === 'imagen') { tira += `<i style="width:${an}px;background-image:url(${mira({ ...m, id: c.m })});background-size:cover;background-position:center"></i>`; continue; } const q = lim(Math.floor((c.ini + (a - f.t0 + (j + 0.5) * an / pps) * c.vel) / m.dur * m.tira), 0, m.tira - 1); tira += `<i style="width:${an}px;background-image:url(api/tira/${c.m});background-size:${real * m.tira}px 58px;background-position:${-(q * real + (real - an) / 2)}px 0"></i>`; }
     }
     if (arrastre?.id === c.id && e.firma) e.querySelector('.n').textContent = nota; else adentro(e, `<div>${tira}</div><span class="n">${nota}</span>${puntos(c)}`, `${tira}|${nota}|${JSON.stringify(c.kf)}|${pps}`);
     if (i) { const u = pieza(`u${c.id}`, `un${f.d ? ' si' : ''}`, X(a) - 15, 0, 42); u.dataset.un = c.id; u.ariaLabel = `Transición antes del clip ${i + 1}`; if (!u.firstChild) u.innerHTML = ic('tr'); }
@@ -412,7 +421,7 @@ function soltarDedo(e) {
 }
 
 /* ---------- Herramientas ---------- */
-const H_NADA = [['h:video', 'video', 'Video o foto'], ['h:musica', 'nota', 'Música'], ['grabar', 'mic', 'Grabar voz'], ['texto', 'txt', 'Texto'], ['h:encima', 'capas', 'Encima'], ['dibujar', 'lapiz', 'Dibujar'], ['censura', 'tapa', 'Censurar'], ['h:formato', 'marco', 'Formato'], ['h:fondo', 'gota', 'Fondo'], ['h:ia', 'ia', 'Pedir a la IA'], ['h:archivos', 'caja', 'Mis archivos'], ['salir', 'salir', 'Salir']];
+const H_NADA = [['h:video', 'video', 'Video o foto'], ['h:musica', 'nota', 'Música'], ['grabar', 'mic', 'Grabar voz'], ['texto', 'txt', 'Texto'], ['h:stickers', 'sticker', 'Stickers'], ['h:encima', 'capas', 'Encima'], ['dibujar', 'lapiz', 'Dibujar'], ['censura', 'tapa', 'Censurar'], ['h:formato', 'marco', 'Formato'], ['h:fondo', 'gota', 'Fondo'], ['h:ia', 'ia', 'Pedir a la IA'], ['h:archivos', 'caja', 'Mis archivos'], ['salir', 'salir', 'Salir']];
 const PAR = ['h:parte', 'parte', 'Parte'], DIV = ['dividir', 'corte', 'Dividir'], BOR = ['borrar', 'basura', 'Borrar', 'r'], DUP = ['duplicar', 'doble', 'Duplicar'], VEL = ['h:vel', 'rapido', 'Velocidad'], VOL = ['h:vol', 'son', 'Volumen'], VOZ = ['h:voz', 'voz', 'Voz'], TIE = ['h:tiempo', 'tiempo', 'Tiempo'], FIL = ['h:filtro', 'filtro', 'Filtros'], AJU = ['h:ajuste', 'ajuste', 'Ajustes'], EFE = ['h:fx', 'fx', 'Efectos'], CAM = ['cambiar', 'cambia', 'Reemplazar'], FRE = ['frente', 'sube', 'Al frente'], DET = ['detras', 'baja', 'Atrás'], OPA = ['h:op', 'op', 'Opacidad'], ANI = ['h:anim', 'mueve', 'Animación'];
 function utiles() {
   const o = obj(), m = o && MED[o.m]; if (!o) return H_NADA; const vid = m?.tipo === 'video', son = m?.audio;
@@ -454,12 +463,13 @@ const HOJAS = {
   fondo: ['Fondo', () => `<p class="l">Lo que se ve cuando un clip no llena el cuadro.</p>${ops('#fondo.tipo', { borroso: 'El video borroso', color: 'Un color' }, P.fondo.tipo)}${P.fondo.tipo === 'color' ? col('#fondo.color', P.fondo.color) : ''}`],
   musica: ['Música', () => buscador('musica', 'Canción, artista o enlace de YouTube', 'audio', 'Elegir de mi teléfono', `Sonará desde donde está la aguja (${reloj(t)}).`)],
   video: ['Añadir video o foto', () => buscador('video', 'Buscar un video o pegar un enlace', 'video', 'Elegir de la galería', 'O búscalo en YouTube:')],
+  stickers: ['Stickers', () => hojaStickers()],
   encima: ['Poner encima', () => buscador('encima', 'Buscar un video o pegar un enlace', 'encima', 'Elegir de la galería', `Aparecerá desde donde está la aguja (${reloj(t)}). O búscalo en YouTube:`)],
   ia: ['Pedir a la IA', () => `<textarea class="t" id="iat" maxlength="500" placeholder="Ej.: quita del segundo 3 al 5, ponlo en blanco y negro y agrega «Fin» en los últimos 2 segundos" aria-label="Qué quieres hacer"></textarea><button class="btn" style="margin-top:10px;width:100%" data-a="ia">Hacer los cambios</button><p class="l">Corta, cambia velocidad, color, voz, textos y transiciones. No ve ni oye tu video. Si no te gusta, pulsa deshacer.</p>`],
-  archivos: ['Mis archivos', () => { const l = Object.values(MED).filter(m => !m.oculto); return `<button class="btn b" style="width:100%" data-a="subirarch">Subir archivos</button><div class="arch">${l.map(m => `<div><button class="v" data-a="usar" data-v="${m.id}" aria-label="Usar ${esc(m.nombre)}" ${m.estado === 'listo' ? '' : 'disabled'} style="${m.estado !== 'listo' ? '' : m.tipo === 'imagen' ? `background-image:url(api/medio/${m.id})` : m.tira ? `background-image:url(api/tira/${m.id});background-size:${74 * m.tira * m.ancho / m.alto}px 74px;background-position:0 0` : ''}">${m.estado === 'error' ? 'No sirve' : m.estado !== 'listo' ? 'Espera…' : m.tipo === 'audio' ? ic('nota') : ''}</button><div class="p"><span>${esc(m.nombre)}</span><button class="ib" data-a="quitararch" data-v="${m.id}" aria-label="Quitar ${esc(m.nombre)}">${ic('x')}</button></div></div>`).join('') || '<p class="l">Todavía no has subido nada.</p>'}</div>`; }],
+  archivos: ['Mis archivos', () => { const l = Object.values(MED).filter(m => !m.oculto); return `<button class="btn b" style="width:100%" data-a="subirarch">Subir archivos</button><div class="arch">${l.map(m => `<div><button class="v" data-a="usar" data-v="${m.id}" aria-label="Usar ${esc(m.nombre)}" ${m.estado === 'listo' ? '' : 'disabled'} style="${m.estado !== 'listo' ? '' : m.tipo === 'imagen' ? `background-image:url(${mira(m)})` : m.tira ? `background-image:url(api/tira/${m.id});background-size:${74 * m.tira * m.ancho / m.alto}px 74px;background-position:0 0` : ''}">${m.estado === 'error' ? 'No sirve' : m.estado !== 'listo' ? 'Espera…' : m.tipo === 'audio' ? ic('nota') : ''}</button><div class="p"><span>${esc(m.nombre)}</span><button class="ib" data-a="quitararch" data-v="${m.id}" aria-label="Quitar ${esc(m.nombre)}">${ic('x')}</button></div></div>`).join('') || '<p class="l">Todavía no has subido nada.</p>'}</div>`; }],
 };
 const SIN_SEL = ['formato', 'fondo', 'ia', 'archivos', 'musica']; const YT = Object.fromEntries(['musica', 'video', 'encima'].map(k => [k, { q: '', l: null, va: false }]));
-SIN_SEL.push('video', 'encima');
+SIN_SEL.push('video', 'encima', 'stickers');
 function buscador(k, ayuda, archivo, boton, nota) {
   const s = YT[k], musica = k === 'musica', propio = `<button class="btn ${musica ? 'b' : ''}" style="width:100%;margin-top:10px" data-a="${archivo}">${boton}</button>`;
   return `${musica ? '' : `${propio}<p class="l">${nota}</p>`}<form id="fm" style="display:flex;gap:8px;padding-top:6px"><input class="t" id="mus" type="search" enterkeyhint="search" maxlength="200" placeholder="${ayuda}" aria-label="Buscar en YouTube" value="${esc(s.q)}"><button class="btn b" ${s.va ? 'disabled' : ''}>Buscar</button></form>${s.va ? '<p class="l">Buscando…</p>' : s.l ? s.l.map((c, i) => (musica ? `<div class="can" data-oye="${c.id}"><button class="ib" data-a="oye" data-v="${i}"></button><button class="eli" data-a="yt" data-v="${i}" aria-label="Usar ${esc(c.titulo)}">` : `<button class="can" data-a="yt" data-v="${i}"><img src="api/mini/${c.id}" alt="" loading="lazy">`) + `<span><b>${esc(c.titulo)}</b><small>${esc(c.autor)} · ${Math.floor(c.dur / 60)}:${String(c.dur % 60).padStart(2, '0')}</small></span>${ic('mas')}</button>${musica ? '<input type="range" min="0" step="0.1" value="0" aria-label="Punto de la canción" hidden></div>' : ''}`).join('') || '<p class="l">No encontré nada. Prueba con otras palabras.</p>' : musica ? `<p class="l">${nota}</p>` : ''}${musica ? propio : ''}`;
@@ -484,13 +494,34 @@ async function buscarYT() {
   const k = hojaActual, s = YT[k], q = $('mus').value.trim(); if (!s || !q || s.va) return; callar(); Object.assign(s, { q, va: true, l: null }); $('mus').blur(); abrirHoja(k);
   try { s.l = (await api('api/buscar', { texto: q })).videos; } catch (e) { falla(e); } s.va = false; if (hojaActual === k) abrirHoja(k);
 }
+// Stickers: se busca en StickerLy o en Telegram, se abre un pack y se toca el que se quiere
+const ST = { donde: 'ly', ly: { q: '', l: null, va: false, pack: null }, tg: { q: '', l: null, va: false, pack: null } };
+function hojaStickers() {
+  const s = ST[ST.donde], p = s.pack, fuentes = `<div class="op">${[['ly', 'StickerLy'], ['tg', 'Telegram']].map(([v, n]) => `<button data-a="stdonde" data-v="${v}" class="${v === ST.donde ? 'on' : ''}" aria-pressed="${v === ST.donde}">${n}</button>`).join('')}</div>`;
+  if (p) return `${fuentes}<button class="btn b" style="width:100%" data-a="stvolver">← Volver a los packs</button>${p.va ? '<p class="l">Abriendo el pack…</p>' : `<p class="l">${esc(p.nombre)} · toca el que quieras</p><div class="stks">${p.l.map((a, i) => `<button data-a="stponer" data-v="${i}" aria-label="Sticker ${i + 1}${a ? ', animado' : ''}"><img src="api/sticker/${ST.donde}/${p.codigo}/${i}" alt="" loading="lazy">${a ? ic('play') : ''}</button>`).join('')}</div>`}`;
+  return `${fuentes}<form id="fst" style="display:flex;gap:8px"><input class="t" id="sq" type="search" enterkeyhint="search" maxlength="120" placeholder="Buscar en ${ST.donde === 'ly' ? 'StickerLy' : 'Telegram'}" aria-label="Buscar stickers" value="${esc(s.q)}"><button class="btn b" ${s.va ? 'disabled' : ''}>Buscar</button></form>${s.va ? '<p class="l">Buscando…</p>' : s.l ? s.l.map((x, i) => `<button class="can" data-a="stpack" data-v="${i}"><span><b>${esc(x.nombre)}</b><small>${x.n ? `${x.n} stickers` : 'Pack'}${x.animado ? ' animados' : ''}${x.autor ? ` · ${esc(x.autor)}` : ''}</small></span>${ic('sticker')}</button>`).join('') || '<p class="l">No encontré packs. Prueba con otras palabras.</p>' : `<p class="l">El sticker aparecerá desde donde está la aguja (${reloj(t)}).</p>`}`;
+}
+const verStickers = arriba => { if (hojaActual !== 'stickers') return; abrirHoja('stickers'); if (arriba) $('hc').scrollTop = 0; };
+async function buscarStickers() {
+  const donde = ST.donde, s = ST[donde], q = $('sq').value.trim(); if (!q || s.va) return; Object.assign(s, { q, va: true, l: null }); $('sq').blur(); verStickers(true);
+  try { s.l = (await api('api/stickers', { donde, texto: q })).packs; } catch (e) { falla(e); } s.va = false; if (ST.donde === donde) verStickers(true);
+}
+async function abrirPack(i) {
+  const donde = ST.donde, s = ST[donde], c = s.l[i], p = s.pack = { codigo: c.codigo, nombre: c.nombre, l: [], va: true }; s.alto = $('hc').scrollTop; verStickers(true);
+  try { const r = await api('api/pack', { donde, codigo: c.codigo }); Object.assign(p, { nombre: r.nombre, l: r.stickers, va: false }); } catch (e) { falla(e); if (s.pack === p) s.pack = null; } if (ST.donde === donde) verStickers();
+}
+async function ponerSticker(n) {
+  const donde = ST.donde, p = ST[donde].pack, x0 = t; cerrarHoja(); decir('Trayendo el sticker…');
+  try { const { id } = await api('api/sticker', { donde, codigo: p.codigo, n }); MED[id] = { id, nombre: p.nombre, estado: 'preparando' }; carga(); await listo(id); meter(id, 'sticker', null, x0); decir('Sticker puesto. Muévelo con el dedo y estira su barra para que dure más.'); } catch (e) { falla(e); }
+}
+document.addEventListener('error', e => { if (e.target.matches?.('.stks img')) e.target.parentElement.hidden = true; }, true);
 let largoParte = 0;
 function abrirHoja(n) {
-  const o = obj(), h = HOJAS[n]; if (n === 'encima' && !P.clips.length) return decir('Primero añade un video o una foto de base.'); if (!h || (!o && !SIN_SEL.includes(n))) return cerrarHoja(); if (n !== 'musica') callar(); const misma = hojaActual === n, alto = misma ? $('hc').scrollTop : 0, iat = $('iat')?.value; hojaActual = n;
+  const o = obj(), h = HOJAS[n]; if ((n === 'encima' || n === 'stickers') && !P.clips.length) return decir('Primero añade un video o una foto de base.'); if (!h || (!o && !SIN_SEL.includes(n))) return cerrarHoja(); if (n !== 'musica') callar(); const misma = hojaActual === n, alto = misma ? $('hc').scrollTop : 0, iat = $('iat')?.value; hojaActual = n;
   $('hoja').hidden = false; $('hoja').innerHTML = `<div><h2>${h[0]}</h2><button class="ib" data-a="cerrarhoja" aria-label="Listo">${ic('ok')}</button></div><div id="hc">${h[1](o)}</div>`; $('hc').scrollTop = alto; if (n === 'musica') pintarOye(); if (iat && $('iat')) $('iat').value = iat; if (n === 'filtro') minis(o); if (n === 'texto' && !misma) { const e = $('tx'); e.focus(); e.select(); }
 }
 function cerrarHoja() { callar(); hojaActual = null; if ($('hoja')) { $('hoja').hidden = true; $('hoja').innerHTML = ''; } }
-function minis(o) { const src = fuente(`${sel.k === 'clip' ? 'c' : 'k'}${o.id}`, o); if (!src || !gl) return; const a = src.videoWidth || src.naturalWidth, b = src.videoHeight || src.naturalHeight, l = Math.min(a, b), q = hoja2d(84, 84); q.getContext('2d').drawImage(src, (a - l) / 2, (b - l) / 2, l, l, 0, 0, 84, 84); for (const c of document.querySelectorAll('[data-mini]')) c.getContext('2d').drawImage(gl(q, { filtro: c.dataset.mini, aj: {} }, 84, 84, 0), 0, 0); }
+function minis(o) { const src = fuente(`${sel.k === 'clip' ? 'c' : 'k'}${o.id}`, o); if (!src || !gl) return; const a = src.videoWidth || src.naturalWidth || src.width, b = src.videoHeight || src.naturalHeight || src.height, l = Math.min(a, b), q = hoja2d(84, 84); q.getContext('2d').drawImage(src, (a - l) / 2, (b - l) / 2, l, l, 0, 0, 84, 84); for (const c of document.querySelectorAll('[data-mini]')) c.getContext('2d').drawImage(gl(q, { filtro: c.dataset.mini, aj: {} }, 84, 84, 0), 0, 0); }
 
 // Cambios que hacen las hojas. "#x" es del proyecto y "@x" es de lugar (respeta los puntos de animación).
 function cambiar(r, v) {
@@ -520,6 +551,7 @@ async function derivar(que) { const o = obj(), id = o.id; decir(que === 'inverti
 
 const A = {
   video: () => pedirArchivos('clip', 'video/*,image/*'), audio: () => pedirArchivos('audio', 'audio/*,video/*'), encima: () => (P.clips.length ? pedirArchivos('capa', 'video/*,image/*') : decir('Primero añade un video o una foto de base.')), subirarch: () => pedirArchivos('archivo', 'video/*,image/*,audio/*'), cambiar: () => pedirArchivos({ cambia: { ...sel } }, sel.k === 'audio' ? 'audio/*,video/*' : 'video/*,image/*', false),
+  stdonde: d => { ST.donde = d.v; verStickers(true); }, stpack: d => abrirPack(+d.v), stponer: d => ponerSticker(+d.v), stvolver: () => { const s = ST[ST.donde]; s.pack = null; verStickers(); $('hc').scrollTop = s.alto || 0; },
   oye: d => escuchar(YT.musica.l[+d.v].id),
   yt: async d => {
     const k = hojaActual, c = YT[k].l[+d.v], x0 = t, que = { musica: 'audio', video: 'clip', encima: 'capa' }[k]; cerrarHoja(); decir(`Bajando «${c.titulo}»… puedes seguir editando`);
@@ -639,7 +671,7 @@ document.addEventListener('click', e => {
   const op = e.target.closest('[data-op]'); if (op) { const v = op.dataset.v; cambiar(op.dataset.op, op.dataset.op === 'vel' ? +v : v); hecho(); abrirHoja(hojaActual); return; } const un = e.target.closest('[data-un]'); if (un) { elegir('clip', un.dataset.un); return abrirHoja('tr'); }
   const b = e.target.closest('[data-a]'); if (b) { if (b.disabled) return; const a = b.dataset.a; if (a.startsWith('h:')) return abrirHoja(a.slice(2)); return A[a](b.dataset, b); } const it = e.target.closest('.it'); if (it) { if (!e.target.closest('.a')) { pausar(); if (sel?.id === it.dataset.id) { if (it.dataset.k === 'capa' && obj()?.tipo === 'texto') abrirHoja('texto'); } else elegir(it.dataset.k, it.dataset.id); } return; } if (e.target.closest('#linea') && sel) elegir(null);
 });
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fm') buscarYT(); });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fm') buscarYT(); if (e.target.id === 'fst') buscarStickers(); });
 document.addEventListener('input', e => { if (e.target.closest('[data-oye]')) OYE.currentTime = +e.target.value; });
 document.addEventListener('input', e => { const p = e.target.dataset?.p; if (!p) return; const c = e.target, v = c.type === 'checkbox' ? c.checked : c.type === 'range' ? +c.value : c.value; cambiar(p, v); if (c.type === 'range') c.previousElementSibling.textContent = FMT[c.dataset.f](v); recalcular(); if (/^(vel|tr|@parte|@largo)/.test(p) || p === 'txt') linea(); pedir(); });
 document.addEventListener('change', e => { const c = e.target; if (c.id === 'elige') { const l = [...c.files]; if (l.length) alElegir(l); return; } if (c.dataset.num) { const o = obj(), m = MED[o.m], v = parseFloat(c.value), n = c.dataset.num; if (Number.isFinite(v)) { const foto = !m || m.tipo === 'imagen'; if (n === 't0') { if (sel.k === 'capa') { const l = o.t1 - o.t0; o.t0 = lim(v, 0, 600); o.t1 = o.t0 + l; } else o.t0 = lim(v, 0, 600); } else if (n === 't1') { o.t1 = Math.max(o.t0 + 0.1, v); if (!foto) { o.t1 = Math.min(o.t1, o.t0 + (m.dur - o.ini) / o.vel); o.fin = o.ini + (o.t1 - o.t0) * o.vel; } } else if (n === 'ini') o.ini = lim(v, 0, o.fin - 0.1); else o.fin = lim(v, o.ini + 0.1, foto ? 600 : m.dur); } hecho(); return abrirHoja(hojaActual); } if (c.dataset.p) { hecho(); if (hojaActual && c.type !== 'range' && c.id !== 'tx') abrirHoja(hojaActual); else if (/^(borde|fondo)$/.test(c.dataset.p)) abrirHoja(hojaActual); } });

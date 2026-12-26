@@ -176,5 +176,5 @@ module.exports = {
   public: true,
   segundoPlano: true,
   run: crearBusqueda({ comando: 'tsearch', preparar: (s, signal) => prepararSticker(s, signal) }),
-  crearBusqueda,
+  crearBusqueda, buscar, bloqueado, packBloqueado,
 };
