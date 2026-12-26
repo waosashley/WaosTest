@@ -241,6 +241,7 @@ const CATEGORIES = [
   ] },
   { key: 'ia', title: 'IA y HD', items: [
     ['!ia <pregunta>', 'Responde con la IA usando el historial del grupo o el perfil activo (!ia add/sel/list). Si pides "reproduce <canción>", envía el audio'],
+    ['!ia priv <pregunta>', 'La pregunta queda en el grupo, pero la respuesta solo la ves tú. También con !ia2 priv (owners y VIP)'],
     ['!ia help', 'Muestra los comandos de !ia, sus perfiles y el chat temporal'],
     ['!ia disable', 'Inicia un chat temporal desde cero para !ia y !ia2. Usa !ia history para volver al historial normal'],
     ['!ia2 <pregunta>', 'Igual que !ia pero usando DeepSeek como motor'],

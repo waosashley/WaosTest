@@ -6,6 +6,7 @@ const { deepseekPrompt } = require('../lib/deepseek');
 
 const MENSAJE_USO = [
   '*!ia2 <pregunta>* — pregunta a la IA',
+  '*!ia2 priv <pregunta>* — la respuesta solo la ves tú',
   '*!ia2 help* — muestra esta ayuda',
   '*!ia2 disable* o *!ia2 sel off* — empieza un chat temporal vacío compartido con !ia',
   '*!ia2 history* — cierra el chat temporal y vuelve al historial normal del grupo',
@@ -110,6 +111,7 @@ module.exports = {
 
     const sub = (args[0] || '').toLowerCase();
     if (!sub || sub === 'help') return reply({ text: ayuda() });
+    if (IA.PRIVADO.test(sub)) return IA.responderEnPrivado(ctx, { nombre: 'ia2', ia: deepseekPrompt, sinLimite: true });
     try {
       if (['disable', 'history', 'sel'].includes(sub)) return await IA.gestionarPerfiles({ ...ctx, sub });
       if (sub === 'roleplay') return await gestionarRoleplay({ groupJid, args, reply });
