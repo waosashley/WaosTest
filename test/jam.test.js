@@ -37,6 +37,7 @@ test.beforeEach(() => {
     if (ruta === '/models/custom-squidward-v21') return si({ data: { id: 'q1', name: 'Squidward' } });
     if (ruta === '/models/custom-spongebob-1000') return si({ data: { id: 'b1', name: 'SpongeBob' } });
     if (ruta === '/models/goku') return si({ data: { id: 'g1', name: 'Goku' } });
+    if (ruta === '/models/gru-latino-HXQkx') return si({ data: { id: 'r1', name: 'Gru' } });
     if (ruta === '/uploads') return si({ data: { upload_url: 'https://subida.example/x', headers: { 'Content-Type': 'audio/mpeg' }, audio_url: 'https://audio.example/f.mp3' } }, 201);
     if (ruta === '/covers') return si({ data: { id: 'c1', status: 'pending' } }, 201);
     if (ruta === '/covers/c1') return si({ data: { status: estados.shift() || 'completed', output_urls: { audio: 'https://audio.example/r.mp3' } } });
@@ -102,6 +103,7 @@ test('las voces fijas siempre son las mismas, y si desaparece no se cambia por o
   for (const n of ['Calamardo', 'squidward']) assert.equal((await Jam.elegirVoz(n)).id, 'q1');
   for (const n of ['Bob Esponja', 'bob', 'spongebob']) assert.equal((await Jam.elegirVoz(n)).id, 'b1');
   assert.equal((await Jam.elegirVoz('Goku')).id, 'g1');
+  assert.equal((await Jam.elegirVoz('Gru')).id, 'r1');
   hay = false;
   await assert.rejects(Jam.elegirVoz('Saori'), /ya no está/);
 });
