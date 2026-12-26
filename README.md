@@ -21,7 +21,7 @@ Hay más de 300. Escribe `!menu` en un grupo para verlos todos, o `!menu <catego
 | 🛡️ **Moderación** | Advertir, silenciar, expulsar y borrar contenido +18 | `!warn` `!mute` `!nd on` |
 | 🚫 **Filtros** | Prohibir palabras, stickers, imágenes o audios | `!banword` `!bansticker` |
 | 🎨 **Stickers** | Crear stickers, también con sonido o con los personajes | `!s` `!sa` `!ashppie` |
-| 🎧 **Audio y vídeo** | Cortar, acelerar, cambiar la voz y editar por pasos | `!cutaudio` `!modvoice` `!videoeditor` |
+| 🎧 **Audio y vídeo** | Cortar, acelerar, cambiar la voz y un editor de video web | `!cutaudio` `!modvoice` `!videoeditor` |
 | 📥 **Descargas** | YouTube, TikTok, Instagram, Facebook, X y Pinterest | `!playaudio` `!download` `!pin` |
 | 🎮 **Juegos** | Ajedrez, buscaminas, batalla naval, Akinator y arcade | `!ajedrez` `!buckshot` `!akinator` |
 | 💰 **Economía** | Trabajar, apostar, robar y comprar en la tienda | `!work` `!slots` `!shop` |
