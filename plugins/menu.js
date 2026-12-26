@@ -112,6 +112,7 @@ const CATEGORIES = [
     ['!monica', 'Texto a nota de voz con la voz de Monica (P Club, distinta de !monika), con las mismas emociones que !teto: !monica (feliz) <texto>'],
     ['!yasuri', 'Texto a nota de voz con la voz de Yasuri, con las mismas emociones que !teto: !yasuri (feliz) <texto>'],
     ['!replace', 'Reemplaza el audio de un vídeo: responde a un vídeo con !replace y luego a un audio (o al revés)'],
+    ['!lienzo', 'Lienzo gigante y permanente en una página, para dibujar todos a la vez: pinceles, capas, borrador, dedo, relleno, selección, transformar, simetría, texto y fotos. Puedes reservar una zona solo para ti. El enlace es personal y solo hace falta una vez en cada aparato (alias: !mural)'],
     ['!videoeditor', 'Editor de video completo en una página, cómodo en el móvil: cortar, unir, textos, canciones y videos de YouTube, stickers de StickerLy y Telegram, voces del P-Club, subtítulos automáticos animados, filtros, transiciones, croma, voces y más. Puedes responder a un video, foto o audio, o subirlos ahí. Al final lo descargas, lo envías al grupo o a tu privado (alias: !ve)'],
   ] },
   { key: 'multimedia', title: 'Multimedia y descargas', items: [
