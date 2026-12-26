@@ -219,3 +219,59 @@ test('las canciones de YouTube se buscan y se ponen como sonido', async () => {
     assert.match(m.medios[j].error, /bloqueando/);
   } finally { YouTube.ytdlpYouTube = antes; V.cerrar('musica'); }
 });
+
+test('stickers de StickerLy y Telegram: se buscan, se filtran y los animados se mueven y se repiten', async t => {
+  const sharp = require('sharp'), { gzipSync } = require('node:zlib'), { Readable } = require('node:stream');
+  const Stellar = require('../lib/stellarwa'), Http = require('../lib/http-publico');
+  const consultas = [], cuadro = c => sharp({ create: { width: 64, height: 64, channels: 4, background: c } }).composite([{ input: Buffer.from('<svg width="64" height="64"><rect width="64" height="20" fill="#000"/></svg>'), blend: 'dest-out' }]).raw().toBuffer();
+  // 0,4 s rojo y 0,4 s azul, con la parte de arriba transparente
+  const vivo = await sharp(Buffer.concat([await cuadro('#ff0000'), await cuadro('#0000ff')]), { raw: { width: 64, height: 128, channels: 4, pageHeight: 64 } }).webp({ lossless: true, loop: 0, delay: [400, 400] }).toBuffer();
+  const quieto = await sharp({ create: { width: 90, height: 60, channels: 4, background: '#00ff0080' } }).webp().toBuffer();
+  const fijo = k => ({ a: 0, k }), tgs = gzipSync(JSON.stringify({ v: '5.7.4', fr: 60, ip: 0, op: 60, w: 512, h: 512, assets: [], layers: [{ ty: 4, ind: 1, ip: 0, op: 60, st: 0, ks: { o: fijo(100), r: fijo(0), a: fijo([0, 0]), s: fijo([100, 100]), p: { a: 1, k: [{ t: 0, s: [100, 256], i: { x: [1], y: [1] }, o: { x: [0], y: [0] } }, { t: 60, s: [400, 256] }] } }, shapes: [{ ty: 'gr', it: [{ ty: 'el', p: fijo([0, 0]), s: fijo([300, 300]) }, { ty: 'fl', c: fijo([1, 0, 0, 1]), o: fijo(100) }, { ty: 'tr', p: fijo([0, 0]), a: fijo([0, 0]), s: fijo([100, 100]), r: fijo(0), o: fijo(100) }] }] }] }));
+  hacer(aqui('t.webm'), '-f', 'lavfi', '-i', 'testsrc2=s=512x512:r=30:d=1,format=yuva420p', '-c:v', 'libvpx-vp9', '-deadline', 'realtime');
+  t.mock.method(Http, 'abrirHttp', async url => ({ res: Object.assign(Readable.from([url.endsWith('vivo') ? vivo : quieto]), { statusCode: url.endsWith('roto') ? 404 : 200 }), url }));
+  t.mock.method(Stellar, 'consultar', async (ruta, p) => {
+    consultas.push(ruta);
+    if (ruta === '/stickerly/search') return { json: { resultados: [{ name: 'Gatos', author: 'Ana', stickerCount: 3, isAnimated: true, url: 'https://sticker.ly/s/ABC123' }, { name: 'h3ntai', author: 'x', url: 'https://sticker.ly/s/MALO12' }] } };
+    if (ruta === '/stickerly/detail') return { json: { detalles: p.url.endsWith('MALO12') ? { name: 'porno', stickers: [{ imageUrl: 'x' }] } : { name: 'Gatos', stickers: [{ imageUrl: 'https://x.test/vivo', isAnimated: true }, { imageUrl: 'https://x.test/quieto' }, { imageUrl: 'https://x.test/roto' }] } } };
+    if (ruta === '/telegram/search') return { json: { result: { results: [{ title: 'Perros', addUrl: 'https://t.me/addstickers/Perros_1', stickerCount: 2, type: 'animated' }, { title: 'x', isNsfw: true, addUrl: 'https://t.me/addstickers/Malo' }] } } };
+    return { json: { result: { pack: { title: 'Perros', type: 'animated' }, links: [{ url: 'https://api.fstik.app/tgs' }, { url: 'https://api.fstik.app/webm', status: 200 }, { url: 'http://127.0.0.1/x' }] } } };
+  });
+  const original = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', (u, o) => (String(u).startsWith('https://api.fstik.app') ? Promise.resolve({ ok: true, body: [String(u).endsWith('tgs') ? tgs : fs.readFileSync(aqui('t.webm'))] }) : original(u, o)));
+  t.mock.method(console, 'warn', () => {}); t.mock.method(console, 'error', () => {});
+  // Estos módulos toman las funciones al cargarse: se cargan otra vez con las simuladas
+  for (const n of ['../lib/videoweb-stickers', '../plugins/buscarsticker', '../plugins/tsearch']) delete require.cache[require.resolve(n)];
+  const S = require('../lib/videoweb-stickers'), m = V.mesa('pega');
+  try {
+    assert.deepEqual(await S.buscar('ly', 'gatos'), [{ codigo: 'ABC123', nombre: 'Gatos', n: 3, animado: true, autor: 'Ana' }]);
+    assert.deepEqual((await S.buscar('tg', 'perros')).map(p => p.codigo), ['Perros_1']);
+    await assert.rejects(S.buscar('ly', 'p0rno'), /no se puede/i);
+    await assert.rejects(S.buscar('tg', 'hentai'), /no se puede/i);
+    await assert.rejects(S.buscar('constructor', 'x'), /StickerLy/);
+    await assert.rejects(S.abrir('ly', 'MALO12'), /permitido/);
+    assert.throws(() => S.abrir('ly', '../../x'), /no existe/);
+    assert.equal(await S.mini('ly', 'ABC123', 0), null, 'sin abrir el pack no hay miniaturas');
+    await Promise.all([S.abrir('ly', 'ABC123'), S.abrir('ly', 'ABC123'), S.abrir('tg', 'Perros_1')]);
+    assert.equal(consultas.filter(c => c === '/stickerly/detail').length, 2);
+    for (const [d, c, n] of [['ly', 'ABC123', 0], ['tg', 'Perros_1', 0], ['tg', 'Perros_1', 1]]) assert.equal((await sharp(await S.mini(d, c, n)).metadata()).width, 160);
+    assert.equal(await S.mini('ly', 'ABC123', 2), null);
+    assert.equal(await S.mini('tg', 'Perros_1', 2), null, 'solo los servidores conocidos');
+    await assert.rejects(S.poner(m, 'ly', 'ABC123', 2), /Prueba con otro/);
+    await assert.rejects(S.poner(m, 'ly', 'ABC123', 99), /ya no está/);
+    const [a, q, x, w] = await Promise.all([S.poner(m, 'ly', 'ABC123', 0), S.poner(m, 'ly', 'ABC123', 1), S.poner(m, 'tg', 'Perros_1', 0), S.poner(m, 'tg', 'Perros_1', 1)]);
+    for (const i of [a, q, x, w]) { await m.medios[i].lista; assert.deepEqual([m.medios[i].estado, m.medios[i].tipo], ['listo', 'imagen']); }
+    assert.equal(m.medios[a].anim.n, 12); assert.ok(!m.medios[q].anim && m.medios[x].anim.n === 15 && m.medios[w].anim.n === 15);
+    assert.deepEqual([m.medios[x].ancho, m.medios[w].ancho], [512, 512]);
+    // En el final se repite cada 0,8 s y deja ver el fondo donde es transparente
+    const base = await poner(m, VIDEO);
+    for (const forma of ['', 'redondo']) {
+      V.exportar(m, { formato: '1:1', fondo: { tipo: 'color', color: '#ffffff' }, clips: [{ m: base, ini: 0, fin: 2, z: 0.05, y: 0.45 }], capas: [{ tipo: 'medio', m: a, t0: 0, t1: 2, ini: 0, fin: 2, z: 0.5, forma }] }, { corto: 360 });
+      await m.final.lista;
+      assert.equal(m.final.estado, 'listo', m.final.error);
+      const punto = (s, y) => [...execFileSync('ffmpeg', ['-v', 'error', '-ss', String(s), '-i', m.final.ruta, '-frames:v', '1', '-vf', `crop=4:4:178:${y},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])];
+      for (const [s, c] of [[0.2, 0], [0.6, 2], [1, 0], [1.4, 2], [1.8, 0]]) { const p = punto(s, 220); assert.ok(p[c] > 200 && p[2 - c] < 60, `${forma} ${s}: ${p}`); }
+      assert.ok(punto(0.2, 110).every(v => v > 235), 'arriba es transparente');
+    }
+  } finally { V.cerrar('pega'); }
+});

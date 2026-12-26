@@ -37,6 +37,7 @@ async function buscar(query) {
 module.exports = {
   name: 'buscarsticker',
   listados,
+  buscar,
   public: true,
   run: async ({ args, reply, sock, groupJid }) => {
     // Texto normal, o "<texto> |pag N" desde el botón de página siguiente
