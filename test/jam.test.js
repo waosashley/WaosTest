@@ -89,7 +89,14 @@ test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip
   assert.match((await escribir('nadie', { audio: {} })).textos[0], /No encontré ninguna voz/);
   assert.match((await escribir('miku +30', { audio: {} })).textos[0], /-24 a \+24/);
   comando.descargar = async () => Buffer.from('no es audio');
-  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no tiene un audio/);
+  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no pude leer el audio/);
+  comando.descargar = async () => Buffer.alloc(0);
+  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no me dejó descargar/);
+  const mudo = path.join(U.TMP_DIR, 'mudo.mp4');
+  execFileSync(ff.FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=s=64x64:d=1', mudo]);
+  const datos = fs.readFileSync(mudo);
+  comando.descargar = async () => datos;
+  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no tiene sonido/);
   assert.equal(gastos(), 0);
   assert.match((await escribir('voces miku')).textos[0], /Miku Gritona\n\s+\*!jam miku-gritona\*/);
   comando.descargar = async () => TONO;
@@ -108,4 +115,13 @@ test('las voces fijas siempre son las mismas, y si desaparece no se cambia por o
   for (const n of ['Luis Miguela', 'luismiguela']) assert.equal((await Jam.elegirVoz(n)).id, 'l1');
   hay = false;
   await assert.rejects(Jam.elegirVoz('Saori'), /ya no está/);
+});
+
+test('perdona errores de dedo en nombres largos, y explica si el buscador falla', async () => {
+  for (const n of ['Luis muguela', 'luis migela']) assert.equal((await Jam.elegirVoz(n)).id, 'l1');
+  assert.equal((await Jam.elegirVoz('calamrdo')).id, 'q1');
+  for (const n of ['luis miguel', 'sayori']) assert.equal(await Jam.elegirVoz(n), null, n);
+  const antes = global.fetch;
+  global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela$/);
 });
