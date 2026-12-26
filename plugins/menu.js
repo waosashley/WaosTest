@@ -248,7 +248,6 @@ const CATEGORIES = [
     ['!ia disable', 'Inicia un chat temporal desde cero para !ia y !ia2. Usa !ia history para volver al historial normal'],
     ['!ia2 <pregunta>', 'Igual que !ia pero usando DeepSeek como motor'],
     ['!autoencuesta', 'Responde a un mensaje o a una foto y la IA crea una encuesta con eso. Puedes decirle cómo: !autoencuesta con 3 opciones; o darle un tema sin responder a nada'],
-    ['!encuestaimg [pregunta]', 'En pruebas: encuesta con una foto en cada opción, como en los canales (solo dueña y owners)'],
     ['!size <número>', 'Responde a un mensaje largo y la IA lo resume para que quepa en ese número de caracteres: !size 2000'],
     ['!ia2 help', 'Muestra los comandos de DeepSeek, chat temporal compartido con !ia y roleplay'],
     ['!ia2 roleplay create|list|delete|on|off|bot|modo', 'Roleplays de DeepSeek con su propio historial (solo owners)'],
