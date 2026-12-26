@@ -99,23 +99,23 @@ async function subir(f) {
     }
   } finally { delete MED[tmp]; carga(); }
 }
-let paraQue = null;
-function pedirArchivos(que, acepta, varios = true) { paraQue = que; const e = $('elige'); e.accept = acepta; e.multiple = varios; e.value = ''; e.click(); }
+let paraQue = null, desdeT = 0; // la aguja se apunta al elegir: puede moverse mientras el archivo llega
+function pedirArchivos(que, acepta, varios = true) { paraQue = que; desdeT = t; const e = $('elige'); e.accept = acepta; e.multiple = varios; e.value = ''; e.click(); }
 async function alElegir(archivos) {
-  const que = paraQue; let donde = null;
-  for (const f of archivos) { try { const id = await subir(f); await listo(id); donde = meter(id, que, donde); } catch (e) { falla(e); } }
+  const que = paraQue, x0 = desdeT; let donde = null;
+  for (const f of archivos) { try { const id = await subir(f); await listo(id); donde = meter(id, que, donde, x0); } catch (e) { falla(e); } }
 }
 // Pone un archivo ya listo en el proyecto
-function meter(id, que, tras = null) {
+function meter(id, que, tras = null, x0 = t) {
   const m = MED[id]; if (!m) return null;
   if (que === 'archivo') return decir(`«${m.nombre}» está en Mis archivos`), null;
   if (que?.cambia) { const o = obj(que.cambia); if (!o || (m.tipo === 'audio') !== (que.cambia.k === 'audio')) return decir('Ese archivo no sirve para eso.'), null; const largo = o.fin - o.ini; o.m = id; o.ini = 0; o.fin = m.tipo === 'imagen' ? largo : Math.min(largo, m.dur); hecho(); return null; }
   if (m.tipo === 'audio' || (que === 'audio' && m.audio)) {
     if (!P.clips.length) decir('El sonido ya está puesto. Añade un video o una foto para verlo.');
-    const a = { id: nid(), m: id, ini: 0, fin: m.dur, t0: t, vel: 1, ...SON, bajar: false }; P.audios.push(a); hecho(); elegir('audio', a.id); return null;
+    x0 = Math.min(x0, Math.max(0, Ti.total - 0.2)); const queda = Ti.total - x0, a = { id: nid(), m: id, ini: 0, fin: queda > 0.5 ? Math.min(m.dur, queda) : m.dur, t0: x0, vel: 1, ...SON, bajar: false }; P.audios.push(a); hecho(); elegir('audio', a.id); return null;
   }
   if (que === 'audio') return decir(`«${m.nombre}» no tiene sonido.`), null;
-  if (que === 'capa' && P.clips.length) { const c = hacerCapa('medio', { m: id, ...IMG(), ...SON, ini: 0, fin: m.tipo === 'imagen' ? 3 : m.dur, vel: 1, z: m.ancho >= m.alto ? 0.6 : 0.4, forma: '', croma: null }); if (m.tipo === 'video') c.t1 = c.t0 + m.dur; P.capas.push(c); hecho(); elegir('capa', c.id); return null; }
+  if (que === 'capa' && P.clips.length) { const c = hacerCapa('medio', { m: id, ...IMG(), ...SON, ini: 0, fin: m.tipo === 'imagen' ? 3 : m.dur, vel: 1, z: m.ancho >= m.alto ? 0.6 : 0.4, forma: '', croma: null, t0: x0, t1: x0 + 3 }); if (m.tipo === 'video') c.t1 = c.t0 + m.dur; P.capas.push(c); hecho(); elegir('capa', c.id); return null; }
   const c = hacerClip(id); let i = tras ? iClip(tras) + 1 : P.clips.length;
   if (!tras && P.clips.length) { const j = clipEn(t); if (j >= 0 && t > 0.05) i = j + 1; }
   P.clips.splice(i, 0, c); const primero = P.clips.length === 1; recalcular(); if (!primero) t = Ti.filas[i].t0 + 0.02; hecho(); irA(t); return c.id;
@@ -411,11 +411,11 @@ function soltarDedo(e) {
 }
 
 /* ---------- Herramientas ---------- */
-const H_NADA = [['video', 'video', 'Video o foto'], ['audio', 'nota', 'Música'], ['grabar', 'mic', 'Grabar voz'], ['texto', 'txt', 'Texto'], ['encima', 'capas', 'Encima'], ['dibujar', 'lapiz', 'Dibujar'], ['censura', 'tapa', 'Censurar'], ['h:formato', 'marco', 'Formato'], ['h:fondo', 'gota', 'Fondo'], ['h:ia', 'ia', 'Pedir a la IA'], ['h:archivos', 'caja', 'Mis archivos'], ['salir', 'salir', 'Salir']];
+const H_NADA = [['video', 'video', 'Video o foto'], ['h:musica', 'nota', 'Música'], ['grabar', 'mic', 'Grabar voz'], ['texto', 'txt', 'Texto'], ['encima', 'capas', 'Encima'], ['dibujar', 'lapiz', 'Dibujar'], ['censura', 'tapa', 'Censurar'], ['h:formato', 'marco', 'Formato'], ['h:fondo', 'gota', 'Fondo'], ['h:ia', 'ia', 'Pedir a la IA'], ['h:archivos', 'caja', 'Mis archivos'], ['salir', 'salir', 'Salir']];
 const DIV = ['dividir', 'corte', 'Dividir'], BOR = ['borrar', 'basura', 'Borrar', 'r'], DUP = ['duplicar', 'doble', 'Duplicar'], VEL = ['h:vel', 'rapido', 'Velocidad'], VOL = ['h:vol', 'son', 'Volumen'], VOZ = ['h:voz', 'voz', 'Voz'], TIE = ['h:tiempo', 'tiempo', 'Tiempo'], FIL = ['h:filtro', 'filtro', 'Filtros'], AJU = ['h:ajuste', 'ajuste', 'Ajustes'], EFE = ['h:fx', 'fx', 'Efectos'], CAM = ['cambiar', 'cambia', 'Reemplazar'], FRE = ['frente', 'sube', 'Al frente'], DET = ['detras', 'baja', 'Atrás'], OPA = ['h:op', 'op', 'Opacidad'], ANI = ['h:anim', 'mueve', 'Animación'];
 function utiles() {
   const o = obj(), m = o && MED[o.m]; if (!o) return H_NADA; const vid = m?.tipo === 'video', son = m?.audio;
-  if (sel.k === 'audio') return [DIV, BOR, DUP, VOL, VEL, VOZ, TIE, CAM]; if (sel.k === 'capa' && o.tipo === 'texto') return [['h:texto', 'lapiz', 'Escribir'], ['h:letra', 'txt', 'Letra'], ['h:estilo', 'gota', 'Estilo'], ANI, OPA, DIV, BOR, DUP, TIE, FRE, DET]; if (sel.k === 'capa' && o.tipo === 'censura') return [['h:censura', 'tapa', 'Tipo'], DIV, BOR, DUP, TIE, FRE, DET];
+  if (sel.k === 'audio') return [['h:parte', 'nota', 'Parte'], DIV, BOR, DUP, VOL, VEL, VOZ, TIE, CAM]; if (sel.k === 'capa' && o.tipo === 'texto') return [['h:texto', 'lapiz', 'Escribir'], ['h:letra', 'txt', 'Letra'], ['h:estilo', 'gota', 'Estilo'], ANI, OPA, DIV, BOR, DUP, TIE, FRE, DET]; if (sel.k === 'capa' && o.tipo === 'censura') return [['h:censura', 'tapa', 'Tipo'], DIV, BOR, DUP, TIE, FRE, DET];
   if (sel.k === 'capa') return [DIV, BOR, DUP, vid && VEL, son && VOL, son && VOZ, ANI, ['h:forma', 'forma', 'Forma'], ['h:croma', 'croma', 'Quitar fondo'], OPA, FIL, AJU, EFE, ['girar', 'gira', 'Girar'], ['eh', 'eh', 'Espejo'], ['ev', 'ev', 'Voltear'], TIE, FRE, DET, ['aclip', 'baja', 'A la pista'], CAM].filter(Boolean);
   const i = iClip(o.id); return [DIV, BOR, DUP, vid && VEL, son && VOL, son && VOZ, FIL, AJU, EFE, ['h:mov', 'mueve', 'Movimiento'], i > 0 && ['h:tr', 'tr', 'Transición'], ['encajar', 'ajusta', o.enc === 'llenar' ? 'Ver entero' : 'Llenar'], ['girar', 'gira', 'Girar'], ['eh', 'eh', 'Espejo'], ['ev', 'ev', 'Voltear'], vid && ['invertir', 'atras', 'Al revés'], vid && ['congelar', 'hielo', 'Congelar'], vid && ['estabilizar', 'firme', 'Estabilizar'], son && ['separar', 'separa', 'Separar audio'], TIE, i > 0 && ['izq', 'izq', 'Antes'], i < P.clips.length - 1 && ['der', 'der', 'Después'], P.clips.length > 1 && ['acapa', 'capas', 'Poner encima'], CAM, ['centrar', 'marco', 'Restablecer']].filter(Boolean);
 }
@@ -424,7 +424,7 @@ function barra() { const l = utiles(), html = (sel ? `<button class="h atras" da
 
 const lee = (o, r) => r.split('.').reduce((q, k) => q?.[k], o), pon = (o, r, v) => { const k = r.split('.'), u = k.pop(); let q = o; for (const n of k) q = q[n] ||= {}; q[u] = v; };
 const des = (n, r, a, b, s, v, f = 'pct') => `<label class="s"><span>${n}</span><output>${FMT[f](v)}</output><input type="range" data-p="${r}" data-f="${f}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`;
-const FMT = { pct: v => `${Math.round(v * 100)} %`, seg: v => `${dec(v)} s`, x: v => `${dec(v, 2)}×`, gr: v => `${Math.round(v)}°` };
+const FMT = { pct: v => `${Math.round(v * 100)} %`, seg: v => `${dec(v)} s`, x: v => `${dec(v, 2)}×`, gr: v => `${Math.round(v)}°`, min: v => reloj(+v) };
 const ops = (r, l, v) => `<div class="op">${(Array.isArray(l) ? l : Object.entries(l)).map(([k, n]) => `<button data-op="${r}" data-v="${esc(k)}" class="${k === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const col = (r, v) => `<div class="op">${PALETA(v).map(c => `<button class="c ${c === v ? 'on' : ''}" data-op="${r}" data-v="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}<input type="color" data-p="${r}" value="${v}" aria-label="Otro color"></div>`;
 const sw = (n, r, v, s = '') => `<label class="fi"><span>${n}${s && `<small>${s}</small>`}</span><input type="checkbox" class="sw" data-p="${r}" ${v ? 'checked' : ''}></label>`;
@@ -447,13 +447,19 @@ const HOJAS = {
   texto: ['Texto', o => `<textarea class="t" id="tx" data-p="txt" maxlength="500" placeholder="Escribe aquí" aria-label="Texto">${esc(o.txt)}</textarea>${ops('alin', { izq: 'Izquierda', centro: 'Centro', der: 'Derecha' }, o.alin)}`],
   letra: ['Letra', o => `<div class="op">${FUENTES.map(f => `<button data-op="fuente" data-v="${f}" class="${f === o.fuente ? 'on' : ''}" style="font-family:'${f}';font-weight:${PESO[f] || 400}">${f}</button>`).join('')}</div>${des('Tamaño', 'tam', 0.02, 0.4, 0.005, o.tam)}`],
   estilo: ['Estilo', o => `<p class="l">Color</p>${col('color', o.color)}${des('Borde', 'borde', 0, 1, 0.01, o.borde)}${o.borde ? col('colorB', o.colorB) : ''}${des('Fondo', 'fondo', 0, 1, 0.01, o.fondo)}${o.fondo ? col('colorF', o.colorF) : ''}${des('Sombra', 'sombra', 0, 1, 0.01, o.sombra)}`],
+  parte: ['Qué parte suena', o => { const m = MED[o.m], l = o.fin - o.ini; return m.dur - l < 0.2 ? '<p class="l">Suena entera. Para usar solo un trozo, arrastra uno de sus bordes en la línea de tiempo.</p>' : `${des('Empieza en este punto de la canción', '@parte', 0, +(m.dur - l).toFixed(1), 0.1, o.ini, 'min')}<p class="l">Suenan ${dec(l)} s de ${reloj(m.dur)}.</p><button class="btn b" style="width:100%" data-a="oir">Escuchar desde ahí</button>`; }],
   tiempo: ['Tiempo exacto', o => { const m = MED[o.m], foto = !m || m.tipo === 'imagen'; return sel.k === 'capa' ? `<div class="dos">${SEG('Empieza (s)', 't0', o.t0)}${SEG('Termina (s)', 't1', o.t1)}</div>` : `<div class="dos">${foto ? SEG('Cuánto dura (s)', 'fin', o.fin) : SEG('Desde (s del archivo)', 'ini', o.ini) + SEG('Hasta (s del archivo)', 'fin', o.fin)}${sel.k === 'audio' ? SEG('Empieza en el video (s)', 't0', o.t0) : ''}</div>${foto ? '' : `<p class="l">El archivo dura ${dec(m.dur, 2)} s.</p>`}`; }],
   formato: ['Formato del video', () => ops('#formato', { original: 'Como el primer clip', '9:16': '9:16 Estado, TikTok', '1:1': '1:1 Cuadrado', '4:5': '4:5', '3:4': '3:4', '4:3': '4:3', '16:9': '16:9 YouTube' }, P.formato)],
   fondo: ['Fondo', () => `<p class="l">Lo que se ve cuando un clip no llena el cuadro.</p>${ops('#fondo.tipo', { borroso: 'El video borroso', color: 'Un color' }, P.fondo.tipo)}${P.fondo.tipo === 'color' ? col('#fondo.color', P.fondo.color) : ''}`],
+  musica: ['Música', () => `<form id="fm" style="display:flex;gap:8px;padding-top:6px"><input class="t" id="mus" type="search" enterkeyhint="search" maxlength="200" placeholder="Canción, artista o enlace de YouTube" aria-label="Buscar una canción" value="${esc(MUS.q)}"><button class="btn" ${MUS.va ? 'disabled' : ''}>Buscar</button></form>${MUS.va ? '<p class="l">Buscando…</p>' : MUS.l ? MUS.l.map((c, i) => `<button class="can" data-a="cancion" data-v="${i}"><span><b>${esc(c.titulo)}</b><small>${esc(c.autor)} · ${Math.floor(c.dur / 60)}:${String(c.dur % 60).padStart(2, '0')}</small></span>${ic('mas')}</button>`).join('') || '<p class="l">No encontré nada. Prueba con otras palabras.</p>' : `<p class="l">Sonará desde donde está la aguja (${reloj(t)}).</p>`}<button class="btn b" style="width:100%;margin-top:12px" data-a="audio">Elegir de mi teléfono</button>`],
   ia: ['Pedir a la IA', () => `<textarea class="t" id="iat" maxlength="500" placeholder="Ej.: quita del segundo 3 al 5, ponlo en blanco y negro y agrega «Fin» en los últimos 2 segundos" aria-label="Qué quieres hacer"></textarea><button class="btn" style="margin-top:10px;width:100%" data-a="ia">Hacer los cambios</button><p class="l">Corta, cambia velocidad, color, voz, textos y transiciones. No ve ni oye tu video. Si no te gusta, pulsa deshacer.</p>`],
   archivos: ['Mis archivos', () => { const l = Object.values(MED).filter(m => !m.oculto); return `<button class="btn b" style="width:100%" data-a="subirarch">Subir archivos</button><div class="arch">${l.map(m => `<div><button class="v" data-a="usar" data-v="${m.id}" aria-label="Usar ${esc(m.nombre)}" ${m.estado === 'listo' ? '' : 'disabled'} style="${m.estado !== 'listo' ? '' : m.tipo === 'imagen' ? `background-image:url(api/medio/${m.id})` : m.tira ? `background-image:url(api/tira/${m.id});background-size:${74 * m.tira * m.ancho / m.alto}px 74px;background-position:0 0` : ''}">${m.estado === 'error' ? 'No sirve' : m.estado !== 'listo' ? 'Espera…' : m.tipo === 'audio' ? ic('nota') : ''}</button><div class="p"><span>${esc(m.nombre)}</span><button class="ib" data-a="quitararch" data-v="${m.id}" aria-label="Quitar ${esc(m.nombre)}">${ic('x')}</button></div></div>`).join('') || '<p class="l">Todavía no has subido nada.</p>'}</div>`; }],
 };
-const SIN_SEL = ['formato', 'fondo', 'ia', 'archivos'];
+const SIN_SEL = ['formato', 'fondo', 'ia', 'archivos', 'musica']; const MUS = { q: '', l: null, va: false };
+async function buscarMusica() {
+  const q = $('mus').value.trim(); if (!q || MUS.va) return; Object.assign(MUS, { q, va: true, l: null }); $('mus').blur(); abrirHoja('musica');
+  try { MUS.l = (await api('api/buscar', { texto: q })).canciones; } catch (e) { falla(e); } MUS.va = false; if (hojaActual === 'musica') abrirHoja('musica');
+}
 function abrirHoja(n) {
   const o = obj(), h = HOJAS[n]; if (!h || (!o && !SIN_SEL.includes(n))) return cerrarHoja(); const misma = hojaActual === n, alto = misma ? $('hc').scrollTop : 0, iat = $('iat')?.value; hojaActual = n;
   $('hoja').hidden = false; $('hoja').innerHTML = `<div><h2>${h[0]}</h2><button class="ib" data-a="cerrarhoja" aria-label="Listo">${ic('ok')}</button></div><div id="hc">${h[1](o)}</div>`; $('hc').scrollTop = alto; if (iat && $('iat')) $('iat').value = iat; if (n === 'filtro') minis(o); if (n === 'texto' && !misma) { const e = $('tx'); e.focus(); e.select(); }
@@ -463,7 +469,7 @@ function minis(o) { const src = fuente(`${sel.k === 'clip' ? 'c' : 'k'}${o.id}`,
 
 // Cambios que hacen las hojas. "#x" es del proyecto y "@x" es de lugar (respeta los puntos de animación).
 function cambiar(r, v) {
-  const o = obj(); if (r[0] === '#') return pon(P, r.slice(1), v); if (!o) return; if (r[0] === '@') return ponerLugar(o, { [r.slice(1)]: v });
+  const o = obj(); if (r[0] === '#') return pon(P, r.slice(1), v); if (!o) return; if (r === '@parte') { const l = o.fin - o.ini; o.ini = v; o.fin = v + l; return; } if (r[0] === '@') return ponerLugar(o, { [r.slice(1)]: v });
   if (r === 'son') o.mudo = !v; else if (r === 'croma') o.croma = v ? { c: '#00ff00', s: 0.25, b: 0.08 } : null; else if (r === 'tr.t') o.tr = v ? { t: v, d: o.tr?.d || 0.5 } : null;
   else if (r === 'vel') { const antes = o.vel; o.vel = +v; if (sel.k === 'capa') o.t1 = o.t0 + (o.fin - o.ini) / o.vel; for (const k of o.kf || []) k.t *= antes / o.vel; } else pon(o, r, v);
   if (r === 'tr.t' && v) { recalcular(); const f = Ti.filas[iClip(o.id)]; verTr(f); }
@@ -485,7 +491,8 @@ async function derivar(que) { const o = obj(), id = o.id; decir(que === 'inverti
 
 const A = {
   video: () => pedirArchivos('clip', 'video/*,image/*'), audio: () => pedirArchivos('audio', 'audio/*,video/*'), encima: () => (P.clips.length ? pedirArchivos('capa', 'video/*,image/*') : decir('Primero añade un video o una foto de base.')), subirarch: () => pedirArchivos('archivo', 'video/*,image/*,audio/*'), cambiar: () => pedirArchivos({ cambia: { ...sel } }, sel.k === 'audio' ? 'audio/*,video/*' : 'video/*,image/*', false),
-  soltar: () => elegir(null), cerrarhoja: () => cerrarHoja(), des: () => ir(hp - 1), re: () => ir(hp + 1), ver: () => (anda ? pausar() : andar()), mas: () => zoomLinea(pps * 1.5), menos: () => zoomLinea(pps / 1.5),
+  cancion: async d => { const c = MUS.l[+d.v], x0 = t; cerrarHoja(); decir(`Bajando «${c.titulo}»… puedes seguir editando`); try { const { id } = await api('api/cancion', { id: c.id, nombre: c.titulo }); MED[id] = { id, nombre: c.titulo, estado: 'preparando' }; carga(); await listo(id); meter(id, 'audio', null, x0); decir('Canción puesta. En «Parte» eliges qué trozo suena.'); } catch (e) { falla(e); } },
+  oir: () => { const [a, b] = tramoDe('audio', obj()); verTramo(a, Math.min(b, Ti.total, a + 12)); }, soltar: () => elegir(null), cerrarhoja: () => cerrarHoja(), des: () => ir(hp - 1), re: () => ir(hp + 1), ver: () => (anda ? pausar() : andar()), mas: () => zoomLinea(pps * 1.5), menos: () => zoomLinea(pps / 1.5),
   llena: () => { const s = document.body.classList.toggle('llena'); (s ? document.documentElement.requestFullscreen?.() : document.fullscreenElement && document.exitFullscreen())?.catch?.(() => {}); setTimeout(medirVisor, 60); },
   kf: () => { const o = obj(); if (!o) return; const k = puntoEn(o); if (k) { o.kf.splice(o.kf.indexOf(k), 1); if (!o.kf.length) Object.assign(o, { x: k.x, y: k.y, z: k.z, ang: k.ang }); } else { (o.kf ||= []).push({ t: local(o), ...lugarDe(o) }); o.kf.sort((a, b) => a.t - b.t); if (o.kf.length === 1) decir('Punto puesto. Avanza y mueve el elemento: el movimiento se crea solo.'); } hecho(); },
   dividir: () => { const o = obj(), n = partir(sel.k, o, t); if (!n) return decir('Pon la aguja en medio del elemento para dividirlo.'); hecho(); elegir(sel.k, n.id); }, borrar: borrarSel,
@@ -599,7 +606,8 @@ document.addEventListener('click', e => {
   const op = e.target.closest('[data-op]'); if (op) { const v = op.dataset.v; cambiar(op.dataset.op, op.dataset.op === 'vel' ? +v : v); hecho(); abrirHoja(hojaActual); return; } const un = e.target.closest('[data-un]'); if (un) { elegir('clip', un.dataset.un); return abrirHoja('tr'); }
   const b = e.target.closest('[data-a]'); if (b) { if (b.disabled) return; const a = b.dataset.a; if (a.startsWith('h:')) return abrirHoja(a.slice(2)); return A[a](b.dataset, b); } const it = e.target.closest('.it'); if (it) { if (!e.target.closest('.a')) { pausar(); if (sel?.id === it.dataset.id) { if (it.dataset.k === 'capa' && obj()?.tipo === 'texto') abrirHoja('texto'); } else elegir(it.dataset.k, it.dataset.id); } return; } if (e.target.closest('#linea') && sel) elegir(null);
 });
-document.addEventListener('input', e => { const p = e.target.dataset?.p; if (!p) return; const c = e.target, v = c.type === 'checkbox' ? c.checked : c.type === 'range' ? +c.value : c.value; cambiar(p, v); if (c.type === 'range') c.previousElementSibling.textContent = FMT[c.dataset.f](v); recalcular(); if (/^(vel|tr)/.test(p) || p === 'txt') linea(); pedir(); });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fm') buscarMusica(); });
+document.addEventListener('input', e => { const p = e.target.dataset?.p; if (!p) return; const c = e.target, v = c.type === 'checkbox' ? c.checked : c.type === 'range' ? +c.value : c.value; cambiar(p, v); if (c.type === 'range') c.previousElementSibling.textContent = FMT[c.dataset.f](v); recalcular(); if (/^(vel|tr|@parte)/.test(p) || p === 'txt') linea(); pedir(); });
 document.addEventListener('change', e => { const c = e.target; if (c.id === 'elige') { const l = [...c.files]; if (l.length) alElegir(l); return; } if (c.dataset.num) { const o = obj(), m = MED[o.m], v = parseFloat(c.value), n = c.dataset.num; if (Number.isFinite(v)) { const foto = !m || m.tipo === 'imagen'; if (n === 't0') { if (sel.k === 'capa') { const l = o.t1 - o.t0; o.t0 = lim(v, 0, 600); o.t1 = o.t0 + l; } else o.t0 = lim(v, 0, 600); } else if (n === 't1') { o.t1 = Math.max(o.t0 + 0.1, v); if (!foto) { o.t1 = Math.min(o.t1, o.t0 + (m.dur - o.ini) / o.vel); o.fin = o.ini + (o.t1 - o.t0) * o.vel; } } else if (n === 'ini') o.ini = lim(v, 0, o.fin - 0.1); else o.fin = lim(v, o.ini + 0.1, foto ? 600 : m.dur); } hecho(); return abrirHoja(hojaActual); } if (c.dataset.p) { hecho(); if (hojaActual && c.type !== 'range' && c.id !== 'tx') abrirHoja(hojaActual); else if (/^(borde|fondo)$/.test(c.dataset.p)) abrirHoja(hojaActual); } });
 $('dlg').addEventListener('close', () => { viendo = false; if (final?.estado !== 'listo') E.otra = false; const f = alCerrarDlg; alCerrarDlg = null; f?.(''); $('dlg').innerHTML = ''; });
 document.addEventListener('keydown', e => { if (!vivo || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dlg').open) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (k === ' ' && e.target.tagName !== 'BUTTON') A.ver(); else if (c && k === 'z') (e.shiftKey ? A.re : A.des)(); else if (c && k === 'y') A.re(); else if ((k === 'delete' || k === 'backspace') && sel) borrarSel(); else if (k === 's' && !c && sel) A.dividir(); else if (k === 'arrowleft') irA(t - (e.shiftKey ? 1 : 1 / 30)); else if (k === 'arrowright') irA(t + (e.shiftKey ? 1 : 1 / 30)); else if (k === 'escape') { if (hojaActual) cerrarHoja(); else elegir(null); } else return; e.preventDefault(); });

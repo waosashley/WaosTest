@@ -2,28 +2,13 @@ const { mkdtemp, rm, stat } = require('node:fs/promises');
 const path = require('node:path');
 const { consultar } = require('../lib/stellarwa');
 const { validarUrl } = require('../lib/http-publico');
-const { ytdlpYouTube, BLOQUEO } = require('../lib/youtube');
+const { ytdlpYouTube, entradaYouTube, BLOQUEO } = require('../lib/youtube');
 const U = require('../lib/utils');
 
 const API = '/dl/youtubeplay';
 const TIMEOUT_AUDIO = 120_000;
 const MAX_BYTES = 50 * 1024 * 1024;
 let reservas = 0;
-
-function entradaYouTube(texto) {
-  if (!/^https?:\/\//i.test(texto)) return `ytsearch1:${texto}`;
-  let url;
-  try { url = new URL(texto); } catch { return null; }
-  if (url.username || url.password || url.port) return null;
-  let id;
-  if (url.hostname === 'youtu.be') id = /^\/([\w-]{11})\/?$/.exec(url.pathname)?.[1];
-  if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(url.hostname)) {
-    id = url.pathname === '/watch'
-      ? url.searchParams.get('v')
-      : /^\/(?:shorts|live|embed)\/([\w-]{11})\/?$/.exec(url.pathname)?.[1];
-  }
-  return /^[\w-]{11}$/.test(id || '') ? `https://www.youtube.com/watch?v=${id}` : null;
-}
 
 async function reproducirAudio({ args, reply }) {
   const texto = args.join(' ').trim();
