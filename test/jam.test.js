@@ -35,6 +35,7 @@ test.beforeEach(() => {
     if (ruta === '/models/otra-voz') return si({ data: { id: 'o1', name: 'Otra', url_param: 'otra-voz' } });
     if (ruta === '/models/sayori-p-club-latino-XCmJN' && hay) return si({ data: { id: 's1', name: 'Sayori' } });
     if (ruta === '/models/custom-squidward-v21') return si({ data: { id: 'q1', name: 'Squidward' } });
+    if (ruta === '/models/custom-spongebob-1000') return si({ data: { id: 'b1', name: 'SpongeBob' } });
     if (ruta === '/uploads') return si({ data: { upload_url: 'https://subida.example/x', headers: { 'Content-Type': 'audio/mpeg' }, audio_url: 'https://audio.example/f.mp3' } }, 201);
     if (ruta === '/covers') return si({ data: { id: 'c1', status: 'pending' } }, 201);
     if (ruta === '/covers/c1') return si({ data: { status: estados.shift() || 'completed', output_urls: { audio: 'https://audio.example/r.mp3' } } });
@@ -98,6 +99,7 @@ test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip
 test('las voces fijas siempre son las mismas, y si desaparece no se cambia por otra', async () => {
   assert.equal((await Jam.elegirVoz('SAORI')).id, 's1');
   for (const n of ['Calamardo', 'squidward']) assert.equal((await Jam.elegirVoz(n)).id, 'q1');
+  for (const n of ['Bob Esponja', 'bob', 'spongebob']) assert.equal((await Jam.elegirVoz(n)).id, 'b1');
   hay = false;
   await assert.rejects(Jam.elegirVoz('Saori'), /ya no está/);
 });
