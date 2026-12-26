@@ -157,6 +157,26 @@ test('con el enlace cada quien ve solo lo suyo, y el resultado solo va a su grup
     assert.equal((await mandar('otro@g.us')).s, 400);
     assert.deepEqual(enviados.map(([d]) => d), ['g@g.us', '111@lid']);
     assert.match(enviados[0][1].caption, /Video de @111$/);
+    // Como video o como archivo: se elige, y si WhatsApp no deja el video se avisa
+    const fin = V.mesa('111@lid').final, enviar = sock.sendMessage, peso = fin.bytes, de = async () => (await ana('/api/estado')).j.final;
+    assert.ok(enviados[0][1].video);
+    assert.equal((await mandar('grupo', { como: 'archivo' })).s, 200);
+    assert.ok(enviados[2][1].document && /\.mp4$/.test(enviados[2][1].fileName));
+    assert.equal((await mandar('grupo', { como: 'archivo' })).s, 400, 'cada forma, una vez');
+    fin.enviado = {}; fin.bytes = 65 * 1024 * 1024;
+    assert.match((await mandar('privado', { como: 'video' })).j.error, /más de 64 MB/);
+    assert.equal((await mandar('privado')).s, 200);
+    assert.ok(enviados[3][1].document, 'sin decir nada, el que pesa va como archivo');
+    fin.enviado = {}; fin.bytes = peso;
+    const callar = console.error; console.error = () => {};
+    sock.sendMessage = async () => { throw Object.assign(Error('Connection Closed'), { output: { statusCode: 428 } }); };
+    assert.match((await mandar('privado', { como: 'video' })).j.error, /perdió la conexión/);
+    assert.ok(!(await de()).sinVideo);
+    sock.sendMessage = async () => { throw Error('Media upload failed on all hosts'); };
+    assert.match((await mandar('privado', { como: 'video' })).j.error, /como archivo/);
+    console.error = callar;
+    assert.deepEqual([(await de()).sinVideo, (await de()).enviado], [true, {}]);
+    sock.sendMessage = enviar;
     Sitio.ia = async () => 'Claro: [{"o":"dividir","t":1}, 5]';
     assert.deepEqual((await ana('/api/ia', { texto: 'corta' })).j.ordenes, [{ o: 'dividir', t: 1 }]);
     assert.equal((await ana('/api/salir', {})).s, 200);
