@@ -10,6 +10,7 @@ const AYUDA = [
   '*!pclub modo grupo* — los demás personajes también se meten',
   '*!pclub modo unificado* — como grupo, pero todos en un solo audio',
   '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz. Si nombras a Miku, Teto u otra voz del bot, también actúa',
+  '*!pclub guion <diálogos>* — interpretan con voz tu guion tal como lo escribas, o el del mensaje al que respondas. Pon quién habla y cómo: *[NATSUKI — Gritando]* o *Saori: hola*. Con *!pclub escena* también se detecta solo.',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
   'También ven fotos: responde a una con *!pclub <mensaje>* o envíala con el comando en el pie de foto.',
@@ -50,7 +51,7 @@ module.exports = {
   public: true,
   ownersSiempre: true,
   segundoPlano: true, // la IA puede tardar: no frena los demás mensajes del grupo
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, reply, subbot }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, isAdmin, args, commandText, reply, subbot }) => {
     const siempre = PClub.siempre({ senderJid, senderPn, subbot, msg });
     const responder = texto => reply({ text: U.aPrefijo(texto) });
     if (!groupJid?.endsWith('@g.us')) return responder('❌ !pclub solo funciona en grupos.');
@@ -102,10 +103,17 @@ module.exports = {
     }
 
     if (!siempre && !PClub.activo(groupJid)) return responder('🎬 La IA de The P-Club está apagada en este grupo. Un owner puede activarla con *!pclub on*.');
-    const escena = /^escena\b/.test(sub);
-    const falta = PClub.espera(groupJid, senderJid, Date.now(), escena ? PClub.ESPERA_ESCENA_MS : undefined);
+    const escena = /^escena\b/.test(sub), guion = /^gui[oó]n(?![\p{L}\d])/u.test(sub);
+    const falta = PClub.espera(groupJid, senderJid, Date.now(), escena || guion ? PClub.ESPERA_ESCENA_MS : undefined);
     if (falta) return responder(`⏳ Espera ${falta} s para volver a preguntar.`);
     try {
+      if (escena || guion) {
+        // Con sus saltos de línea, que en "args" se pierden
+        const crudo = commandText?.startsWith(U.getPrefix()) ? commandText.slice(U.getPrefix().length).trim().replace(/^\S+\s*/, '') : args.join(' ');
+        const escrito = crudo.trim().replace(/^[\p{L}]+\s*/u, '') || (guion ? PClub.textoCitado(msg) : '');
+        if (guion && !escrito) return responder('🎬 Escribe el guion después de *!pclub guion*, o responde con *!pclub guion* al mensaje que lo tenga.');
+        if (await PClub.interpretarGuion({ sock, msg, groupJid, senderJid, senderPn, subbot, texto: escrito, exigir: guion, reply })) return;
+      }
       await PClub.responder({ sock, msg, groupJid, senderJid, senderPn, subbot, texto: escena ? texto.slice('escena'.length) : texto, escena, reply });
     } catch (e) {
       console.error('[PCLUB]', e.message);
