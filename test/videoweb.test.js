@@ -295,3 +295,39 @@ test('stickers de StickerLy y Telegram: se buscan, se filtran y los animados se 
     }
   } finally { V.cerrar('pega'); }
 });
+
+test('subtítulos: se agrupan, se reparten y se limpian', () => {
+  const S = require('../panel/video-subs'), w = (t, a, b, f) => ({ w: t, a, b, ...(f && { f: 1 }) });
+  const l = [w('Hola', 0, 0.3), w('chicas', 0.3, 0.8, 1), w('hoy', 0.9, 1.1), w('les', 1.1, 1.3), w('cuento', 1.3, 1.8), w('algo', 1.8, 2.1), w('final', 3.5, 4)];
+  assert.deepEqual(S.agrupar(l, 3).map(S.texto), ['Hola chicas', 'hoy les cuento', 'algo', 'final']);
+  const f = S.agrupar(l, 3); for (let i = 1; i < f.length; i++) assert.ok(f[i].t0 >= f[i - 1].t1);
+  assert.deepEqual(S.repartir('Hola amigas', 0, 1, f[0].p).map(x => x.a), [0, 0.3], 'mismo número de palabras, mismos tiempos');
+  assert.equal(S.repartir('una dos tres', 0, 3).length, 3);
+  assert.equal(S.limpiar(null), null); assert.equal(S.limpiar({ frases: [{ t0: 0, t1: 1, p: [{ w: '  ' }] }] }), null);
+  const s = S.limpiar({ estilo: 'constructor', tam: 99, color: 'red;x', fuente: '../x', frases: [{ t0: 5, t1: 6, p: [{ w: 'b', a: 1, b: 99 }] }, { t0: 0, t1: 5.5, p: [{ w: 'a', a: 0, b: 1, x: 1 }] }, 'x'] });
+  assert.deepEqual([s.estilo, s.tam, s.color, s.fuente, s.frases.length, s.frases[1].t0, s.frases[1].p[0]], ['resalta', 0.2, '', '', 2, 5.5, { w: 'b', a: 5, b: 6 }]);
+  assert.deepEqual(V.conSignos({ texto: '<|speaker:0|> Hola, chicas. ¿Están listas?', palabras: [w('Hola', 0, 0.2), w('chicas', 0.2, 0.6), w('Están', 1, 1.2), w('listas', 1.2, 1.5)] }).map(x => x.w + (x.f ? '|' : '')), ['Hola', 'chicas|', '¿Están', 'listas?|']);
+});
+
+test('subtítulos automáticos y voces: se oye el video montado, y salen dibujados en el final', async t => {
+  const Fish = require('../lib/fishaudio'), S = require('../panel/video-subs'), oidos = [], m = V.mesa('subs');
+  t.mock.method(Fish, 'fishASR', async b => { oidos.push(b.length); return { texto: 'Hola a todos.', palabras: [{ w: 'Hola', a: 0.1, b: 0.5 }, { w: 'a', a: 0.5, b: 0.6 }, { w: 'todos', a: 0.6, b: 1.2 }] }; });
+  try {
+    hacer(aqui('gris.mp4'), '-f', 'lavfi', '-i', 'color=0x404040:s=360x640:r=30:d=2', '-f', 'lavfi', '-i', 'sine=d=2', '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p');
+    const v = await poner(m, aqui('gris.mp4')), p = { clips: [{ m: v, ini: 0, fin: 2 }] };
+    let pedido = 0; const k = V.oir(m, p, 'videos', s => { pedido = s; });
+    assert.throws(() => V.oir(m, p, 'videos'), /Ya estoy escuchando/);
+    await m.oido.lista;
+    assert.deepEqual([Math.round(pedido), V.verOido(m, k).estado, V.verOido(m, k).palabras.length], [2, 'listo', 3]);
+    assert.ok(oidos[0] > 5000 && oidos[0] < 40000);
+    assert.throws(() => V.verOido(m, 'otro'), /ya no está/);
+    assert.throws(() => V.oir(m, { clips: [{ m: v, ini: 0, fin: 2, mudo: true }] }, 'videos'), /no tienen sonido/);
+    assert.throws(() => V.oir(m, p, 'videos', () => { throw new V.ErrorVideo('tope'); }), /tope/);
+    p.subs = { ...S.nuevos(S.agrupar(m.oido.palabras, 3)), estilo: 'burbuja', tam: 0.1, y: 0 };
+    V.exportar(m, { ...p }, { corto: 360 }); await m.final.lista;
+    assert.equal(m.final.estado, 'listo');
+    const luz = (s, y) => execFileSync('ffmpeg', ['-v', 'error', '-ss', String(s), '-i', m.final.ruta, '-frames:v', '1', '-vf', `crop=200:16:80:${y},scale=1:1`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'])[0];
+    assert.ok(luz(0.8, 296) > 120, 'la burbuja está en el centro'); assert.ok(luz(0.8, 100) < 80); assert.ok(luz(1.9, 296) < 80, 'y se va');
+    V.exportar(m, p, { corto: 360 }); V.cancelar(m); await m.final.lista; assert.equal(m.final.estado, 'cancelado');
+  } finally { V.cerrar('subs'); }
+});

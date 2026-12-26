@@ -10,6 +10,7 @@ const I = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>', ok: '<path d="m5 13 4 4L19 7"/>', mas: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>', des: '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>', re: '<path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/>',
   play: '<path d="M7 4v16l13-8z"/>', pausa: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', llena: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', punto: '<path d="m12 4 8 8-8 8-8-8z"/>',
   video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>', nota: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', txt: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  cc: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h4M13 11h4M7 15h7M16.5 15h.5"/>',
   sticker: '<path d="M20 12V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5zM12 20c0-5 3-8 8-8M9 9v1M15 9v1M8.5 14c1 1 2 1.3 3 1.3"/>',
   capas: '<rect x="3" y="3" width="13" height="13" rx="2"/><path d="M20 9v9a3 3 0 0 1-3 3H8"/>', lapiz: '<path d="m4 20 1-5L16 4l4 4L9 19z"/>', tapa: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h8V4M12 12v8M12 12h8" />', marco: '<rect x="6" y="3" width="12" height="18" rx="2"/>', gota: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>', ia: '<path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.500 18.500h5"/>', caja: '<path d="M3 7h7l2 2h9v11H3z"/>',
   parte: '<path d="M3 12h4M17 12h4M7 6v12M17 6v12M10 10v4M14 9v6"/>',
@@ -22,7 +23,7 @@ const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</
 /* ---------- Estado ---------- */
 let MED = {}, INFO = {}, P = nuevo(), sel = null, t = 0, vistaT = null, anda = false, vivo = false, pps = 60, Ti = { filas: [], total: 0 }, W = 270, H = 480;
 let hist = [], hp = -1, hojaActual = null, final = null, grupoTexto = '';
-function nuevo() { return { formato: 'original', fondo: { tipo: 'borroso', color: '#000000' }, nivelar: false, clips: [], capas: [], audios: [] }; }
+function nuevo() { return { formato: 'original', fondo: { tipo: 'borroso', color: '#000000' }, nivelar: false, clips: [], capas: [], audios: [], subs: null }; }
 const LISTA = { clip: 'clips', capa: 'capas', audio: 'audios' };
 const obj = (s = sel) => s && P[LISTA[s.k]].find(x => x.id === s.id);
 const iClip = id => P.clips.findIndex(c => c.id === id);
@@ -290,6 +291,7 @@ function dibujar(x, tt) {
   const act = Ti.filas.map((f, i) => (tt >= f.t0 && tt < f.t1 ? i : -1)).filter(i => i >= 0); if (!act.length && Ti.filas.length) act.push(Ti.filas.length - 1);
   if (act.length > 1) { const [a, b] = act.slice(-2), f = Ti.filas[b]; dibujarClip(talla(tA, W, H), a, tt); dibujarClip(talla(tB, W, H), b, tt); mezclar(x, P.clips[b].tr?.t, lim((tt - f.t0) / f.td, 0, 1), tA, tB); } else if (act.length) dibujarClip(x, act[0], tt);
   for (const c of P.capas) if (tt >= c.t0 && tt < c.t1) dibujarCapa(x, c, tt);
+  if (P.subs) Subs.dibujar(x, P.subs, W, H, tt);
 }
 let pedido = 0; const pedir = () => { if (!pedido && vivo) pedido = requestAnimationFrame(() => { pedido = 0; if (!anda) cuadro(); }); };
 let quieto = 0;
@@ -348,7 +350,9 @@ function linea() {
     if (arrastre?.id === c.id && e.firma) e.querySelector('.n').textContent = nota; else adentro(e, `<div>${tira}</div><span class="n">${nota}</span>${puntos(c)}`, `${tira}|${nota}|${JSON.stringify(c.kf)}|${pps}`);
     if (i) { const u = pieza(`u${c.id}`, `un${f.d ? ' si' : ''}`, X(a) - 15, 0, 42); u.dataset.un = c.id; u.ariaLabel = `Transición antes del clip ${i + 1}`; if (!u.firstChild) u.innerHTML = ic('tr'); }
   });
-  let y = 94; const cc = carriles(P.capas, c => [c.t0, c.t1]), alto = 30;
+  let y = 94;
+  if (P.subs?.frases.length) { P.subs.frases.forEach((f, i) => { if (f.t0 >= Ti.total) return; const e = pieza(`s${i}`, 'sf', X(f.t0) + 1, (Math.min(f.t1, Ti.total) - f.t0) * pps - 2, y, 24), n = Subs.texto(f); e.dataset.a = 'frase'; e.dataset.i = i; if (e.textContent !== n) e.textContent = n; }); y += 29; }
+  const cc = carriles(P.capas, c => [c.t0, c.t1]), alto = 30;
   P.capas.forEach((c, i) => {
     const e = pieza(c.id, `it ${c.tipo}${on(c.id)}`, X(c.t0), (c.t1 - c.t0) * pps, y + cc[i] * (alto + 4), alto); e.dataset.k = 'capa'; e.dataset.id = c.id; const n = c.tipo === 'texto' ? c.txt || 'Texto' : c.tipo === 'censura' ? 'Censura' : MED[c.m]?.nombre || 'Archivo'; adentro(e, `<span class="n">${esc(n.slice(0, 60))}</span>${puntos(c)}`, `${n}|${JSON.stringify(c.kf)}|${pps}`);
   });
@@ -421,7 +425,7 @@ function soltarDedo(e) {
 }
 
 /* ---------- Herramientas ---------- */
-const H_NADA = [['h:video', 'video', 'Video o foto'], ['h:musica', 'nota', 'Música'], ['grabar', 'mic', 'Grabar voz'], ['texto', 'txt', 'Texto'], ['h:stickers', 'sticker', 'Stickers'], ['h:encima', 'capas', 'Encima'], ['dibujar', 'lapiz', 'Dibujar'], ['censura', 'tapa', 'Censurar'], ['h:formato', 'marco', 'Formato'], ['h:fondo', 'gota', 'Fondo'], ['h:ia', 'ia', 'Pedir a la IA'], ['h:archivos', 'caja', 'Mis archivos'], ['salir', 'salir', 'Salir']];
+const H_NADA = [['h:video', 'video', 'Video o foto'], ['h:musica', 'nota', 'Música'], ['grabar', 'mic', 'Grabar voz'], ['h:leer', 'voz', 'Voces'], ['h:subs', 'cc', 'Subtítulos'], ['texto', 'txt', 'Texto'], ['h:stickers', 'sticker', 'Stickers'], ['h:encima', 'capas', 'Encima'], ['dibujar', 'lapiz', 'Dibujar'], ['censura', 'tapa', 'Censurar'], ['h:formato', 'marco', 'Formato'], ['h:fondo', 'gota', 'Fondo'], ['h:ia', 'ia', 'Pedir a la IA'], ['h:archivos', 'caja', 'Mis archivos'], ['salir', 'salir', 'Salir']];
 const PAR = ['h:parte', 'parte', 'Parte'], DIV = ['dividir', 'corte', 'Dividir'], BOR = ['borrar', 'basura', 'Borrar', 'r'], DUP = ['duplicar', 'doble', 'Duplicar'], VEL = ['h:vel', 'rapido', 'Velocidad'], VOL = ['h:vol', 'son', 'Volumen'], VOZ = ['h:voz', 'voz', 'Voz'], TIE = ['h:tiempo', 'tiempo', 'Tiempo'], FIL = ['h:filtro', 'filtro', 'Filtros'], AJU = ['h:ajuste', 'ajuste', 'Ajustes'], EFE = ['h:fx', 'fx', 'Efectos'], CAM = ['cambiar', 'cambia', 'Reemplazar'], FRE = ['frente', 'sube', 'Al frente'], DET = ['detras', 'baja', 'Atrás'], OPA = ['h:op', 'op', 'Opacidad'], ANI = ['h:anim', 'mueve', 'Animación'];
 function utiles() {
   const o = obj(), m = o && MED[o.m]; if (!o) return H_NADA; const vid = m?.tipo === 'video', son = m?.audio;
@@ -434,7 +438,7 @@ function barra() { const l = utiles(), html = (sel ? `<button class="h atras" da
 
 const lee = (o, r) => r.split('.').reduce((q, k) => q?.[k], o), pon = (o, r, v) => { const k = r.split('.'), u = k.pop(); let q = o; for (const n of k) q = q[n] ||= {}; q[u] = v; };
 const des = (n, r, a, b, s, v, f = 'pct') => `<label class="s"><span>${n}</span><output>${FMT[f](v)}</output><input type="range" data-p="${r}" data-f="${f}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`;
-const FMT = { pct: v => `${Math.round(v * 100)} %`, seg: v => `${dec(v)} s`, x: v => `${dec(v, 2)}×`, gr: v => `${Math.round(v)}°`, min: v => reloj(+v) };
+const FMT = { pct: v => `${Math.round(v * 100)} %`, seg: v => `${dec(v)} s`, x: v => `${dec(v, 2)}×`, gr: v => `${Math.round(v)}°`, min: v => reloj(+v), alto: v => (Math.abs(v) < 0.03 ? 'Centro' : v < 0 ? 'Arriba' : 'Abajo') };
 const ops = (r, l, v) => `<div class="op">${(Array.isArray(l) ? l : Object.entries(l)).map(([k, n]) => `<button data-op="${r}" data-v="${esc(k)}" class="${k === String(v) ? 'on' : ''}">${n}</button>`).join('')}</div>`;
 const col = (r, v) => `<div class="op">${PALETA(v).map(c => `<button class="c ${c === v ? 'on' : ''}" data-op="${r}" data-v="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}<input type="color" data-p="${r}" value="${v}" aria-label="Otro color"></div>`;
 const sw = (n, r, v, s = '') => `<label class="fi"><span>${n}${s && `<small>${s}</small>`}</span><input type="checkbox" class="sw" data-p="${r}" ${v ? 'checked' : ''}></label>`;
@@ -464,12 +468,14 @@ const HOJAS = {
   musica: ['Música', () => buscador('musica', 'Canción, artista o enlace de YouTube', 'audio', 'Elegir de mi teléfono', `Sonará desde donde está la aguja (${reloj(t)}).`)],
   video: ['Añadir video o foto', () => buscador('video', 'Buscar un video o pegar un enlace', 'video', 'Elegir de la galería', 'O búscalo en YouTube:')],
   stickers: ['Stickers', () => hojaStickers()],
+  leer: ['Voces del P-Club', () => hojaVoces()],
+  subs: ['Subtítulos', () => hojaSubs()],
   encima: ['Poner encima', () => buscador('encima', 'Buscar un video o pegar un enlace', 'encima', 'Elegir de la galería', `Aparecerá desde donde está la aguja (${reloj(t)}). O búscalo en YouTube:`)],
   ia: ['Pedir a la IA', () => `<textarea class="t" id="iat" maxlength="500" placeholder="Ej.: quita del segundo 3 al 5, ponlo en blanco y negro y agrega «Fin» en los últimos 2 segundos" aria-label="Qué quieres hacer"></textarea><button class="btn" style="margin-top:10px;width:100%" data-a="ia">Hacer los cambios</button><p class="l">Corta, cambia velocidad, color, voz, textos y transiciones. No ve ni oye tu video. Si no te gusta, pulsa deshacer.</p>`],
   archivos: ['Mis archivos', () => { const l = Object.values(MED).filter(m => !m.oculto); return `<button class="btn b" style="width:100%" data-a="subirarch">Subir archivos</button><div class="arch">${l.map(m => `<div><button class="v" data-a="usar" data-v="${m.id}" aria-label="Usar ${esc(m.nombre)}" ${m.estado === 'listo' ? '' : 'disabled'} style="${m.estado !== 'listo' ? '' : m.tipo === 'imagen' ? `background-image:url(${mira(m)})` : m.tira ? `background-image:url(api/tira/${m.id});background-size:${74 * m.tira * m.ancho / m.alto}px 74px;background-position:0 0` : ''}">${m.estado === 'error' ? 'No sirve' : m.estado !== 'listo' ? 'Espera…' : m.tipo === 'audio' ? ic('nota') : ''}</button><div class="p"><span>${esc(m.nombre)}</span><button class="ib" data-a="quitararch" data-v="${m.id}" aria-label="Quitar ${esc(m.nombre)}">${ic('x')}</button></div></div>`).join('') || '<p class="l">Todavía no has subido nada.</p>'}</div>`; }],
 };
 const SIN_SEL = ['formato', 'fondo', 'ia', 'archivos', 'musica']; const YT = Object.fromEntries(['musica', 'video', 'encima'].map(k => [k, { q: '', l: null, va: false }]));
-SIN_SEL.push('video', 'encima', 'stickers');
+SIN_SEL.push('video', 'encima', 'stickers', 'leer', 'subs');
 function buscador(k, ayuda, archivo, boton, nota) {
   const s = YT[k], musica = k === 'musica', propio = `<button class="btn ${musica ? 'b' : ''}" style="width:100%;margin-top:10px" data-a="${archivo}">${boton}</button>`;
   return `${musica ? '' : `${propio}<p class="l">${nota}</p>`}<form id="fm" style="display:flex;gap:8px;padding-top:6px"><input class="t" id="mus" type="search" enterkeyhint="search" maxlength="200" placeholder="${ayuda}" aria-label="Buscar en YouTube" value="${esc(s.q)}"><button class="btn b" ${s.va ? 'disabled' : ''}>Buscar</button></form>${s.va ? '<p class="l">Buscando…</p>' : s.l ? s.l.map((c, i) => (musica ? `<div class="can" data-oye="${c.id}"><button class="ib" data-a="oye" data-v="${i}"></button><button class="eli" data-a="yt" data-v="${i}" aria-label="Usar ${esc(c.titulo)}">` : `<button class="can" data-a="yt" data-v="${i}"><img src="api/mini/${c.id}" alt="" loading="lazy">`) + `<span><b>${esc(c.titulo)}</b><small>${esc(c.autor)} · ${Math.floor(c.dur / 60)}:${String(c.dur % 60).padStart(2, '0')}</small></span>${ic('mas')}</button>${musica ? '<input type="range" min="0" step="0.1" value="0" aria-label="Punto de la canción" hidden></div>' : ''}`).join('') || '<p class="l">No encontré nada. Prueba con otras palabras.</p>' : musica ? `<p class="l">${nota}</p>` : ''}${musica ? propio : ''}`;
@@ -515,16 +521,61 @@ async function ponerSticker(n) {
   try { const { id } = await api('api/sticker', { donde, codigo: p.codigo, n }); MED[id] = { id, nombre: p.nombre, estado: 'preparando' }; carga(); await listo(id); meter(id, 'sticker', null, x0); decir('Sticker puesto. Muévelo con el dedo y estira su barra para que dure más.'); } catch (e) { falla(e); }
 }
 document.addEventListener('error', e => { if (e.target.matches?.('.stks img')) e.target.parentElement.hidden = true; }, true);
+/* ---- Voces: escriben y un personaje lo dice ---- */
+const VO = { v: '', e: '', txt: '', va: false };
+function hojaVoces() {
+  const l = INFO.voces || []; if (!l.length) return '<p class="l">Ahora mismo no hay voces disponibles.</p>'; if (!l.some(x => x.v === VO.v)) VO.v = l[0].v;
+  const chip = (k, v, n) => `<button data-a="voz1" data-k="${k}" data-v="${v}" class="${VO[k] === v ? 'on' : ''}">${esc(n)}</button>`;
+  return `<form id="fvo"><textarea class="t" id="vtx" maxlength="500" placeholder="¿Qué quieres que diga?" aria-label="Qué quieres que diga">${esc(VO.txt)}</textarea><p class="l">Quién lo dice</p><div class="op">${l.map(x => chip('v', x.v, x.n)).join('')}</div>${VO.v === 'loquendo' ? '' : `<p class="l">Cómo lo dice</p><div class="op">${[['', 'Automático'], ['normal', 'Normal'], ['feliz', 'Feliz'], ['triste', 'Triste'], ['sorprendida', 'Sorpresa'], ['asustada', 'Susto'], ['enojada', 'Enojo']].map(([v, n]) => chip('e', v, n)).join('')}</div>`}<button class="btn" style="width:100%;margin-top:10px" ${VO.va ? 'disabled' : ''}>${VO.va ? 'Grabando la voz…' : 'Crear la voz'}</button></form><p class="l">Sonará desde donde está la aguja (${reloj(t)}).</p>`;
+}
+async function crearVoz() {
+  VO.txt = $('vtx').value; if (!VO.txt.trim() || VO.va) return; const x0 = t; VO.va = true; abrirHoja('leer'); const quien = INFO.voces.find(x => x.v === VO.v).n;
+  try { const { id } = await api('api/voz', { voz: VO.v, texto: VO.txt, emocion: VO.v === 'loquendo' ? 'normal' : VO.e }); MED[id] = { id, nombre: quien, estado: 'preparando' }; carga(); await listo(id); VO.va = false; VO.txt = ''; meter(id, 'audio', null, x0); const o = obj(); if (o?.m === id) { o.fin = MED[id].dur; hecho(); verTramo(o.t0, Math.min(Ti.total, o.t0 + o.fin)); } decir(`${quien} ya está en tu video`); } catch (e) { falla(e); } VO.va = false; if (hojaActual === 'leer') abrirHoja('leer');
+}
+/* ---- Subtítulos ---- */
+const SB = { que: '', va: false, ver: 'estilo' }; let muestraT = null;
+const MUESTRA = { t0: 0, t1: 2.3, p: ['Así', 'se', 'ven'].map((w, i) => ({ w, a: i * 0.5, b: i * 0.5 + 0.42 })) };
+function hojaSubs() {
+  const s = P.subs, chip = (a, v, n, on) => `<button data-a="${a}" data-v="${v}" class="${on ? 'on' : ''}">${n}</button>`, suena = l => l.some(x => MED[x.m]?.audio && !x.mudo), qv = suena(P.clips) || suena(P.capas), qs = suena(P.audios);
+  if (SB.va) return '<p class="l">Escuchando tu video y escribiendo lo que dicen…</p><div class="pr"><i class="anda"></i></div><p class="l">Suele tardar menos de un minuto. No cierres la página.</p>';
+  if (!s) {
+    if (!SB.que || (SB.que === 'videos' && !qv) || (SB.que === 'sonidos' && !qs)) SB.que = qv ? 'videos' : qs ? 'sonidos' : 'todo';
+    return `${INFO.oye ? `<p class="l">Qué escucho</p><div class="op">${qv ? chip('subque', 'videos', 'Los videos', SB.que === 'videos') : ''}${qs ? chip('subque', 'sonidos', 'La voz o música que añadí', SB.que === 'sonidos') : ''}${qv && qs ? chip('subque', 'todo', 'Todo', SB.que === 'todo') : ''}${!qv && !qs ? '<p>Tu video no tiene sonido.</p>' : ''}</div><button class="btn" style="width:100%" data-a="subcrear" ${qv || qs ? '' : 'disabled'}>Crear subtítulos</button><p class="l">Termina antes de cortar y mover los clips: los subtítulos no se mueven con ellos. El sonido se envía a Fish Audio, el servicio de voces del bot, para escribirlo.</p>` : ''}<button class="btn b" style="width:100%;margin-top:6px" data-a="subnueva">Escribirlos yo</button>`;
+  }
+  const tabs = `<div class="op">${[['estilo', 'Estilo'], ['texto', 'Textos'], ['ajustes', 'Ajustes']].map(([v, n]) => chip('subver', v, n, SB.ver === v)).join('')}</div>`, e = Subs.aspecto(s);
+  if (SB.ver === 'estilo') return `${tabs}<div class="ests">${Object.entries(Subs.ESTILOS).map(([k, x]) => `<button data-a="subest" data-v="${k}" class="${k === s.estilo ? 'on' : ''}"><canvas width="220" height="110" data-est="${k}"></canvas><span>${x.n}</span></button>`).join('')}</div>`;
+  if (SB.ver === 'texto') return `${tabs}<p class="l">Corrige lo que haga falta. Toca el tiempo para verlo.</p>${s.frases.map((f, i) => `<div class="fr"><button data-a="subir" data-v="${i}" aria-label="Ver la frase">${reloj(f.t0)}</button><input class="t" data-fr="${i}" maxlength="300" value="${esc(Subs.texto(f))}" aria-label="Frase ${i + 1}"><button class="ib" data-a="subquita" data-v="${i}" aria-label="Quitar la frase">${ic('basura')}</button></div>`).join('')}<button class="btn b" style="width:100%;margin-top:10px" data-a="subnueva">Añadir una frase en ${reloj(t)}</button>`;
+  return `${tabs}${des('Tamaño', '#subs.tam', 0.03, 0.2, 0.001, s.tam)}${des('Más arriba o más abajo', '#subs.y', -0.46, 0.46, 0.005, s.y, 'alto')}<p class="l">Palabras juntas</p>${ops('#subs.largo', Object.entries(Subs.LARGOS), s.largo)}<p class="l">Color de las letras</p>${col('#subs.color', e.c)}<p class="l">Color que resalta</p>${col('#subs.activo', e.a)}${s.color || s.activo ? '<button class="btn b" data-a="subcol">Volver a los colores del estilo</button>' : ''}${sw('Todo en mayúsculas', '#subs.mayus', s.mayus)}<p class="l">Letra</p><div class="op"><button data-op="#subs.fuente" data-v="" class="${s.fuente ? '' : 'on'}">La del estilo</button>${FUENTES.map(f => `<button data-op="#subs.fuente" data-v="${f}" class="${f === s.fuente ? 'on' : ''}" style="font-family:'${f}';font-weight:${PESO[f] || 400}">${f}</button>`).join('')}</div><div class="acts">${INFO.oye ? '<button class="btn b" data-a="subotra">Crearlos otra vez</button>' : ''}<button class="btn b" data-a="subfuera">Quitar los subtítulos</button></div>`;
+}
+// Los botones de estilo se mueven de verdad
+function moverMuestras() {
+  clearInterval(muestraT); const l = [...document.querySelectorAll('[data-est]')]; if (!l.length) return; for (const f of Subs.LETRAS) document.fonts.load(`${PESO[f] || 400} 30px "${f}"`, 'Así').catch(() => {});
+  const fs = Object.fromEntries(l.map(c => [c.dataset.est, { ...Subs.nuevos([{ ...MUESTRA }]), estilo: c.dataset.est, tam: 0.15, y: 0 }]));
+  muestraT = setInterval(() => { if (!l[0].isConnected) return clearInterval(muestraT); if (anda) return; const tt = performance.now() / 1000 % 2.7, v = $('hoja').getBoundingClientRect(); for (const c of l) { const r = c.getBoundingClientRect(); if (r.bottom < v.top || r.top > v.bottom) continue; const x = c.getContext('2d'); x.clearRect(0, 0, 220, 110); Subs.dibujar(x, fs[c.dataset.est], 220, 110, Math.min(tt, 2.1)); } }, 50);
+}
+async function crearSubs() {
+  if (SB.va) return; SB.va = true; abrirHoja('subs'); const antes = P.subs;
+  try {
+    const { id } = await api('api/subs', { proyecto: P, que: SB.que }); let r; do { await dormir(1000); r = await api('api/subs-ver', { id }); } while (r.estado === 'haciendo' && vivo); if (r.estado !== 'listo') throw Error(r.error || 'No se pudieron crear los subtítulos.');
+    const s = antes ? { ...antes } : Subs.nuevos(); s.frases = Subs.agrupar(r.palabras, s.largo); P.subs = s; SB.ver = 'estilo'; hecho(); irA(s.frases[0].t0 + 0.3); decir('Subtítulos listos. Elige un estilo y revisa los textos.');
+  } catch (e) { falla(e); } SB.va = false; if (hojaActual === 'subs') abrirHoja('subs');
+}
+function frase(i) { SB.ver = 'texto'; elegir(null); irA(P.subs.frases[i].t0 + 0.05); abrirHoja('subs'); const e = document.querySelector(`[data-fr="${i}"]`); e?.scrollIntoView({ block: 'center' }); }
+function nuevaFrase() {
+  const s = P.subs ||= { ...Subs.nuevos(), largo: 5 }, l = s.frases; if (l.some(f => t >= f.t0 && t < f.t1)) { if (!l.length) P.subs = null; return decir('Ahí ya hay una frase. Mueve la aguja a un hueco.'); }
+  const sig = l.find(f => f.t0 > t), t0 = Math.min(t, Math.max(0, Ti.total - 0.5)), t1 = Math.min(t0 + 2.5, sig?.t0 ?? Infinity, Math.max(Ti.total, t0 + 0.5)); if (t1 - t0 < 0.2) { if (!l.length) P.subs = null; return decir('Ahí no cabe otra frase.'); } const f = { t0, t1, p: Subs.repartir('Escribe aquí', t0, t1 - 0.2) }; l.push(f); l.sort((a, b) => a.t0 - b.t0); hecho(); frase(l.indexOf(f)); document.querySelector(`[data-fr="${l.indexOf(f)}"]`)?.select();
+}
 let largoParte = 0;
 function abrirHoja(n) {
-  const o = obj(), h = HOJAS[n]; if ((n === 'encima' || n === 'stickers') && !P.clips.length) return decir('Primero añade un video o una foto de base.'); if (!h || (!o && !SIN_SEL.includes(n))) return cerrarHoja(); if (n !== 'musica') callar(); const misma = hojaActual === n, alto = misma ? $('hc').scrollTop : 0, iat = $('iat')?.value; hojaActual = n;
-  $('hoja').hidden = false; $('hoja').innerHTML = `<div><h2>${h[0]}</h2><button class="ib" data-a="cerrarhoja" aria-label="Listo">${ic('ok')}</button></div><div id="hc">${h[1](o)}</div>`; $('hc').scrollTop = alto; if (n === 'musica') pintarOye(); if (iat && $('iat')) $('iat').value = iat; if (n === 'filtro') minis(o); if (n === 'texto' && !misma) { const e = $('tx'); e.focus(); e.select(); }
+  const o = obj(), h = HOJAS[n]; if (['encima', 'stickers', 'leer', 'subs'].includes(n) && !P.clips.length) return decir('Primero añade un video o una foto de base.'); if (!h || (!o && !SIN_SEL.includes(n))) return cerrarHoja(); if (n !== 'musica') callar(); const misma = hojaActual === n, alto = misma ? $('hc').scrollTop : 0, iat = $('iat')?.value; hojaActual = n;
+  $('hoja').hidden = false; $('hoja').innerHTML = `<div><h2>${h[0]}</h2><button class="ib" data-a="cerrarhoja" aria-label="Listo">${ic('ok')}</button></div><div id="hc">${h[1](o)}</div>`; $('hc').scrollTop = alto; if (n === 'musica') pintarOye(); if (n === 'subs') moverMuestras(); if (iat && $('iat')) $('iat').value = iat; if (n === 'filtro') minis(o); if (n === 'texto' && !misma) { const e = $('tx'); e.focus(); e.select(); }
 }
 function cerrarHoja() { callar(); hojaActual = null; if ($('hoja')) { $('hoja').hidden = true; $('hoja').innerHTML = ''; } }
 function minis(o) { const src = fuente(`${sel.k === 'clip' ? 'c' : 'k'}${o.id}`, o); if (!src || !gl) return; const a = src.videoWidth || src.naturalWidth || src.width, b = src.videoHeight || src.naturalHeight || src.height, l = Math.min(a, b), q = hoja2d(84, 84); q.getContext('2d').drawImage(src, (a - l) / 2, (b - l) / 2, l, l, 0, 0, 84, 84); for (const c of document.querySelectorAll('[data-mini]')) c.getContext('2d').drawImage(gl(q, { filtro: c.dataset.mini, aj: {} }, 84, 84, 0), 0, 0); }
 
 // Cambios que hacen las hojas. "#x" es del proyecto y "@x" es de lugar (respeta los puntos de animación).
 function cambiar(r, v) {
+  if (r === '#subs.largo') { P.subs.largo = +v; P.subs.frases = Subs.agrupar(P.subs.frases.flatMap(f => f.p), +v); return; }
   const o = obj(); if (r[0] === '#') return pon(P, r.slice(1), v); if (!o) return; if (r === '@parte' || r === '@largo') {
     const d = MED[o.m].dur; if (r === '@parte') { o.ini = Math.min(v, d - 0.3); o.fin = Math.min(d, o.ini + largoParte); } else { largoParte = v; o.fin = Math.min(d, o.ini + v); if (o.fin - o.ini < v - 0.05) o.ini = Math.max(0, o.fin - v); }
     const otro = document.querySelector(r === '@parte' ? '[data-p="@largo"]' : '[data-p="@parte"]'), n = r === '@parte' ? o.fin - o.ini : o.ini; if (otro) { otro.value = n; otro.previousElementSibling.textContent = FMT.min(n); }
@@ -551,6 +602,7 @@ async function derivar(que) { const o = obj(), id = o.id; decir(que === 'inverti
 
 const A = {
   video: () => pedirArchivos('clip', 'video/*,image/*'), audio: () => pedirArchivos('audio', 'audio/*,video/*'), encima: () => (P.clips.length ? pedirArchivos('capa', 'video/*,image/*') : decir('Primero añade un video o una foto de base.')), subirarch: () => pedirArchivos('archivo', 'video/*,image/*,audio/*'), cambiar: () => pedirArchivos({ cambia: { ...sel } }, sel.k === 'audio' ? 'audio/*,video/*' : 'video/*,image/*', false),
+  voz1: d => { VO.txt = $('vtx').value; VO[d.k] = d.v; abrirHoja('leer'); }, frase: d => { pausar(); frase(+d.i); }, subque: d => { SB.que = d.v; abrirHoja('subs'); }, subcrear: () => crearSubs(), subnueva: () => nuevaFrase(), subver: d => { SB.ver = d.v; abrirHoja('subs'); $('hc').scrollTop = 0; }, subest: d => { P.subs.estilo = d.v; hecho(); abrirHoja('subs'); if (!anda) { const f = P.subs.frases[Math.max(0, Subs.cual(P.subs, t))]; verTramo(f.t0, Math.min(Ti.total, f.t1 + 1)); } }, subir: d => { const f = P.subs.frases[+d.v]; verTramo(f.t0, f.t1); }, subquita: d => { P.subs.frases.splice(+d.v, 1); if (!P.subs.frases.length) P.subs = null; hecho(); abrirHoja('subs'); }, subcol: () => { P.subs.color = P.subs.activo = ''; hecho(); abrirHoja('subs'); }, subotra: () => modal('<h2>¿Crear los subtítulos otra vez?</h2><p>Se pierden las correcciones que hiciste en los textos. El estilo se queda.</p><div class="acts"><button class="btn" data-m="si">Crearlos otra vez</button></div>', v => { if (v === 'si') crearSubs(); }), subfuera: () => { P.subs = null; hecho(); abrirHoja('subs'); decir('Subtítulos quitados. Puedes deshacer.'); },
   stdonde: d => { ST.donde = d.v; verStickers(true); }, stpack: d => abrirPack(+d.v), stponer: d => ponerSticker(+d.v), stvolver: () => { const s = ST[ST.donde]; s.pack = null; verStickers(); $('hc').scrollTop = s.alto || 0; },
   oye: d => escuchar(YT.musica.l[+d.v].id),
   yt: async d => {
@@ -680,15 +732,15 @@ document.addEventListener('click', e => {
   const op = e.target.closest('[data-op]'); if (op) { const v = op.dataset.v; cambiar(op.dataset.op, op.dataset.op === 'vel' ? +v : v); hecho(); abrirHoja(hojaActual); return; } const un = e.target.closest('[data-un]'); if (un) { elegir('clip', un.dataset.un); return abrirHoja('tr'); }
   const b = e.target.closest('[data-a]'); if (b) { if (b.disabled) return; const a = b.dataset.a; if (a.startsWith('h:')) return abrirHoja(a.slice(2)); return A[a](b.dataset, b); } const it = e.target.closest('.it'); if (it) { if (!e.target.closest('.a')) { pausar(); if (sel?.id === it.dataset.id) { if (it.dataset.k === 'capa' && obj()?.tipo === 'texto') abrirHoja('texto'); } else elegir(it.dataset.k, it.dataset.id); } return; } if (e.target.closest('#linea') && sel) elegir(null);
 });
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fm') buscarYT(); if (e.target.id === 'fst') buscarStickers(); });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fm') buscarYT(); if (e.target.id === 'fst') buscarStickers(); if (e.target.id === 'fvo') crearVoz(); });
 document.addEventListener('input', e => { if (e.target.closest('[data-oye]')) OYE.currentTime = +e.target.value; });
 document.addEventListener('input', e => { const p = e.target.dataset?.p; if (!p) return; const c = e.target, v = c.type === 'checkbox' ? c.checked : c.type === 'range' ? +c.value : c.value; cambiar(p, v); if (c.type === 'range') c.previousElementSibling.textContent = FMT[c.dataset.f](v); recalcular(); if (/^(vel|tr|@parte|@largo)/.test(p) || p === 'txt') linea(); pedir(); });
-document.addEventListener('change', e => { const c = e.target; if (c.id === 'elige') { const l = [...c.files]; if (l.length) alElegir(l); return; } if (c.dataset.num) { const o = obj(), m = MED[o.m], v = parseFloat(c.value), n = c.dataset.num; if (Number.isFinite(v)) { const foto = !m || m.tipo === 'imagen'; if (n === 't0') { if (sel.k === 'capa') { const l = o.t1 - o.t0; o.t0 = lim(v, 0, 600); o.t1 = o.t0 + l; } else o.t0 = lim(v, 0, 600); } else if (n === 't1') { o.t1 = Math.max(o.t0 + 0.1, v); if (!foto) { o.t1 = Math.min(o.t1, o.t0 + (m.dur - o.ini) / o.vel); o.fin = o.ini + (o.t1 - o.t0) * o.vel; } } else if (n === 'ini') o.ini = lim(v, 0, o.fin - 0.1); else o.fin = lim(v, o.ini + 0.1, foto ? 600 : m.dur); } hecho(); return abrirHoja(hojaActual); } if (c.dataset.p) { hecho(); if (hojaActual && c.type !== 'range' && c.id !== 'tx') abrirHoja(hojaActual); else if (/^(borde|fondo)$/.test(c.dataset.p)) abrirHoja(hojaActual); } });
+document.addEventListener('change', e => { const c = e.target; if (c.dataset.fr) { const f = P.subs.frases[+c.dataset.fr]; if (c.value.trim()) f.p = Subs.repartir(c.value, f.t0, f.t1, f.p); else c.value = Subs.texto(f); return hecho(); } if (c.id === 'elige') { const l = [...c.files]; if (l.length) alElegir(l); return; } if (c.dataset.num) { const o = obj(), m = MED[o.m], v = parseFloat(c.value), n = c.dataset.num; if (Number.isFinite(v)) { const foto = !m || m.tipo === 'imagen'; if (n === 't0') { if (sel.k === 'capa') { const l = o.t1 - o.t0; o.t0 = lim(v, 0, 600); o.t1 = o.t0 + l; } else o.t0 = lim(v, 0, 600); } else if (n === 't1') { o.t1 = Math.max(o.t0 + 0.1, v); if (!foto) { o.t1 = Math.min(o.t1, o.t0 + (m.dur - o.ini) / o.vel); o.fin = o.ini + (o.t1 - o.t0) * o.vel; } } else if (n === 'ini') o.ini = lim(v, 0, o.fin - 0.1); else o.fin = lim(v, o.ini + 0.1, foto ? 600 : m.dur); } hecho(); return abrirHoja(hojaActual); } if (c.dataset.p) { hecho(); if (hojaActual && c.type !== 'range' && c.id !== 'tx') abrirHoja(hojaActual); else if (/^(borde|fondo)$/.test(c.dataset.p)) abrirHoja(hojaActual); } });
 $('dlg').addEventListener('close', () => { viendo = false; if (final?.estado !== 'listo') E.otra = false; const f = alCerrarDlg; alCerrarDlg = null; f?.(''); $('dlg').innerHTML = ''; });
 document.addEventListener('keydown', e => { if (!vivo || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dlg').open) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (k === ' ' && e.target.tagName !== 'BUTTON') A.ver(); else if (c && k === 'z') (e.shiftKey ? A.re : A.des)(); else if (c && k === 'y') A.re(); else if ((k === 'delete' || k === 'backspace') && sel) borrarSel(); else if (k === 's' && !c && sel) A.dividir(); else if (k === 'arrowleft') irA(t - (e.shiftKey ? 1 : 1 / 30)); else if (k === 'arrowright') irA(t + (e.shiftKey ? 1 : 1 / 30)); else if (k === 'escape') { if (hojaActual) cerrarHoja(); else elegir(null); } else return; e.preventDefault(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (grabando) pararGrabar(); pausar(); } else pedir(); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('llena')) { document.body.classList.remove('llena'); setTimeout(medirVisor, 60); } });
-document.fonts?.addEventListener('loadingdone', () => { letras.clear(); pedir(); }); addEventListener('hashchange', () => { if (location.hash.startsWith('#clave=')) location.reload(); });
+document.fonts?.addEventListener('loadingdone', () => { letras.clear(); Subs.olvidar(); pedir(); }); addEventListener('hashchange', () => { if (location.hash.startsWith('#clave=')) location.reload(); });
 addEventListener('beforeunload', e => { if (vivo && Object.values(MED).some(m => m.estado === 'subiendo')) e.preventDefault(); });
 if (document.documentElement.hasAttribute('data-vivo')) (async () => {
   const c = /^#clave=([0-9a-f]+)$/.exec(location.hash)?.[1]; let entro = false;
