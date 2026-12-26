@@ -112,7 +112,7 @@ const CATEGORIES = [
     ['!monica', 'Texto a nota de voz con la voz de Monica (P Club, distinta de !monika), con las mismas emociones que !teto: !monica (feliz) <texto>'],
     ['!yasuri', 'Texto a nota de voz con la voz de Yasuri, con las mismas emociones que !teto: !yasuri (feliz) <texto>'],
     ['!replace', 'Reemplaza el audio de un vídeo: responde a un vídeo con !replace y luego a un audio (o al revés)'],
-    ['!videoeditor', 'Editor de vídeo por pasos: responde a un vídeo con !videoeditor; usa recortar, velocidad, volumen, insertar, addaudio, mezclar, saturar, ia (lenguaje natural) y luego aplicar'],
+    ['!videoeditor', 'Editor de video completo en una página, cómodo en el móvil: cortar, unir, textos, música, filtros, transiciones, croma, voces y más. Puedes responder a un video, foto o audio, o subirlos ahí. Al final lo descargas, lo envías al grupo o a tu privado (alias: !ve)'],
   ] },
   { key: 'multimedia', title: 'Multimedia y descargas', items: [
     ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). No se guarda; !download save <enlace> lo guarda'],
