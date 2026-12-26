@@ -89,7 +89,14 @@ test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip
   assert.match((await escribir('nadie', { audio: {} })).textos[0], /No encontré ninguna voz/);
   assert.match((await escribir('miku +30', { audio: {} })).textos[0], /-24 a \+24/);
   comando.descargar = async () => Buffer.from('no es audio');
-  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no tiene un audio/);
+  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no pude leer el audio/);
+  comando.descargar = async () => Buffer.alloc(0);
+  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no me dejó descargar/);
+  const mudo = path.join(U.TMP_DIR, 'mudo.mp4');
+  execFileSync(ff.FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=s=64x64:d=1', mudo]);
+  const datos = fs.readFileSync(mudo);
+  comando.descargar = async () => datos;
+  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no tiene sonido/);
   assert.equal(gastos(), 0);
   assert.match((await escribir('voces miku')).textos[0], /Miku Gritona\n\s+\*!jam miku-gritona\*/);
   comando.descargar = async () => TONO;

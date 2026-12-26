@@ -36,13 +36,18 @@ async function descargar({ type, media }) {
   return Buffer.concat(partes);
 }
 
-async function aMp3(datos) {
+async function aMp3(datos, tipo) {
+  if (!datos.length) throw new Jam.ErrorJam('WhatsApp no me dejó descargar ese archivo. Reenvíalo y responde al nuevo');
   const base = path.join(U.TMP_DIR, `jam-${randomBytes(6).toString('hex')}`);
   try {
     fs.writeFileSync(`${base}.in`, datos);
-    await ff.runFFmpeg(['-i', `${base}.in`, '-t', String(MAX_SEGUNDOS), '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', `${base}.mp3`], '-');
+    await ff.runFFmpeg(['-i', `${base}.in`, '-t', String(MAX_SEGUNDOS), '-map', '0:a:0', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', `${base}.mp3`], '-');
     return fs.readFileSync(`${base}.mp3`);
-  } catch { throw new Jam.ErrorJam('ese archivo no tiene un audio que se pueda usar'); }
+  } catch (e) {
+    console.error('[JAM] ffmpeg:', tipo, `${datos.length} bytes`, datos.subarray(0, 12).toString('hex'), e.message);
+    if (/matches no streams|for option 'map'/i.test(e.message)) throw new Jam.ErrorJam(`ese ${tipo === 'video' ? 'video' : 'archivo'} no tiene sonido`);
+    throw new Jam.ErrorJam('no pude leer el audio de ese archivo. Reenvíalo y responde al nuevo');
+  }
   finally { for (const x of ['in', 'mp3']) fs.rmSync(`${base}.${x}`, { force: true }); }
 }
 
@@ -94,7 +99,7 @@ module.exports = {
       const nombre = resto.join(' ');
       const voz = await Jam.elegirVoz(nombre);
       if (!voz) return responder(`🔎 No encontré ninguna voz de "${nombre}" en Jammable. Prueba con *!jam voces <otro nombre>*.`);
-      const mp3 = await aMp3(await module.exports.descargar(citado));
+      const mp3 = await aMp3(await module.exports.descargar(citado), citado.type);
       const corta = Number(citado.media.seconds) > MAX_SEGUNDOS ? ` Es largo, así que uso los primeros ${MAX_SEGUNDOS / 60} minutos.` : '';
       await responder(`🎤 Poniendo la voz de *${voz.name}*. Puede tardar unos minutos…${corta}`);
       const hecho = await Jam.convertir(mp3, voz, { tono });
