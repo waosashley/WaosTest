@@ -5,7 +5,7 @@ const { EdgeTTS } = require('node-edge-tts');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const { hayClave } = require('../lib/fishaudio');
-const { vozFish, aOgg } = require('../lib/voz-fish');
+const { registrar, vozFish, aOgg } = require('../lib/voz-fish');
 
 const VOZ = 'bcdc2d4b044d4a6992d9260ce16715eb'; // "Loquendo", voz pública de fish.audio
 const RESPALDO = 'es-ES-AlvaroNeural'; // voz de Microsoft, si Fish Audio no está
@@ -22,8 +22,10 @@ async function vozRespaldo(texto) {
   }
 }
 
-module.exports = {
+module.exports = registrar({
   name: 'loquendo',
+  nombre: 'Loquendo',
+  origen: 'la voz robótica de los videos viejos de YouTube',
   voz: VOZ,
   public: true,
   run: async ({ sock, groupJid, msg, args, reply }) => {
@@ -44,4 +46,4 @@ module.exports = {
       await reply({ text: `❌ No pude generar el audio. (${e.message || e})` });
     }
   },
-};
+});
