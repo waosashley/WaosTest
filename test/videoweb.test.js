@@ -163,3 +163,46 @@ test('con el enlace cada quien ve solo lo suyo, y el resultado solo va a su grup
     assert.equal((await ana('/api/estado')).s, 401);
   } finally { Tunel.abrirTunel = antes; U.relayPrivadoEnGrupo = relay; U.downloadMediaTo = bajar; Sitio.cerrar(); V.cerrar('111@lid'); V.cerrar('222@lid'); }
 });
+
+test('cada sonido empieza donde se puso, lleve lo que lleve', async () => {
+  const m = V.mesa('sitio');
+  hacer(aqui('mudo.mp4'), '-f', 'lavfi', '-i', 'color=s=64x64:r=30:d=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p');
+  hacer(aqui('largo.mp4'), '-f', 'lavfi', '-i', 'color=s=64x64:r=30:d=4', '-f', 'lavfi', '-i', 'sine=d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p');
+  const [v, s, l] = await Promise.all(['mudo.mp4', 's.mp3', 'largo.mp4'].map(x => poner(m, aqui(x))));
+  const casos = { normal: {}, velocidad: { vel: 1.5 }, lento: { vel: 0.5 }, voz: { voz: 'grave' }, robot: { voz: 'robot' }, ruido: { ruido: true }, baja: { vel: 1.2, bajar: true }, recortado: { m: l, ini: 1.5, fin: 4 } };
+  for (const [n, o] of Object.entries(casos)) for (const capa of n === 'baja' ? [false] : [false, true]) {
+    const x = { m: capa ? l : s, ini: 0, fin: 3, t0: 1.2, t1: 3, ...o };
+    V.exportar(m, { clips: [{ m: v, ini: 0, fin: 3 }], [capa ? 'capas' : 'audios']: [x] }, { corto: 360, tipo: 'audio' });
+    await m.final.lista;
+    const b = execFileSync('ffmpeg', ['-v', 'error', '-i', m.final.ruta, '-ac', '1', '-ar', '8000', '-f', 's16le', '-']);
+    const primero = Array.from({ length: b.length >> 1 }, (_, i) => b.readInt16LE(i * 2)).findIndex(q => Math.abs(q) > 300) / 8000;
+    assert.ok(Math.abs(primero - 1.2) < 0.12, `${n}${capa ? ' en capa' : ''}: suena en ${primero}`);
+  }
+  V.cerrar('sitio');
+});
+
+test('las canciones de YouTube se buscan y se ponen como sonido', async () => {
+  const YouTube = require('../lib/youtube'), antes = YouTube.ytdlpYouTube, pedidos = [], m = V.mesa('musica');
+  YouTube.ytdlpYouTube = async args => {
+    pedidos.push(args);
+    if (args.includes('-J')) return JSON.stringify({ entries: [{ id: 'abcdefghijk', title: 'Una <b>canción', channel: 'Alguien', duration: 200 }, { id: 'abcdefghij2', title: 'Muy larga', duration: 9999 }, { id: 'abcdefghij3', title: 'En vivo', duration: 100, live_status: 'is_live' }, { id: '../../etc', title: 'x', duration: 5 }] });
+    fs.copyFileSync(VIDEO, args[args.indexOf('-o') + 1].replace('%(ext)s', 'webm')); // aunque llegue con imagen, solo se usa el sonido
+    return '';
+  };
+  try {
+    assert.deepEqual(await V.buscarCancion('  una   canción '), [{ id: 'abcdefghijk', titulo: 'Una bcanción', autor: 'Alguien', dur: 200 }]);
+    assert.equal(pedidos[0].at(-1), 'ytsearch12:una canción');
+    await V.buscarCancion('https://youtu.be/abcdefghijk?si=x');
+    assert.equal(pedidos[1].at(-1), 'https://www.youtube.com/watch?v=abcdefghijk');
+    await assert.rejects(V.buscarCancion('http://169.254.169.254/'), /enlace de YouTube/);
+    await assert.rejects(V.buscarCancion(''), /Escribe/);
+    assert.throws(() => V.bajarCancion(m, '--exec=ls', 'x'), /no se puede usar/);
+    const i = V.bajarCancion(m, 'abcdefghijk', 'Mi canción');
+    await m.medios[i].lista;
+    assert.deepEqual([m.medios[i].estado, m.medios[i].tipo, m.medios[i].nombre], ['listo', 'audio', 'Mi canción']);
+    YouTube.ytdlpYouTube = async () => { throw new Error("Sign in to confirm you're not a bot"); };
+    const j = V.bajarCancion(m, 'abcdefghijk', 'x');
+    await m.medios[j].lista;
+    assert.match(m.medios[j].error, /bloqueando/);
+  } finally { YouTube.ytdlpYouTube = antes; V.cerrar('musica'); }
+});
