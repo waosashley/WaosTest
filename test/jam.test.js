@@ -1,0 +1,94 @@
+require('./datos-aislados');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const ff = require('../lib/ffmpeg');
+const U = require('../lib/utils');
+const Jam = require('../lib/jammable');
+const { DATA_DIR } = require('../lib/datos');
+const comando = require('../plugins/jam');
+
+U.activarDuenaPrincipal('100@s.whatsapp.net');
+Jam.opciones.pausaMs = 1;
+delete process.env.JAMMABLE_API_KEY;
+const CLAVE = 'jmb_live_AbCdEf1234567890';
+const DUENA = '100@s.whatsapp.net', GRUPO = '1@g.us';
+const TONO = ff.FFMPEG && execFileSync(ff.FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=1', '-c:a', 'libmp3lame', '-f', 'mp3', 'pipe:1']);
+const VOCES = [{ id: 'm1', name: 'Miku Gritona', url_param: 'miku-gritona' }, { id: 'm2', name: 'Mikú', url_param: 'miku-Ab1' }];
+
+let pedidos, estados;
+const real = global.fetch;
+test.beforeEach(() => {
+  pedidos = []; estados = ['pending', 'processing', 'completed'];
+  comando.descargar = async () => TONO;
+  global.fetch = async (url, o = {}) => {
+    const u = new URL(url), cuerpo = typeof o.body === 'string' ? JSON.parse(o.body) : o.body;
+    pedidos.push({ m: o.method || 'GET', url: String(url), cuerpo, auth: o.headers?.authorization });
+    const si = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
+    if (u.host !== 'www.jammable.com') return new Response(o.method === 'PUT' ? '' : TONO);
+    if (o.headers.authorization !== `Bearer ${CLAVE}`) return si({ error: { message: 'no' } }, 401);
+    const ruta = u.pathname.replace('/api/v1', '');
+    if (ruta === '/credits') return si({ data: { balance: 9.5 } });
+    if (ruta === '/models') return si({ data: /miku/i.test(u.searchParams.get('search')) ? VOCES : [] });
+    if (ruta === '/models/otra-voz') return si({ data: { id: 'o1', name: 'Otra', url_param: 'otra-voz' } });
+    if (ruta === '/uploads') return si({ data: { upload_url: 'https://subida.example/x', headers: { 'Content-Type': 'audio/mpeg' }, audio_url: 'https://audio.example/f.mp3' } }, 201);
+    if (ruta === '/covers') return si({ data: { id: 'c1', status: 'pending' } }, 201);
+    if (ruta === '/covers/c1') return si({ data: { status: estados.shift() || 'completed', output_urls: { audio: 'https://audio.example/r.mp3' } } });
+    return si({ error: { message: 'no existe' } }, 404);
+  };
+});
+test.after(() => { global.fetch = real; });
+
+async function escribir(texto, { chat = GRUPO, de = DUENA, audio } = {}) {
+  const textos = [], enviados = [];
+  const msg = { message: { extendedTextMessage: { text: texto, contextInfo: audio && { quotedMessage: { audioMessage: audio } } } } };
+  await comando.run({ sock: { sendMessage: async (j, c) => enviados.push([j, c]) }, msg, groupJid: chat, senderJid: de, senderPn: de, args: texto.split(' ').filter(Boolean), reply: async c => textos.push(c.text) });
+  return { textos, enviados };
+}
+
+test('la clave: solo por privado, solo la dueña principal, comprobada y sin repetirla', async () => {
+  assert.match((await escribir('miku', { audio: { ptt: true } })).textos[0], /Falta la clave/);
+  assert.match((await escribir(`clave ${CLAVE}`)).textos[0], /Borra ese mensaje/);
+  assert.match((await escribir(`clave ${CLAVE}`, { de: '555@s.whatsapp.net', chat: '555@s.whatsapp.net' })).textos[0], /solo lo usan/);
+  assert.equal(pedidos.length, 0);
+  assert.match((await escribir('clave jmb_live_equivocada123', { chat: DUENA })).textos[0], /no es válida/);
+  assert.equal(Jam.clave(), '');
+  const r = await escribir(`clave ${CLAVE}`, { chat: DUENA });
+  assert.match(r.textos[0], /guardada\. Saldo: \$9\.50/);
+  assert.ok(!r.textos[0].includes(CLAVE));
+  assert.equal(Jam.clave(), CLAVE);
+  assert.equal(fs.statSync(path.join(DATA_DIR, 'jammable.json')).mode & 0o777, 0o600);
+});
+
+test('convierte: la voz con ese nombre exacto, y la nota de voz vuelve como nota de voz', { skip: !ff.FFMPEG }, async () => {
+  const r = await escribir('miku +5', { audio: { ptt: true, seconds: 999 } });
+  assert.match(r.textos[0], /\*Mikú\*[\s\S]*primeros 4 minutos/);
+  assert.deepEqual(pedidos.find(p => p.url.endsWith('/covers')).cuerpo, { voice_model_id: 'm2', audio_url: 'https://audio.example/f.mp3', pitch_semitones: 5 });
+  const [[chat, c]] = r.enviados;
+  assert.deepEqual([chat, c.ptt, c.audio.subarray(0, 4).toString()], [GRUPO, true, 'OggS']);
+  assert.ok(pedidos.filter(p => !p.url.includes('www.jammable.com')).every(p => !p.auth), 'la clave solo va a Jammable');
+  assert.deepEqual(fs.readdirSync(U.TMP_DIR).filter(f => f.startsWith('jam-')), []);
+
+  const cancion = await escribir('otra-voz', { audio: { seconds: 3 } });
+  assert.equal(cancion.enviados[0][1].mimetype, 'audio/mpeg');
+  assert.deepEqual(pedidos.filter(p => p.url.endsWith('/covers')).at(-1).cuerpo.voice_model_id, 'o1');
+});
+
+test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip: !ff.FFMPEG }, async () => {
+  const gastos = () => pedidos.filter(p => p.url.endsWith('/covers')).length;
+  assert.match((await escribir('miku')).textos[0], /Responde a un audio/);
+  assert.match((await escribir('miku', { de: '555@s.whatsapp.net', audio: {} })).textos[0], /solo lo usan/);
+  assert.match((await escribir('nadie', { audio: {} })).textos[0], /No encontré ninguna voz/);
+  assert.match((await escribir('miku +30', { audio: {} })).textos[0], /-24 a \+24/);
+  comando.descargar = async () => Buffer.from('no es audio');
+  assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no tiene un audio/);
+  assert.equal(gastos(), 0);
+  assert.match((await escribir('voces miku')).textos[0], /Miku Gritona\n\s+\*!jam miku-gritona\*/);
+  comando.descargar = async () => TONO;
+  for (let i = 0; i < 4; i++) { // si un fallo dejara el turno ocupado, el cuarto diría que hay cola
+    estados = ['failed'];
+    assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no pudo convertir/);
+  }
+});
