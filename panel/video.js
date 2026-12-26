@@ -32,7 +32,7 @@ const hacerCapa = (tipo, x) => ({ id: nid(), tipo, t0: t, t1: t + 3, ...copia(BA
 
 let tv; const decir = (s, ms) => { if (!s) return; clearTimeout(tv); $('aviso').textContent = s; $('aviso').hidden = false; tv = setTimeout(() => { $('aviso').hidden = true; }, ms || Math.max(2800, s.length * 65)); };
 const OTRO = 'Escribe !videoeditor en WhatsApp para recibir otro enlace.';
-function fin(titulo, texto) { vivo = false; pausar(); if ($('dlg').open) $('dlg').close(); $('todo').innerHTML = `<div class="fin"><span class="cara"></span><h1>${esc(titulo)}</h1><p>${esc(texto)}</p></div>`; fetch('logo', { headers: { 'X-Auto': '1' } }).then(r => (r.ok ? r.blob() : null)).then(b => b && document.documentElement.style.setProperty('--cara', `url(${URL.createObjectURL(b)})`)).catch(() => {}); }
+function fin(titulo, texto) { vivo = false; pausar(); callar(); if ($('dlg').open) $('dlg').close(); $('todo').innerHTML = `<div class="fin"><span class="cara"></span><h1>${esc(titulo)}</h1><p>${esc(texto)}</p></div>`; fetch('logo', { headers: { 'X-Auto': '1' } }).then(r => (r.ok ? r.blob() : null)).then(b => b && document.documentElement.style.setProperty('--cara', `url(${URL.createObjectURL(b)})`)).catch(() => {}); }
 async function api(ruta, datos, { auto, inicio } = {}) {
   const bin = datos instanceof Blob; let r;
   try { r = await fetch(ruta, { method: datos ? 'POST' : 'GET', headers: { ...(datos && { 'Content-Type': bin ? 'application/octet-stream' : 'application/json', 'X-Panel': '1' }), ...(auto && { 'X-Auto': '1' }) }, body: datos ? (bin ? datos : JSON.stringify(datos)) : undefined }); } catch { throw Object.assign(Error('No hay conexión con el bot. Revisa tu internet.'), { red: true }); }
@@ -311,7 +311,7 @@ function paso(ahora) {
 function andar() {
   if (anda || !P.clips.length) return; if (t >= Ti.total - 0.05) t = 0;
   try { ctxA ||= new (window.AudioContext || window.webkitAudioContext)(); ctxA.resume(); } catch {}
-  anda = true; vistaT = null; quieto = 0; ultimo = performance.now(); $('ver').innerHTML = ic('pausa'); $('ver').ariaLabel = 'Pausar'; requestAnimationFrame(paso);
+  callar(); anda = true; vistaT = null; quieto = 0; ultimo = performance.now(); $('ver').innerHTML = ic('pausa'); $('ver').ariaLabel = 'Pausar'; requestAnimationFrame(paso);
 }
 function pausar() { if (!anda) return; anda = false; for (const r of reps.values()) r.e.pause(); if ($('ver')) { $('ver').innerHTML = ic('play'); $('ver').ariaLabel = 'Reproducir'; } pedir(); }
 function irA(x) { t = lim(x, 0, Ti.total); moverLinea(); pedir(); }
@@ -462,18 +462,34 @@ const SIN_SEL = ['formato', 'fondo', 'ia', 'archivos', 'musica']; const YT = Obj
 SIN_SEL.push('video', 'encima');
 function buscador(k, ayuda, archivo, boton, nota) {
   const s = YT[k], musica = k === 'musica', propio = `<button class="btn ${musica ? 'b' : ''}" style="width:100%;margin-top:10px" data-a="${archivo}">${boton}</button>`;
-  return `${musica ? '' : `${propio}<p class="l">${nota}</p>`}<form id="fm" style="display:flex;gap:8px;padding-top:6px"><input class="t" id="mus" type="search" enterkeyhint="search" maxlength="200" placeholder="${ayuda}" aria-label="Buscar en YouTube" value="${esc(s.q)}"><button class="btn b" ${s.va ? 'disabled' : ''}>Buscar</button></form>${s.va ? '<p class="l">Buscando…</p>' : s.l ? s.l.map((c, i) => `<button class="can" data-a="yt" data-v="${i}">${musica ? '' : `<img src="api/mini/${c.id}" alt="" loading="lazy">`}<span><b>${esc(c.titulo)}</b><small>${esc(c.autor)} · ${Math.floor(c.dur / 60)}:${String(c.dur % 60).padStart(2, '0')}</small></span>${ic('mas')}</button>`).join('') || '<p class="l">No encontré nada. Prueba con otras palabras.</p>' : musica ? `<p class="l">${nota}</p>` : ''}${musica ? propio : ''}`;
+  return `${musica ? '' : `${propio}<p class="l">${nota}</p>`}<form id="fm" style="display:flex;gap:8px;padding-top:6px"><input class="t" id="mus" type="search" enterkeyhint="search" maxlength="200" placeholder="${ayuda}" aria-label="Buscar en YouTube" value="${esc(s.q)}"><button class="btn b" ${s.va ? 'disabled' : ''}>Buscar</button></form>${s.va ? '<p class="l">Buscando…</p>' : s.l ? s.l.map((c, i) => (musica ? `<div class="can" data-oye="${c.id}"><button class="ib" data-a="oye" data-v="${i}"></button><button class="eli" data-a="yt" data-v="${i}" aria-label="Usar ${esc(c.titulo)}">` : `<button class="can" data-a="yt" data-v="${i}"><img src="api/mini/${c.id}" alt="" loading="lazy">`) + `<span><b>${esc(c.titulo)}</b><small>${esc(c.autor)} · ${Math.floor(c.dur / 60)}:${String(c.dur % 60).padStart(2, '0')}</small></span>${ic('mas')}</button>${musica ? '<input type="range" min="0" step="0.1" value="0" aria-label="Punto de la canción" hidden></div>' : ''}`).join('') || '<p class="l">No encontré nada. Prueba con otras palabras.</p>' : musica ? `<p class="l">${nota}</p>` : ''}${musica ? propio : ''}`;
 }
+// Escuchar una canción antes de elegirla
+const OYE = new Audio(); let oyendo = null, oyeCarga = false;
+function pintarOye() {
+  for (const f of document.querySelectorAll('[data-oye]')) {
+    const es = f.dataset.oye === oyendo, b = f.firstElementChild, r = f.lastElementChild; b.innerHTML = es && oyeCarga ? '<i class="espera"></i>' : ic(es ? 'pausa' : 'play'); b.ariaLabel = es ? (oyeCarga ? 'Cargando' : 'Parar') : 'Escuchar';
+    r.hidden = !es || oyeCarga; if (es && !oyeCarga) { r.max = OYE.duration || 1; if (!r.matches(':active')) r.value = OYE.currentTime; }
+  }
+}
+function callar() { if (!oyendo) return; oyendo = null; oyeCarga = false; OYE.pause(); OYE.removeAttribute('src'); pintarOye(); }
+async function escuchar(id) {
+  if (oyendo === id) return callar(); callar(); pausar(); oyendo = id; oyeCarga = true; pintarOye();
+  try { await api('api/oir', { id }); if (oyendo !== id) return; OYE.src = `api/oir/${id}`; await OYE.play(); if (oyendo === id) { oyeCarga = false; pintarOye(); } }
+  catch (e) { if (oyendo !== id) return; callar(); if (e.name === 'NotAllowedError') decir('Ya está lista: toca otra vez para escucharla'); else falla(e instanceof DOMException ? Error('No se pudo escuchar. Prueba con otra versión.') : e); }
+}
+OYE.ontimeupdate = OYE.onloadedmetadata = pintarOye; OYE.onended = callar;
+document.addEventListener('visibilitychange', () => { if (document.hidden) callar(); });
 async function buscarYT() {
-  const k = hojaActual, s = YT[k], q = $('mus').value.trim(); if (!s || !q || s.va) return; Object.assign(s, { q, va: true, l: null }); $('mus').blur(); abrirHoja(k);
+  const k = hojaActual, s = YT[k], q = $('mus').value.trim(); if (!s || !q || s.va) return; callar(); Object.assign(s, { q, va: true, l: null }); $('mus').blur(); abrirHoja(k);
   try { s.l = (await api('api/buscar', { texto: q })).videos; } catch (e) { falla(e); } s.va = false; if (hojaActual === k) abrirHoja(k);
 }
 let largoParte = 0;
 function abrirHoja(n) {
-  const o = obj(), h = HOJAS[n]; if (n === 'encima' && !P.clips.length) return decir('Primero añade un video o una foto de base.'); if (!h || (!o && !SIN_SEL.includes(n))) return cerrarHoja(); const misma = hojaActual === n, alto = misma ? $('hc').scrollTop : 0, iat = $('iat')?.value; hojaActual = n;
-  $('hoja').hidden = false; $('hoja').innerHTML = `<div><h2>${h[0]}</h2><button class="ib" data-a="cerrarhoja" aria-label="Listo">${ic('ok')}</button></div><div id="hc">${h[1](o)}</div>`; $('hc').scrollTop = alto; if (iat && $('iat')) $('iat').value = iat; if (n === 'filtro') minis(o); if (n === 'texto' && !misma) { const e = $('tx'); e.focus(); e.select(); }
+  const o = obj(), h = HOJAS[n]; if (n === 'encima' && !P.clips.length) return decir('Primero añade un video o una foto de base.'); if (!h || (!o && !SIN_SEL.includes(n))) return cerrarHoja(); if (n !== 'musica') callar(); const misma = hojaActual === n, alto = misma ? $('hc').scrollTop : 0, iat = $('iat')?.value; hojaActual = n;
+  $('hoja').hidden = false; $('hoja').innerHTML = `<div><h2>${h[0]}</h2><button class="ib" data-a="cerrarhoja" aria-label="Listo">${ic('ok')}</button></div><div id="hc">${h[1](o)}</div>`; $('hc').scrollTop = alto; if (n === 'musica') pintarOye(); if (iat && $('iat')) $('iat').value = iat; if (n === 'filtro') minis(o); if (n === 'texto' && !misma) { const e = $('tx'); e.focus(); e.select(); }
 }
-function cerrarHoja() { hojaActual = null; if ($('hoja')) { $('hoja').hidden = true; $('hoja').innerHTML = ''; } }
+function cerrarHoja() { callar(); hojaActual = null; if ($('hoja')) { $('hoja').hidden = true; $('hoja').innerHTML = ''; } }
 function minis(o) { const src = fuente(`${sel.k === 'clip' ? 'c' : 'k'}${o.id}`, o); if (!src || !gl) return; const a = src.videoWidth || src.naturalWidth, b = src.videoHeight || src.naturalHeight, l = Math.min(a, b), q = hoja2d(84, 84); q.getContext('2d').drawImage(src, (a - l) / 2, (b - l) / 2, l, l, 0, 0, 84, 84); for (const c of document.querySelectorAll('[data-mini]')) c.getContext('2d').drawImage(gl(q, { filtro: c.dataset.mini, aj: {} }, 84, 84, 0), 0, 0); }
 
 // Cambios que hacen las hojas. "#x" es del proyecto y "@x" es de lugar (respeta los puntos de animación).
@@ -504,6 +520,7 @@ async function derivar(que) { const o = obj(), id = o.id; decir(que === 'inverti
 
 const A = {
   video: () => pedirArchivos('clip', 'video/*,image/*'), audio: () => pedirArchivos('audio', 'audio/*,video/*'), encima: () => (P.clips.length ? pedirArchivos('capa', 'video/*,image/*') : decir('Primero añade un video o una foto de base.')), subirarch: () => pedirArchivos('archivo', 'video/*,image/*,audio/*'), cambiar: () => pedirArchivos({ cambia: { ...sel } }, sel.k === 'audio' ? 'audio/*,video/*' : 'video/*,image/*', false),
+  oye: d => escuchar(YT.musica.l[+d.v].id),
   yt: async d => {
     const k = hojaActual, c = YT[k].l[+d.v], x0 = t, que = { musica: 'audio', video: 'clip', encima: 'capa' }[k]; cerrarHoja(); decir(`Bajando «${c.titulo}»… puedes seguir editando`);
     try { const { id } = await api('api/bajar', { id: c.id, nombre: c.titulo, tipo: k === 'musica' ? 'audio' : 'video' }); MED[id] = { id, nombre: c.titulo, estado: 'preparando' }; carga(); await listo(id); meter(id, que, null, x0); decir(`${k === 'musica' ? 'Canción puesta' : 'Video puesto'}. En «Parte» eliges qué trozo se usa.`); } catch (e) { falla(e); }
@@ -623,6 +640,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (b) { if (b.disabled) return; const a = b.dataset.a; if (a.startsWith('h:')) return abrirHoja(a.slice(2)); return A[a](b.dataset, b); } const it = e.target.closest('.it'); if (it) { if (!e.target.closest('.a')) { pausar(); if (sel?.id === it.dataset.id) { if (it.dataset.k === 'capa' && obj()?.tipo === 'texto') abrirHoja('texto'); } else elegir(it.dataset.k, it.dataset.id); } return; } if (e.target.closest('#linea') && sel) elegir(null);
 });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fm') buscarYT(); });
+document.addEventListener('input', e => { if (e.target.closest('[data-oye]')) OYE.currentTime = +e.target.value; });
 document.addEventListener('input', e => { const p = e.target.dataset?.p; if (!p) return; const c = e.target, v = c.type === 'checkbox' ? c.checked : c.type === 'range' ? +c.value : c.value; cambiar(p, v); if (c.type === 'range') c.previousElementSibling.textContent = FMT[c.dataset.f](v); recalcular(); if (/^(vel|tr|@parte|@largo)/.test(p) || p === 'txt') linea(); pedir(); });
 document.addEventListener('change', e => { const c = e.target; if (c.id === 'elige') { const l = [...c.files]; if (l.length) alElegir(l); return; } if (c.dataset.num) { const o = obj(), m = MED[o.m], v = parseFloat(c.value), n = c.dataset.num; if (Number.isFinite(v)) { const foto = !m || m.tipo === 'imagen'; if (n === 't0') { if (sel.k === 'capa') { const l = o.t1 - o.t0; o.t0 = lim(v, 0, 600); o.t1 = o.t0 + l; } else o.t0 = lim(v, 0, 600); } else if (n === 't1') { o.t1 = Math.max(o.t0 + 0.1, v); if (!foto) { o.t1 = Math.min(o.t1, o.t0 + (m.dur - o.ini) / o.vel); o.fin = o.ini + (o.t1 - o.t0) * o.vel; } } else if (n === 'ini') o.ini = lim(v, 0, o.fin - 0.1); else o.fin = lim(v, o.ini + 0.1, foto ? 600 : m.dur); } hecho(); return abrirHoja(hojaActual); } if (c.dataset.p) { hecho(); if (hojaActual && c.type !== 'range' && c.id !== 'tx') abrirHoja(hojaActual); else if (/^(borde|fondo)$/.test(c.dataset.p)) abrirHoja(hojaActual); } });
 $('dlg').addEventListener('close', () => { viendo = false; if (final?.estado !== 'listo') E.otra = false; const f = alCerrarDlg; alCerrarDlg = null; f?.(''); $('dlg').innerHTML = ''; });

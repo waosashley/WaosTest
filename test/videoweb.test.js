@@ -200,6 +200,15 @@ test('las canciones de YouTube se buscan y se ponen como sonido', async () => {
     const i = V.bajarYouTube(m, 'abcdefghijk', 'Mi canción');
     await m.medios[i].lista;
     assert.deepEqual([m.medios[i].estado, m.medios[i].tipo, m.medios[i].nombre], ['listo', 'audio', 'Mi canción']);
+    // Escuchar antes de elegir: se baja una vez y luego se aprovecha
+    const van = pedidos.length, [p] = await Promise.all([V.previa(m, 'abcdefghij9'), V.previa(m, 'abcdefghij9')]);
+    assert.ok(fs.existsSync(p.ruta));
+    const u = V.bajarYouTube(m, 'abcdefghij9', 'Oída');
+    await m.medios[u].lista;
+    assert.deepEqual([m.medios[u].estado, m.medios[u].tipo, pedidos.length], ['listo', 'audio', van + 1]);
+    await assert.rejects(V.previa(m, '../../../etc'), /no se puede/);
+    for (let n = 0; n < 8; n++) await V.previa(m, `otracancio${n}`);
+    assert.ok(m.previas.size <= 6 && !fs.existsSync(p.ruta) && m.medios[u].estado === 'listo');
     const k = V.bajarYouTube(m, 'abcdefghijk', 'Mi video', 'video');
     await m.medios[k].lista;
     assert.deepEqual([m.medios[k].estado, m.medios[k].tipo], ['listo', 'video']);
