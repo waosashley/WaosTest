@@ -125,14 +125,17 @@
   }
 
   const par = n => Math.max(2, Math.round(n / 2) * 2);
+  // Tamaño de lo que se ve de un archivo: entero, o el trozo que se recortó. rec: { x, y, w, h } en fracciones del original.
+  const lados = (o, m) => { const a = m?.ancho || 1, b = m?.alto || 1; return o?.rec ? { ancho: a * o.rec.w, alto: b * o.rec.h } : { ancho: a, alto: b }; };
   function medidas(p, medios, corto) {
-    const m = medios[p.clips[0]?.m];
-    const r = Math.min(3, Math.max(1 / 3, FORMATOS[p.formato] || (m?.ancho && m.alto ? m.ancho / m.alto : 9 / 16)));
+    const o = p.clips[0], q = medios[o?.m], m = q?.ancho && q.alto ? lados(o, q) : null;
+    if (m && o.rec && Math.abs(Math.round(o.ang / 90)) % 2) [m.ancho, m.alto] = [m.alto, m.ancho]; // recortado y girado: la forma que se ve
+    const r = Math.min(3, Math.max(1 / 3, FORMATOS[p.formato] || (m ? m.ancho / m.alto : 9 / 16)));
     return r >= 1 ? { W: par(corto * r), H: par(corto) } : { W: par(corto), H: par(corto / r) };
   }
   // Tamaño del clip dentro del cuadro con zoom 1
   function encajar(c, m, W, H) {
-    const a = m.ancho || 1, b = m.alto || 1, lado = Math.abs(Math.round(c.ang / 90)) % 2 === 1;
+    const { ancho: a, alto: b } = lados(c, m), lado = Math.abs(Math.round(c.ang / 90)) % 2 === 1;
     const [ra, rb] = lado ? [b, a] : [a, b], e = (c.enc === 'llenar' ? Math.max : Math.min)(W / ra, H / rb);
     return { w: a * e, h: b * e };
   }
@@ -153,7 +156,8 @@
       return { ini, fin: n(o.fin, ini + 0.1, Math.max(ini + 0.1, tope), Math.max(ini + 0.1, m.tipo === 'imagen' ? 3 : tope)) };
     };
     const sonido = o => ({ vol: n(o.vol, 0, 3, 1), mudo: !!o.mudo, voz: uno(o.voz, VOCES), ruido: !!o.ruido, fe: n(o.fe, 0, 10, 0), fs: n(o.fs, 0, 10, 0) });
-    const imagen = o => ({ aj: grupo(o.aj, AJUSTES), fx: grupo(o.fx, EFECTOS), filtro: uno(o.filtro, FILTROS), eh: !!o.eh, ev: !!o.ev });
+    const imagen = o => ({ aj: grupo(o.aj, AJUSTES), fx: grupo(o.fx, EFECTOS), filtro: uno(o.filtro, FILTROS), eh: !!o.eh, ev: !!o.ev, rec: recorte(o) });
+    const recorte = o => { const q = o.rec; if (!q || typeof q !== 'object') return null; const w = n(q.w, 0.05, 1, 1), h = n(q.h, 0.05, 1, 1); return w > 0.995 && h > 0.995 ? null : { x: n(q.x, 0, 1 - w, 0), y: n(q.y, 0, 1 - h, 0), w, h }; };
     const lugar = (o, zMax) => ({ x: n(o.x, -2, 2, 0), y: n(o.y, -2, 2, 0), z: n(o.z, 0.02, zMax, 1), ang: n(o.ang, -3600, 3600, 0), kf: claves(o.kf, zMax) });
     const clips = lista(p.clips, MAX.clips).flatMap(c => {
       const m = medio(c.m);
@@ -179,5 +183,5 @@
     return { formato: Object.hasOwn(FORMATOS, p.formato) ? p.formato : 'original', fondo: { tipo: p.fondo?.tipo === 'color' ? 'color' : 'borroso', color: color(p.fondo?.color, '#000000') }, nivelar: !!p.nivelar, clips, capas, audios, total };
   }
 
-  return { FPS, MAX, FORMATOS, CALIDADES, TRANSICIONES, FILTROS, VOCES, MOVIMIENTOS, ENTRADAS, BUCLES, AJUSTES, EFECTOS, estado, opacidad, mayorZ, matriz, tiempos, medidas, encajar, limpiar, tiempoAnim };
+  return { FPS, MAX, FORMATOS, CALIDADES, TRANSICIONES, FILTROS, VOCES, MOVIMIENTOS, ENTRADAS, BUCLES, AJUSTES, EFECTOS, estado, opacidad, mayorZ, matriz, tiempos, medidas, lados, encajar, limpiar, tiempoAnim };
 });

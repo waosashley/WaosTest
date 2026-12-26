@@ -331,3 +331,23 @@ test('subtítulos automáticos y voces: se oye el video montado, y salen dibujad
     V.exportar(m, p, { corto: 360 }); V.cancelar(m); await m.final.lista; assert.equal(m.final.estado, 'cancelado');
   } finally { V.cerrar('subs'); }
 });
+
+test('recortar la imagen: se comprueba, cambia la forma y sale el trozo elegido', async () => {
+  const Mo = require('../panel/video-modelo'), medios = { a: { tipo: 'imagen', ancho: 400, alto: 200 } }, con = (rec, x = {}) => Mo.limpiar({ clips: [{ m: 'a', ini: 0, fin: 1, rec, ...x }] }, medios);
+  assert.equal(con(null).clips[0].rec, null); assert.equal(con({ x: 0, y: 0, w: 1, h: 1 }).clips[0].rec, null); assert.equal(con('x').clips[0].rec, null);
+  assert.deepEqual(con({ x: 9, y: -1, w: 0.5, h: '1;x' }).clips[0].rec, { x: 0.5, y: 0, w: 0.5, h: 1 });
+  assert.deepEqual(Mo.medidas(con({ x: 0.5, y: 0, w: 0.5, h: 1 }), medios, 360), { W: 360, H: 360 });
+  assert.deepEqual(Mo.medidas(con({ x: 0, y: 0, w: 1, h: 0.5 }, { ang: 90 }), medios, 360), { W: 360, H: 1080 }, 'girado');
+  const m = V.mesa('rec');
+  try {
+    // Cuatro cuartos de distinto gris: 0, 80, 160 y 240
+    hacer(aqui('cuartos.png'), '-f', 'lavfi', '-i', "color=black:s=400x200,format=gray,geq=lum='80*gte(X,200)+160*gte(Y,100)'", '-frames:v', '1');
+    const v = await poner(m, aqui('cuartos.png'));
+    const luz = async p => { V.exportar(m, p, { corto: 360 }); await m.final.lista; assert.equal(m.final.estado, 'listo'); return execFileSync('ffmpeg', ['-v', 'error', '-i', m.final.ruta, '-frames:v', '1', '-vf', 'scale=2:2:flags=area:out_range=pc,format=gray', '-f', 'rawvideo', '-']); };
+    const clip = { m: v, ini: 0, fin: 0.5, rec: { x: 0.5, y: 0, w: 0.5, h: 0.5 } };
+    for (const l of await luz({ clips: [clip] })) assert.ok(Math.abs(l - 80) < 12, `clip ${l}`);
+    // Encima, recortado y con giro
+    const l = await luz({ clips: [{ ...clip, rec: null }], capas: [{ tipo: 'medio', m: v, ini: 0, fin: 1, t0: 0, t1: 1, z: 1, ang: 180, rec: { x: 0, y: 0.5, w: 1, h: 0.5 } }] });
+    assert.ok(l.every(x => x > 60), [...l].join());
+  } finally { V.cerrar('rec'); }
+});
