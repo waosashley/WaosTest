@@ -1,37 +1,27 @@
-const fs = require('fs');
-const path = require('path');
-const { createHash } = require('crypto');
-const sharp = require('sharp');
 const U = require('../lib/utils');
-const Caras = require('../lib/caras');
-const { INTERIOR } = require('../lib/stickerdibujo');
+const Sitio = require('../lib/encuestaimg-sitio');
 
-// PRUEBA: encuesta con una foto por opción, como las de los canales. No está confirmado que WhatsApp las muestre en grupos.
-const OPCIONES = [['Saori', 'saoriglobo.png'], ['Cloe', 'cloe.png'], ['Kenia', 'keniaglobo.png'], ['Punky', 'punkyglobo.png']];
-
-async function foto(archivo) {
-  const cara = await Caras.recortar(fs.readFileSync(path.join(U.PLANTILLAS_DIR, archivo)), INTERIOR);
-  return sharp(cara).jpeg({ quality: 85 }).toBuffer();
-}
-
+// Encuestas con foto en cada opción. Se arman en una página para no llenar el grupo ni dar pistas antes de tiempo.
 module.exports = {
   name: 'encuestaimg',
+  aliases: ['encuestaimagen'],
+  public: true, // el permiso de verdad se mira aquí y en cada envío
   segundoPlano: true,
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
-    if (!U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 !encuestaimg está en pruebas: solo para la dueña y los owners.' });
-    if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !encuestaimg solo funciona en grupos.' });
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, reply, subbot }) => {
+    const responder = texto => reply({ text: U.aPrefijo(texto) });
+    if (!groupJid?.endsWith('@g.us')) return responder('ℹ️ Escribe *!encuestaimg* en uno de tus grupos.');
+    if (subbot) return responder('⚠️ Las encuestas con imágenes solo funcionan en grupos donde está el bot principal.');
     try {
-      const fotos = await Promise.all(OPCIONES.map(([, archivo]) => foto(archivo)));
-      const encuesta = await sock.sendMessage(groupJid, { poll: {
-        name: args.join(' ').trim().slice(0, 200) || '¿Quién es tu favorita?', values: OPCIONES.map(([nombre]) => nombre), selectableCount: 1,
-        contentType: 'IMAGE', optionImageHashes: fotos.map(f => createHash('sha256').update(f).digest()), // con esto WhatsApp une cada foto a su opción
-      } }, { quoted: msg });
-      for (const [i, image] of fotos.entries()) {
-        await sock.sendMessage(groupJid, { image, mimetype: 'image/jpeg', caption: OPCIONES[i][0], association: { type: 'MEDIA_POLL', parent: encuesta.key } });
-      }
+      const ids = await Sitio.identificar([senderJid, senderPn], sock);
+      const grupos = ids.length ? await Sitio.destinos(ids) : [];
+      if (!grupos.length) return responder('🔒 Las encuestas con imágenes son para los admins de un grupo donde esté el bot.');
+      if (!Sitio.rapido()) await responder('⏳ Preparando tu página, puede tardar un minuto…');
+      const url = await Sitio.enlace(ids, msg.pushName);
+      // Como !susurro: sale en el grupo, pero solo lo ve quien lo pidió
+      await U.relayPrivadoEnGrupo(sock, groupJid, senderJid, { extendedTextMessage: { text: `🗳️ *Encuesta con imágenes*\nÁrmala aquí y elige a qué grupo va (puedes en ${grupos.length}):\n${url}\n\n⏱️ El enlace caduca en 10 minutos y sirve una sola vez. No lo reenvíes: quien lo abra podría enviar encuestas en tu nombre.\n\n🤫 Este mensaje solo lo puedes ver tú` } });
     } catch (e) {
       console.error('[ENCUESTAIMG]', e.message);
-      await reply({ text: `❌ No pude enviar la encuesta con imágenes. (${e.message})` });
+      return responder('❌ No se pudo abrir la página. Prueba otra vez en un momento.');
     }
   },
 };

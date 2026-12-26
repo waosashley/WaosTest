@@ -3,28 +3,32 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { generateWAMessageContent, proto } = require('@whiskeysockets/baileys');
-const U = require('../lib/utils');
-const plugin = require('../plugins/encuestaimg');
+const sharp = require('sharp');
+const EncuestaImg = require('../lib/encuestaimg');
 
-U.activarDuenaPrincipal('100@s.whatsapp.net');
-const usar = async senderJid => {
-  const enviados = [], textos = [];
-  await plugin.run({ sock: { sendMessage: async (_, c) => { enviados.push(c); return { key: { id: 'enc' } }; } }, msg: {}, groupJid: 'g@g.us', senderJid, args: [], reply: async m => textos.push(m.text) });
-  return { enviados, textos };
-};
+const FOTOS = ['#f00', '#0f0'].map(background => sharp({ create: { width: 20, height: 10, channels: 3, background } }).jpeg().toBuffer());
 
-test('!encuestaimg manda la encuesta y una foto enlazada por opción, solo para owners', async () => {
-  const { enviados: [encuesta, ...fotos], textos } = await usar('100@s.whatsapp.net');
-  assert.deepEqual(textos, []);
-  assert.equal(fotos.length, encuesta.poll.values.length);
-  fotos.forEach((f, i) => {
-    assert.deepEqual(f.association, { type: 'MEDIA_POLL', parent: { id: 'enc' } });
-    assert.deepEqual(encuesta.poll.optionImageHashes[i], createHash('sha256').update(f.image).digest());
-  });
+test('la encuesta lleva la huella de cada foto y las fotos van enlazadas a ella', async () => {
+  const [a, b] = await Promise.all(FOTOS), enviados = [];
+  let fallos = 1;
+  const sock = { sendMessage: async (j, c) => { if (c.image === b && fallos-- > 0) throw new Error('corte'); enviados.push([j, c]); return { key: { id: 'enc' } }; } };
+  assert.equal(await EncuestaImg.enviar(sock, 'g@g.us', { pregunta: '¿Cuál?', opciones: [{ nombre: 'A', foto: a }, { nombre: 'B', foto: b }] }), 0, 'si falla una vez, se repite');
+  const [[jid, encuesta], ...fotos] = enviados;
+  assert.equal(jid, 'g@g.us');
+  assert.deepEqual(encuesta.poll.optionImageHashes, [a, b].map(f => createHash('sha256').update(f).digest()));
+  assert.deepEqual(new Set(fotos.map(([, c]) => c.image)), new Set([a, b]));
+  assert.ok(fotos.every(([, c]) => c.association.type === 'MEDIA_POLL' && c.association.parent.id === 'enc'));
   const m = (await generateWAMessageContent(encuesta, {})).pollCreationMessageV3;
   assert.equal(m.pollContentType, proto.Message.PollContentType.IMAGE);
-  assert.equal(new Set(m.options.map(o => o.optionHash)).size, 4);
-  const otra = await usar('200@s.whatsapp.net');
-  assert.deepEqual(otra.enviados, []);
-  assert.match(otra.textos[0], /solo para la dueña/);
+  fallos = 9;
+  assert.equal(await EncuestaImg.enviar(sock, 'g@g.us', { pregunta: '¿Cuál?', opciones: [{ nombre: 'A', foto: a }, { nombre: 'B', foto: b }] }), 1);
+});
+
+test('las fotos de los personajes existen y las subidas pierden sus datos', async () => {
+  for (const i of EncuestaImg.PERSONAJES.keys()) assert.equal((await sharp(await EncuestaImg.personaje(i)).metadata()).format, 'jpeg');
+  assert.equal(EncuestaImg.personaje(7), null);
+  const con = await sharp(await FOTOS[0]).withExif({ IFD0: { Copyright: 'secreto' } }).jpeg().toBuffer();
+  assert.ok((await sharp(con).metadata()).exif);
+  assert.equal((await sharp(await EncuestaImg.prepararFoto(con)).metadata()).exif, undefined);
+  await assert.rejects(EncuestaImg.prepararFoto(Buffer.from('no soy una foto')));
 });
