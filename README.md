@@ -123,6 +123,7 @@ Todo se configura con variables de entorno. Las claves son opcionales: sin una d
 | `STELLARWA_KEY` | Descargas, búsquedas, IA y detector +18 ([Stellarwa](https://api.stellarwa.xyz)) |
 | `DEEPSEEK_API_KEY` | `!ia2`, `!pclub`, `!size`, `!autoencuesta`, roleplay y la emoción de `!teto` |
 | `FISH_API_KEY` | Voces de `!miku`, `!sayori`, `!monika`, `!natsuki`, `!yuri`, `!vladimita`, `!natasha`, `!monica`, `!yasuri`, `!saori`, `!vanny`, `!misi`, `!pena`, `!penaandina`, `!luismiguela`, `!papitas`, `!adefesia`, `!pclub audio`, `!loquendo` y `!teto` ([Fish Audio](https://fish.audio)); sin ella `!teto` usa la voz UTAU local y `!loquendo`, una voz de Microsoft. `!fishaudio auto` usa el modelo gratuito y pasa al de pago solo si llega a su tope |
+| `JAMMABLE_API_KEY` | `!jam` ([Jammable](https://www.jammable.com/developers/dashboard)). También se puede poner por privado con `!jam clave` |
 | `RAWG_API_KEY` | Videojuegos del gacha |
 | `LOLHUMAN_KEY` | `!amongus` |
 | `BOT_DATA_DIR` | Carpeta del estado; por defecto, `.bot-data/` |
