@@ -190,18 +190,31 @@ test('las canciones de YouTube se buscan y se ponen como sonido', async () => {
     return '';
   };
   try {
-    assert.deepEqual(await V.buscarCancion('  una   canción '), [{ id: 'abcdefghijk', titulo: 'Una bcanción', autor: 'Alguien', dur: 200 }]);
+    assert.deepEqual(await V.buscarYouTube('  una   canción '), [{ id: 'abcdefghijk', titulo: 'Una bcanción', autor: 'Alguien', dur: 200 }]);
     assert.equal(pedidos[0].at(-1), 'ytsearch12:una canción');
-    await V.buscarCancion('https://youtu.be/abcdefghijk?si=x');
+    await V.buscarYouTube('https://youtu.be/abcdefghijk?si=x');
     assert.equal(pedidos[1].at(-1), 'https://www.youtube.com/watch?v=abcdefghijk');
-    await assert.rejects(V.buscarCancion('http://169.254.169.254/'), /enlace de YouTube/);
-    await assert.rejects(V.buscarCancion(''), /Escribe/);
-    assert.throws(() => V.bajarCancion(m, '--exec=ls', 'x'), /no se puede usar/);
-    const i = V.bajarCancion(m, 'abcdefghijk', 'Mi canción');
+    await assert.rejects(V.buscarYouTube('http://169.254.169.254/'), /enlace de YouTube/);
+    await assert.rejects(V.buscarYouTube(''), /Escribe/);
+    assert.throws(() => V.bajarYouTube(m, '--exec=ls', 'x'), /no se puede usar/);
+    const i = V.bajarYouTube(m, 'abcdefghijk', 'Mi canción');
     await m.medios[i].lista;
     assert.deepEqual([m.medios[i].estado, m.medios[i].tipo, m.medios[i].nombre], ['listo', 'audio', 'Mi canción']);
+    // Escuchar antes de elegir: se baja una vez y luego se aprovecha
+    const van = pedidos.length, [p] = await Promise.all([V.previa(m, 'abcdefghij9'), V.previa(m, 'abcdefghij9')]);
+    assert.ok(fs.existsSync(p.ruta));
+    const u = V.bajarYouTube(m, 'abcdefghij9', 'Oída');
+    await m.medios[u].lista;
+    assert.deepEqual([m.medios[u].estado, m.medios[u].tipo, pedidos.length], ['listo', 'audio', van + 1]);
+    await assert.rejects(V.previa(m, '../../../etc'), /no se puede/);
+    for (let n = 0; n < 8; n++) await V.previa(m, `otracancio${n}`);
+    assert.ok(m.previas.size <= 6 && !fs.existsSync(p.ruta) && m.medios[u].estado === 'listo');
+    const k = V.bajarYouTube(m, 'abcdefghijk', 'Mi video', 'video');
+    await m.medios[k].lista;
+    assert.deepEqual([m.medios[k].estado, m.medios[k].tipo], ['listo', 'video']);
+    assert.ok(pedidos.at(-1).includes('--merge-output-format'));
     YouTube.ytdlpYouTube = async () => { throw new Error("Sign in to confirm you're not a bot"); };
-    const j = V.bajarCancion(m, 'abcdefghijk', 'x');
+    const j = V.bajarYouTube(m, 'abcdefghijk', 'x');
     await m.medios[j].lista;
     assert.match(m.medios[j].error, /bloqueando/);
   } finally { YouTube.ytdlpYouTube = antes; V.cerrar('musica'); }
