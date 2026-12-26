@@ -109,6 +109,15 @@ test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip
   }
 });
 
+test('!jam list enseña cada voz fija una vez, separadas por grupo', async () => {
+  const [texto] = (await escribir('list')).textos;
+  const [club, otros] = texto.split('Otros personajes');
+  assert.equal((texto.match(/^• /gm) || []).length, Jam.fijas().length);
+  for (const n of ['saori', 'luis miguela', 'pena', 'adefesia']) assert.ok(club.includes(`*!jam ${n}*`), n);
+  for (const n of ['calamardo', 'goku', 'gru']) assert.ok(otros.includes(`*!jam ${n}*`), n);
+  assert.equal((await escribir('voces')).textos[0], texto);
+});
+
 test('las voces fijas siempre son las mismas, y si desaparece no se cambia por otra', async () => {
   assert.equal((await Jam.elegirVoz('SAORI')).id, 's1');
   for (const n of ['Calamardo', 'squidward']) assert.equal((await Jam.elegirVoz(n)).id, 'q1');
@@ -129,5 +138,5 @@ test('perdona errores de dedo en nombres largos, y explica si el buscador falla'
   for (const n of ['luis miguel', 'sayori', 'monika']) assert.equal(await Jam.elegirVoz(n), null, n);
   const antes = global.fetch;
   global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
-  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pe na, papitas, adefesia$/);
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
 });

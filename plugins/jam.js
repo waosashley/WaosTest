@@ -18,12 +18,18 @@ const AYUDA = [
   'Responde a un audio o video con *!jam <personaje>*',
   '',
   '*!jam miku +5* sube el tono (de -24 a +24)',
-  '*!jam voces miku* busca voces',
+  '*!jam list* muestra las voces listas para usar',
+  '*!jam voces miku* busca más voces',
   '*!jam saldo* dice cuánto queda',
   '',
   `Cuesta unos $${PRECIO_MINUTO} por minuto. Máximo ${MAX_SEGUNDOS / 60} minutos: lo demás se corta.`,
 ].join('\n');
 const SIN_CLAVE = '🔑 Falta la clave de Jammable.\n1️⃣ Créala en https://www.jammable.com/developers/dashboard\n2️⃣ La dueña principal me la manda *por privado*: *!jam clave jmb_live_...*';
+
+function lista() {
+  const voces = Jam.fijas(), filas = pclub => voces.filter(v => v.pclub === pclub).map(v => `• *!jam ${v.nombre}*`).join('\n');
+  return `🎤 *Voces de !jam* (${voces.length})\nResponde a un audio o video con una de estas:\n\n🌸 *The P-Club*\n${filas(true)}\n\n🎭 *Otros personajes*\n${filas(false)}\n\n🔎 ¿Buscas otra? *!jam voces <nombre>*`;
+}
 
 async function descargar({ type, media }) {
   const partes = [];
@@ -76,11 +82,11 @@ module.exports = {
     try {
       if (orden === 'clave') return await ponerClave({ ...ctx, responder });
       if (!orden) return responder(Jam.clave() ? AYUDA : SIN_CLAVE);
+      if (['list', 'lista'].includes(orden) || (orden === 'voces' && !args[1])) return responder(lista());
       if (!Jam.clave()) return responder(SIN_CLAVE);
       if (orden === 'saldo') return responder(`💵 Saldo de Jammable: *$${(await Jam.saldo()).toFixed(2)}*`);
       if (orden === 'voces') {
         const busca = args.slice(1).join(' ');
-        if (!busca) return responder('Uso: *!jam voces <nombre>*');
         const voces = await Jam.buscar(busca);
         if (!voces.length) return responder(`🔎 No encontré voces de "${busca}".`);
         return responder(`🔎 *Voces de "${busca}"*, de más a menos usadas:\n\n${voces.map(v => `• ${v.name}\n  *!jam ${v.url_param}*`).join('\n')}`);
