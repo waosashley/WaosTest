@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Encuesta con imágenes</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffe9ea,#1d0910);--card:light-dark(#fff,#2f121c);--soft:light-dark(#fff3f3,#3d1a26);--ink:light-dark(#43101f,#ffe8eb);--mut:light-dark(#85505d,#d3a0ab);
+--line:light-dark(#fbdadd,#4b2230);--side:light-dark(#b3203f,#3a0c1a);--sideOn:light-dark(#fff,#ff8a94);--sideOnInk:light-dark(#b3203f,#36060f);
+--hero:light-dark(#ff9aa0,#7a1b33);--main:light-dark(#c7294a,#ff8a94);--mainInk:light-dark(#fff,#36060f);--sky:light-dark(#0b6d99,#7fd6f7);--skyBg:light-dark(#d5f1fc,#123c4d)}
+@supports not (color:light-dark(#fff,#000)){:root{
+--bg:#ffe9ea;--card:#fff;--soft:#fff3f3;--ink:#43101f;--mut:#85505d;
+--line:#fbdadd;--side:#b3203f;--sideOn:#fff;--sideOnInk:#b3203f;
+--hero:#ff9aa0;--main:#c7294a;--mainInk:#fff;--sky:#0b6d99;--skyBg:#d5f1fc}.sw{background:#d9b4bb}.bar{background:#43101f;color:#fff}.chat{background:#efe3d8}.chat div{background:#fff}}
+@keyframes tarde{to{opacity:1}}.tarde{opacity:0;animation:tarde .3s 7s forwards}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,Quicksand,ui-rounded,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;font-weight:700;line-height:1.15;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-size:clamp(26px,4vw,40px)}h2{font-size:21px}h3{font-size:18px}p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}[hidden]{display:none!important}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cara{display:block;flex:none}.cara svg{display:block;width:100%}.con-cara .cara{aspect-ratio:1;border-radius:50%;background:#fff var(--cara) center/cover;box-shadow:0 0 0 3px #f0445c}.con-cara .cara svg{display:none}
+.logo{display:flex;align-items:center;gap:10px;font:700 19px Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;padding:0 8px 14px;color:inherit}.logo .cara{width:42px}
+main{padding:22px clamp(14px,3vw,36px) 130px;max-width:1180px;width:100%}
+.head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}.head p{color:var(--mut);font-weight:600;margin-top:4px}
+.card{background:var(--card);border-radius:22px;padding:20px 22px;margin-bottom:18px;break-inside:avoid}.card>h2+p{color:var(--mut);margin-top:5px;font-size:15px}
+.cols{columns:2 320px;column-gap:18px;margin-top:18px}
+.row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.card h2~.row:first-of-type{margin-top:14px}
+.row>div:first-child{flex:1}.row b{display:block;font-weight:800;overflow-wrap:anywhere}.row small{color:var(--mut);font-size:14px;display:block;line-height:1.35}
+.sw{appearance:none;flex:none;width:54px;height:32px;margin:6px 0;border-radius:32px;background:light-dark(#d9b4bb,#6b3a49);position:relative;cursor:pointer;transition:background .18s}
+.sw::before{content:"";position:absolute;inset:4px auto 4px 4px;width:24px;border-radius:50%;background:#fff;transition:translate .18s}.sw:checked{background:var(--main)}.sw:checked::before{translate:22px}.sw:disabled{opacity:.5}
+.f{display:block;margin-top:14px;font-weight:800}.f small{display:block;color:var(--mut);font-weight:600;font-size:14px}
+input.t,select,textarea{width:100%;background:var(--soft);border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:46px;font-size:16px;font-weight:600}textarea{min-height:92px;resize:vertical;display:block}.f .t,.f textarea,.f select{margin-top:6px}.row select{width:auto;max-width:200px}
+.btn{background:var(--main);color:var(--mainInk);font-weight:800;border-radius:14px;min-height:46px;padding:0 18px;white-space:nowrap}.btn.b{background:var(--soft);color:var(--ink)}.btn:hover{filter:brightness(1.07)}.btn:disabled{opacity:.5;cursor:default}
+.add{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.add>input,.add>select{flex:1 1 130px;width:auto}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:700 18px Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;color:#3a0b19;flex:none}.side .av{width:30px;height:30px;font-size:14px}
+.x{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--mut);flex:none}.x:hover{color:var(--main)}
+.tag{border-radius:9px;padding:2px 9px;font-size:13px;font-weight:800;background:var(--skyBg);color:var(--sky);white-space:nowrap}.tag.o{background:var(--soft);color:var(--mut)}.tag.r{background:var(--main);color:var(--mainInk)}
+.note{background:var(--skyBg);color:var(--sky);border-radius:14px;padding:10px 16px;font-weight:700;margin-top:14px}.none{color:var(--mut);padding:16px 0 4px;font-weight:600}
+.chat{background:light-dark(#efe3d8,#2a1a17);border-radius:16px;padding:14px;margin-top:12px}.chat div{background:light-dark(#fff,#4a2b2b);border-radius:4px 14px 14px;padding:9px 13px;width:fit-content;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.bar{position:fixed;left:50%;bottom:16px;translate:-50% 0;background:light-dark(#43101f,#ffe8eb);color:light-dark(#fff,#43101f);border-radius:20px;padding:9px 9px 9px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:800;box-shadow:0 12px 36px #43101f59;z-index:8;width:max-content;max-width:calc(100% - 20px)}.bar .btn{background:#ff8a94;color:#36060f}.bar .btn.b{background:none;color:inherit;padding:0 12px}#aviso{padding:12px 20px;z-index:12;bottom:auto;top:14px}
+dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);padding:22px;width:min(460px,calc(100% - 24px));max-height:88vh;box-shadow:0 20px 70px #43101f80}dialog::backdrop{background:#43101f80}dialog h2{padding-right:44px}dialog .x{position:absolute;right:10px;top:10px}dialog p{margin-top:8px;font-weight:600}.acts{display:grid;gap:9px;margin-top:16px}.acts.d{grid-template-columns:1fr 1fr}
+.fin{min-height:100vh;display:grid;place-items:center;padding:20px;text-align:center}.fin .card{max-width:460px;padding:30px;margin:0}.fin .cara{margin:0 auto 14px;width:120px}.fin p{margin-top:12px;font-weight:600}.pasos{text-align:start;font-weight:700;margin:16px 0 0;padding-left:26px;display:grid;gap:8px}
+#eo{display:grid;gap:12px;margin-top:14px}.eo{display:grid;grid-template-columns:84px 1fr 44px;gap:12px;align-items:center;background:var(--soft);border-radius:16px;padding:10px}.eo input.t{background:var(--card)}.eo .add{margin-top:8px}.eo .btn{color:var(--ink);min-height:44px;padding:0 14px;font-size:15px;background:var(--card);display:inline-grid;place-items:center;cursor:pointer}.eo label:focus-within{outline:3px solid var(--sky);outline-offset:2px}.foto{width:84px;height:84px;border-radius:14px;background:var(--card) center/cover;display:grid;place-items:center;text-align:center;color:var(--mut);font-size:13px;font-weight:700;line-height:1.2;object-fit:cover}
+.oculto{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.chat .enc{width:min(100%,360px);white-space:normal}.enc>b{display:block;font-size:16px}.enc>small{color:var(--mut)}.enc ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.enc .foto{width:100%;height:auto;aspect-ratio:1;background-color:var(--soft)}.enc li span:not(.foto){display:block;font-weight:700;margin-top:4px;overflow-wrap:anywhere}
+.pjs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}.pjs button{background:var(--soft);border-radius:16px;padding:8px;font-weight:800}.pjs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;margin-bottom:6px;background:#fff}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+main{margin:0 auto}
+</style>
+</head>
+<body>
+<div id="todo"><div class="fin"><section class="card"><h1>Abriendo…</h1><p class="tarde">Si sigue así, tu navegador no puede con esta página. Copia el enlace y ábrelo en Chrome o Safari actualizado.</p></section></div></div>
+<dialog id="dlg"></dialog>
+<div class="bar" id="aviso" role="status" hidden></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0445c"/><stop offset="1" stop-color="#c91f43"/></linearGradient>
+<g id="bow"><path fill="#a9143a" d="M188 170C172 220 132 262 100 288l54-6 16 20c22-40 36-84 40-126ZM212 170c16 50 56 92 88 118l-54-6-16 20c-22-40-36-84-40-126Z"/>
+<path fill="url(#g1)" d="M200 140C160 66 66 14 28 56 0 92 4 196 36 222c40 28 122-16 164-62ZM200 140c40-74 134-126 172-84 28 36 24 140-8 166-40 28-122-16-164-62Z"/>
+<path fill="#a9143a" d="M196 142C150 118 108 104 74 108c36 8 74 22 104 42-32 4-66 18-92 40 44-6 84-20 110-38ZM204 142c46-24 88-38 122-34-36 8-74 22-104 42 32 4 66 18 92 40-44-6-84-20-110-38Z"/>
+<path fill="#ff8f98" d="M44 72c20-24 66-8 98 16C104 74 70 70 44 72ZM356 72c-20-24-66-8-98 16 38-14 72-18 98-16Z"/>
+<rect x="166" y="108" width="68" height="84" rx="26" fill="#e2314f"/><path fill="#ff8f98" d="M180 126c6-10 22-12 34-8-14 2-24 8-28 20Z"/></g></defs></svg>
+<script>
+const cara=(()=>{let hecho=-1;return async nivel=>{if(nivel<=hecho)return;hecho=nivel;const r=await fetch('logo',{headers:{'X-Auto':'1'}}).catch(()=>null);if(!r?.ok)return;const h=document.documentElement;h.style.setProperty('--cara',`url(${URL.createObjectURL(await r.blob())})`);h.classList.add('con-cara')}})();
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),copy=x=>JSON.parse(JSON.stringify(x)),igual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const num=n=>Number(n).toLocaleString('es',{useGrouping:'always'}),cu=(n,a,b)=>`${num(n)} ${n===1?a:b}`;
+const ic=()=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+let M,vivo=false,ocupado=false,reloj;
+let tv;const decir=t=>{if(!t)return;clearTimeout(tv);$('aviso').textContent=t;$('aviso').hidden=false;tv=setTimeout(()=>$('aviso').hidden=true,Math.max(3200,t.length*70))};
+const fin=(t,m)=>{cara(0);vivo=false;clearInterval(reloj);if($('dlg').open)$('dlg').close();$('todo').innerHTML=`<div class="fin"><section class="card"><span class="cara" aria-hidden="true"><svg viewBox="0 0 400 300"><use href="#bow"/></svg></span><h1>${esc(t)}</h1><p>${esc(m)}</p></section></div>`};
+const OTRO='Escribe !encuestaimg en el grupo para recibir otro enlace.';
+const api=async(ruta,datos,callado)=>{const bin=datos instanceof Blob;let r;try{r=await fetch(ruta,{method:datos?'POST':'GET',headers:datos?{'Content-Type':bin?'application/octet-stream':'application/json','X-Panel':'1'}:{},body:datos?(bin?datos:JSON.stringify(datos)):undefined})}catch{throw Error('No hay conexión con el bot. Prueba otra vez en un momento.')}
+ const j=await r.json().catch(()=>({}));if(r.status===401&&!callado){fin('Esta página se cerró',/admin/.test(j.error||'')?j.error:'Pasó mucho tiempo sin usarla o abriste otra. '+OTRO);throw Error('')}if(!r.ok){const e=Error(j.error||'El bot no contestó bien. Prueba otra vez.');e.status=r.status;throw e}return j};
+const falla=e=>{if(e.message)decir(e.message)};
+const card=(t,s,b)=>`<section class="card"><h2>${t}</h2><p>${s}</p>${b}</section>`;
+const modal=h=>{const d=$('dlg');d.innerHTML=`<button class="x" data-a="cerrardlg" aria-label="Cerrar">${ic('x')}</button>${h}`;if(!d.open)d.showModal();d.scrollTop=0};
+const preguntar=(t,s,b,campo='')=>new Promise(ok=>{modal(`<h2>${esc(t)}</h2><p>${esc(s)}</p>${campo}<div class="acts d"><button class="btn b" data-r="">Cancelar</button><button class="btn" data-r="1">${esc(b)}</button></div>`);const d=$('dlg');let v=null;d.onclick=e=>{const x=e.target.closest('[data-r]');if(x){v=!!x.dataset.r;d.close()}};d.onclose=()=>{d.onclick=d.onclose=null;ok(v)}});
+const nuevaE=()=>({g:'',q:'',varias:false,o:[{n:''},{n:''}]});let E=nuevaE(),pjs=null;
+const fotoE=(o,t)=>o.u?`<span class="foto" style="background-image:url(${o.u})"></span>`:`<span class="foto">${o.sube?'Subiendo…':t}</span>`;
+const verE=()=>`<b>${esc(E.q||'Tu pregunta')}</b><small>${E.varias?'Selecciona una o más opciones':'Selecciona una opción'}</small><ul>${E.o.map((o,i)=>`<li>${fotoE(o,'Sin foto')}<span>${esc(o.n||'Opción '+(i+1))}</span></li>`).join('')}</ul>`;
+const opcE=()=>E.o.map((o,i)=>`<div class="eo">${fotoE(o,'Sin foto')}<div><input class="t" data-en="${i}" maxlength="90" value="${esc(o.n)}" placeholder="Opción ${i+1}" aria-label="Nombre de la opción ${i+1}"><div class="add"><label class="btn">${o.u?'Cambiar foto':'Subir foto'}<input class="oculto" type="file" accept="image/*" data-ef="${i}" aria-label="Foto de la opción ${i+1}"></label><button class="btn" data-a="epj" data-i="${i}">Personaje</button></div></div>${E.o.length>2?`<button class="x" data-a="equitar" data-i="${i}" aria-label="Quitar la opción ${i+1}">${ic('x')}</button>`:''}</div>`).join('')+(E.o.length<12?'<button class="btn b" data-a="emas">Añadir opción</button>':'');
+const pintaE=(todo=true)=>{if(!$('ef'))return;if(todo)$('eo').innerHTML=opcE();$('ev').innerHTML=verE()};
+const encuesta=()=>{const cs=[...new Set(M.grupos.map(g=>g.com))],op=g=>`<option value="${esc(g.id)}" ${E.g===g.id?'selected':''}>${esc(g.name)} (${num(g.n)})</option>`;
+ $('todo').innerHTML=`<main><div class="head"><div><h1>Encuesta con imágenes</h1><p>Nadie del grupo ve nada hasta que la envíes.</p></div></div><div class="cols" id="ef">${card('Pregunta','Y a qué grupo va.',`<label class="f">Grupo<select id="eg"><option value="">Elige un grupo</option>${cs.map(c=>{const l=M.grupos.filter(g=>g.com===c).map(op).join('');return c||cs.length>1?`<optgroup label="${esc(c||'Otros grupos')}">${l}</optgroup>`:l}).join('')}</select></label><label class="f">Pregunta<input class="t" id="eq" maxlength="200" value="${esc(E.q)}" placeholder="¿Quién es tu favorita?"></label><label class="row" style="border:0;padding-bottom:0"><div><b>Permitir varias respuestas</b><small>Cada persona puede marcar más de una</small></div><input type="checkbox" role="switch" class="sw" id="em" ${E.varias?'checked':''}></label>`)}${card('Opciones','De 2 a 12, cada una con su foto.','<div id="eo"></div>')}${card('Así quedará','En WhatsApp puede verse un poco distinta.','<div class="chat"><div class="enc" id="ev"></div></div><div class="acts"><button class="btn" data-a="eenviar">Enviar al grupo</button><button class="btn b" data-a="evaciar">Empezar de nuevo</button></div>')}</div></main>`;
+ pintaE();scrollTo(0,0)};
+// Se achica en el navegador para que suba rápido; si no puede leerla, va tal cual y decide el bot
+const achicar=async f=>{try{const b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);return await new Promise((s,n)=>c.toBlob(r=>r?s(r):n(),'image/jpeg',.88))}catch{return f}};
+const subirE=async(o,f)=>{o.sube=true;o.u=o.f=null;pintaE();try{const b=await achicar(f);if(b.size>8*2**20)throw Error('La imagen pesa demasiado (máximo 8 MB)');o.f=(await api('api/foto',b)).foto;o.u=URL.createObjectURL(b)}catch(e){falla(e)}o.sube=false;pintaE()};
+const EA={cerrardlg:()=>$('dlg').close(),
+ emas:()=>{E.o.push({n:''});pintaE();document.querySelector(`[data-en="${E.o.length-1}"]`).focus()},equitar:d=>{E.o.splice(+d.i,1);pintaE()},
+ evaciar:async()=>{if(await preguntar('¿Empezar de nuevo?','Se borran la pregunta, las opciones y las fotos.','Borrar todo')){E=nuevaE();encuesta()}},
+ epj:async d=>{try{pjs||=await Promise.all(M.personajes.map(async(n,i)=>{const r=await fetch('api/personaje?i='+i);if(!r.ok)throw Error('No se pudieron cargar los personajes');return{n,u:URL.createObjectURL(await r.blob())}}))}catch(e){return falla(e)}modal(`<h2>Elige un personaje</h2><div class="pjs">${pjs.map((p,i)=>`<button data-a="epone" data-i="${d.i}" data-v="${i}"><img src="${p.u}" alt="">${esc(p.n)}</button>`).join('')}</div>`)},
+ epone:d=>{const o=E.o[+d.i],p=pjs[+d.v];o.f='p'+d.v;o.u=p.u;if(!o.n.trim())o.n=p.n;$('dlg').close();pintaE()},
+ eenviar:async()=>{const g=M.grupos.find(x=>x.id===E.g),n=E.o.findIndex(o=>!o.n.trim()),f=E.o.findIndex(o=>!o.f);
+  if(!g)return decir('Elige a qué grupo va'),$('eg').focus();if(!E.q.trim())return decir('Escribe la pregunta'),$('eq').focus();if(E.o.some(o=>o.sube))return decir('Espera a que terminen de subir las fotos');if(n>=0)return decir(`Ponle nombre a la opción ${n+1}`),document.querySelector(`[data-en="${n}"]`).focus();if(f>=0)return decir(`Falta la foto de «${E.o[f].n}»`);
+  if(ocupado||!await preguntar(`¿Enviar a «${g.name}»?`,`La verán ${cu(g.n,'persona','personas')}. Revisa que sea el grupo correcto.`,'Enviar'))return;
+  ocupado=true;document.body.style.cursor='progress';decir('Enviando la encuesta…');try{decir((await api('api/enviar',{grupo:g.id,pregunta:E.q,varias:E.varias,opciones:E.o.map(o=>({nombre:o.n,foto:o.f}))})).r);E=nuevaE();if($('ef'))encuesta()}catch(e){if(e.message)decir(e.message)}ocupado=false;document.body.style.cursor=''}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&Object.hasOwn(EA,b.dataset.a))EA[b.dataset.a](b.dataset)});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='eq')E.q=t.value;else if(t.dataset.en)E.o[+t.dataset.en].n=t.value;else if(t.id==='em')E.varias=t.checked;else if(t.id==='eg'){E.g=t.value;return}else return;pintaE(false)});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.ef&&t.files[0])subirE(E.o[+t.dataset.ef],t.files[0])});
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#clave='))location.reload()});addEventListener('beforeunload',e=>{if(vivo&&(E.q||E.o.some(o=>o.n||o.f)))e.preventDefault()});
+if(document.documentElement.hasAttribute('data-vivo'))(async()=>{const c=/^#clave=([0-9a-f]+)$/.exec(location.hash)?.[1];let entro=false;
+ try{if(c){history.replaceState(null,'','/');try{await api('api/entrar',{clave:c},true);entro=true}catch(e){if(e.status!==401)throw e}}
+  try{M=await api('api/inicio',null,true)}catch(e){if(e.status!==401)throw e;return entro?fin('Tu navegador no guardó la sesión','Copia el enlace y ábrelo en Chrome o Safari, sin modo incógnito. '+OTRO):fin('Este enlace ya no sirve','Ya se usó o pasaron más de 10 minutos. '+OTRO)}
+  vivo=true;cara(1);if(M.grupos.length===1)E.g=M.grupos[0].id;encuesta()}catch(e){if(e.message)fin('No se pudo abrir',e.message)}})();
+else fin('Encuesta con imágenes',OTRO);
+</script>
+</body>
+</html>

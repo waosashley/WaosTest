@@ -8,6 +8,7 @@ require('../lib/tunel').abrirTunel = async (puerto, ruta) => ({ url: `http://127
 const U = require('../lib/utils');
 const A = require('../lib/administracion');
 const Sitio = require('../lib/administracion-sitio');
+const Encuestas = require('../lib/encuestaimg-sitio');
 const Mutes = require('../lib/mutes');
 const Warns = require('../lib/warns');
 const BanBot = require('../lib/banbot');
@@ -55,10 +56,11 @@ function preparar() {
     },
   };
   Sitio.preparar(new Map([['menu', { name: 'menu', categorias: [] }]]), () => sock);
+  Encuestas.preparar(() => sock);
   A.olvidarLista();
 }
 test.beforeEach(preparar);
-test.afterEach(() => Sitio.cerrar());
+test.afterEach(() => { Sitio.cerrar(); Encuestas.cerrar(); });
 
 async function escribir([pn, lid], ...args) {
   const grupo = []; sock.privados = [];
@@ -330,4 +332,60 @@ test('un nombre con código no rompe la respuesta y las prisas se frenan', async
   let ultimo;
   for (let i = 0; i < 95; i++) ultimo = await beto.pedir('api/estado');
   assert.match(ultimo[1].error, /muy rápido/);
+});
+
+test('encuestas con imágenes: cada quien solo a sus grupos, con sus fotos y sin rastro antes de enviarlas', async () => {
+  const foto = await sharp({ create: { width: 30, height: 30, channels: 3, background: '#0af' } }).png().toBuffer();
+  const orden = async ([pn, lid]) => { const grupo = []; sock.privados = []; await require('../plugins/encuestaimg').run({ sock, msg: { pushName: 'X' }, groupJid: HIJO, senderJid: lid, senderPn: pn, args: ['lo', 'que', 'sea'], reply: async c => grupo.push(c.text) }); return { grupo, privados: sock.privados }; };
+  assert.match((await orden(EVA)).grupo[0], /son para los admins/);
+  const pedido = await orden(BETO);
+  assert.deepEqual(pedido.privados.map(x => x[0]), [BETO[1]]);
+  assert.ok(pedido.grupo.every(x => !/http/.test(x)));
+  assert.match(pedido.privados[0][1], /Encuesta con imágenes[\s\S]*puedes en 2\)/);
+  const beto = await abrir(enlaceDe(pedido));
+  const datos = (f, x = {}) => ({ pregunta: ' ¿Quién\ngana? ', opciones: [{ nombre: 'Saori', foto: 'p0' }, { nombre: 'Mi foto', foto: f }], ...x });
+  assert.match(beto.set, /^__Host-encuestas=/);
+  assert.equal((await abrir(enlaceDe(pedido))).status, 401, 'el enlace sirve una vez');
+  assert.deepEqual((await beto.pedir('api/inicio'))[1].grupos.map(g => g.id).sort(), [HIJO, SUELTO]);
+  // Entrar aquí sin código no abre nada de la administración
+  for (const r of [...RUTAS.slice(1), 'estado']) assert.equal((await beto.pedir(`api/${r}`))[0], 404, r);
+  assert.equal((await beto.hacer(HIJO, 'expulsar', { personas: [CARO[1]] }))[0], 404);
+  const admin = new URL(enlaceDe(await escribir(BETO))).origin;
+  assert.equal((await fetch(`${admin}/api/inicio`, { headers: { Cookie: beto.set.split(';')[0].replace('encuestas', 'administracion') } })).status, 401);
+  assert.equal((await beto.pedir('api/personaje?i=0'))[0], 200);
+  for (const i of ['7', 'x', '__proto__', '']) assert.equal((await beto.pedir(`api/personaje?i=${i}`))[0], 404);
+  assert.equal((await beto.pedir('api/foto', Buffer.from('nada')))[0], 400);
+  const { foto: clave } = (await beto.pedir('api/foto', foto))[1];
+  assert.equal(hecho.length, 0, 'preparar no manda nada al grupo');
+
+  const enviar = (s, id, d) => s.pedir('api/enviar', { ...d, grupo: id });
+  for (const id of [AJENO, COM, AVISOS, 'x', '']) assert.equal((await enviar(beto, id, datos(clave)))[0], 403, id);
+  const o = (nombre, f = 'p1') => ({ nombre, foto: f });
+  for (const x of [{ pregunta: ' ' }, { opciones: [o('A')] }, { opciones: [o('A'), o('a')] }, { opciones: [o('A'), o('B', 'otra')] }, { opciones: [o('A'), o('B', 'p9')] }, { opciones: Array.from({ length: 13 }, (_, i) => o(`n${i}`)) }, { opciones: [o('A'), null] }, { opciones: 'x' }]) assert.equal((await enviar(beto, HIJO, datos(clave, x)))[0], 400);
+  assert.equal(hecho.length, 0);
+  sock.sendMessage = async (id, c) => { hecho.push(['mensaje', id, c]); return { key: { id: 'E1' } }; };
+  // Las fotos de una sesión no sirven en otra
+  const ana = await abrir(enlaceDe(await orden(ANA)));
+  assert.match((await enviar(ana, HIJO, datos(clave)))[1].error, /Falta la foto/);
+  assert.equal((await enviar(ana, AVISOS, datos('p1')))[0], 400, 'en los avisos no');
+  assert.equal((await enviar(ana, AJENO, datos('p1')))[0], 403);
+  const r = await enviar(beto, HIJO, datos(clave));
+  assert.equal(r[0], 200);
+  assert.match(r[1].r, /enviada a Charla/);
+  assert.deepEqual([hecho.length, new Set(hecho.map(h => h[1]))], [3, new Set([HIJO])]);
+  assert.deepEqual([hecho[0][2].poll.name, hecho[0][2].poll.values], ['¿Quién gana?', ['Saori', 'Mi foto']]);
+  assert.match((await enviar(beto, HIJO, datos('p1')))[1].error, /Espera/);
+  assert.match((await enviar(beto, SUELTO, datos(clave)))[1].error, /Falta la foto/, 'las fotos se olvidan al enviar');
+  assert.match(A.leerRegistro({ id: HIJO, metas: [] })[0].x, /encuesta con imágenes/);
+
+  // La dueña, en un grupo donde no es admin: encuestas sí, administrar no
+  const duena = await abrir(enlaceDe(await orden(DUENA)));
+  const suyo = (await duena.pedir('api/inicio'))[1];
+  assert.deepEqual(suyo.grupos.map(g => g.id), [HIJO]);
+  await assert.rejects(A.permiso(sock, DUENA, HIJO), A.ErrorPermiso);
+  assert.equal((await enviar(duena, SUELTO, datos('p1')))[0], 403, 'no está en ese grupo');
+  assert.match((await enviar(duena, HIJO, datos('p1')))[1].error, /Espera/, 'llega hasta el final');
+  // Quien deja de ser admin pierde el permiso en el momento
+  sock.grupos[SUELTO].participants[0].admin = null;
+  assert.equal((await enviar(beto, SUELTO, datos('p1')))[0], 403);
 });
