@@ -18,7 +18,7 @@ const DUENA = '100@s.whatsapp.net', GRUPO = '1@g.us';
 const TONO = ff.FFMPEG && execFileSync(ff.FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=1', '-c:a', 'libmp3lame', '-f', 'mp3', 'pipe:1']);
 const VOCES = [{ id: 'm1', name: 'Miku Gritona', url_param: 'miku-gritona' }, { id: 'm2', name: 'Mikú', url_param: 'miku-Ab1' }];
 
-let pedidos, estados;
+let pedidos, estados, hay = true;
 const real = global.fetch;
 test.beforeEach(() => {
   pedidos = []; estados = ['pending', 'processing', 'completed'];
@@ -33,6 +33,7 @@ test.beforeEach(() => {
     if (ruta === '/credits') return si({ data: { balance: 9.5 } });
     if (ruta === '/models') return si({ data: /miku/i.test(u.searchParams.get('search')) ? VOCES : [] });
     if (ruta === '/models/otra-voz') return si({ data: { id: 'o1', name: 'Otra', url_param: 'otra-voz' } });
+    if (ruta === '/models/sayori-p-club-latino-XCmJN' && hay) return si({ data: { id: 's1', name: 'Sayori' } });
     if (ruta === '/uploads') return si({ data: { upload_url: 'https://subida.example/x', headers: { 'Content-Type': 'audio/mpeg' }, audio_url: 'https://audio.example/f.mp3' } }, 201);
     if (ruta === '/covers') return si({ data: { id: 'c1', status: 'pending' } }, 201);
     if (ruta === '/covers/c1') return si({ data: { status: estados.shift() || 'completed', output_urls: { audio: 'https://audio.example/r.mp3' } } });
@@ -91,4 +92,10 @@ test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip
     estados = ['failed'];
     assert.match((await escribir('miku', { audio: {} })).textos.at(-1), /no pudo convertir/);
   }
+});
+
+test('Saori siempre usa su voz fija, y si desaparece no se cambia por otra', async () => {
+  assert.equal((await Jam.elegirVoz('SAORI')).id, 's1');
+  hay = false;
+  await assert.rejects(Jam.elegirVoz('Saori'), /ya no está/);
 });
