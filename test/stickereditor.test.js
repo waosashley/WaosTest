@@ -282,3 +282,39 @@ test('!scustom @usuario y !scustom yo hacen el sticker sin abrir el editor', asy
   assert.deepEqual(Perfiles.leer(), {}, 'ni crea un perfil');
   servidor.close();
 });
+
+test('la foto respondida sin texto va donde se puso, y con texto sigue como siempre', async () => {
+  const roja = await svg(100, 100, '<rect width="100" height="100" fill="#ff0000"/>'), quoted = { imageMessage: {} };
+  const s = await sesion(ANA), base = (await s.json('scustom/lista')).nuevo;
+  assert.equal(base.estilo.sola, null);
+  // Abajo a la derecha, fuera del globo
+  const z = base.interior, c = { x: 0.6, y: 0.6, w: 0.3, h: 0.3 }, sola = { x: (c.x - z.x) / z.w, y: (c.y - z.y) / z.h, w: c.w / z.w, h: c.h / z.h };
+  const esRoja = async (img, x, y) => { const [r, g, b, a] = await pixel(img, x, y); return a > 200 && r > 200 && g < 70 && b < 70; };
+  const Baileys = require('@whiskeysockets/baileys');
+  const usar = async (cmd, args) => {
+    const enviados = [], { imagen } = await prepararFoto(roja);
+    await SC.buscar(cmd).run({ sock: { logger: null }, msg: { key: { remoteJid: 'g@g.us' }, message: { extendedTextMessage: { contextInfo: { stanzaId: '1', quotedMessage: { imageMessage: imagen } } } } }, groupJid: 'g@g.us', args, reply: async m => enviados.push(m) });
+    return enviados[0].sticker || assert.fail(enviados[0].text);
+  };
+  // La foto se descarga cifrada, como la da WhatsApp
+  async function prepararFoto(img) {
+    const { mediaKey, encFilePath } = await Baileys.encryptedStream(img, 'image', {});
+    const cifrada = fs.readFileSync(encFilePath); fs.rmSync(encFilePath, { force: true });
+    const real = globalThis.fetch;
+    globalThis.fetch = async (u, o) => (String(u).includes('mmg.whatsapp.net') ? new Response(cifrada) : real(u, o));
+    limpiar.push(() => { globalThis.fetch = real; });
+    return { imagen: { url: 'https://mmg.whatsapp.net/x', directPath: '/x', mediaKey, mimetype: 'image/png' } };
+  }
+  const limpiar = [];
+  try {
+    await guardar(s, { cmd: 'ssola', diseno: { ...base, estilo: { ...base.estilo, sola } } });
+    await guardar(s, { cmd: 'sigual', diseno: base });
+    const libre = await usar('ssola', []), igual = await usar('sigual', []), conTexto = await usar('ssola', ['Hola']);
+    assert.ok(await esRoja(libre, 0.75, 0.75)); assert.ok(!await esRoja(libre, 0.5, 0.25));
+    assert.ok(await esRoja(igual, 0.5, 0.25)); assert.ok(!await esRoja(igual, 0.75, 0.75));
+    assert.ok(!await esRoja(conTexto, 0.75, 0.75), 'con texto no se mueve');
+  } finally { limpiar.reverse().forEach(f => f()); }
+  const raro = Dibujo.normalizar({ estilo: { sola: { x: 'a', y: 1e9, w: -4, h: NaN } } }, Globo.FUENTES), k = Globos.cajaSola(raro.interior, raro.estilo.sola);
+  assert.ok(k.x >= 0 && k.y >= 0 && k.x + k.w <= 1 && k.y + k.h <= 1 && k.w >= 0.05, JSON.stringify(k));
+  assert.equal(Dibujo.normalizar({ estilo: { sola: 'x' } }, Globo.FUENTES).estilo.sola, null);
+});

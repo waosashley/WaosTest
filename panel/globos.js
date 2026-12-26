@@ -150,6 +150,12 @@
     return { x: x + w * a, y: y + h * b, w: w * c, h: h * e };
   }
 
-  const Globos = { LIENZOS, FORMAS, COLAS, RELLENOS, fondo, globo, interior };
+  // Sitio de la foto respondida cuando va sola: se guarda medido desde la zona del texto y nunca se sale del sticker
+  function cajaSola(zona, s) {
+    const lim = (v, a, b) => Math.min(b, Math.max(a, v)), w = lim(s.w * zona.w, 0.05, 1), h = lim(s.h * zona.h, 0.05, 1);
+    return { x: lim(zona.x + s.x * zona.w, 0, 1 - w), y: lim(zona.y + s.y * zona.h, 0, 1 - h), w, h };
+  }
+
+  const Globos = { LIENZOS, FORMAS, COLAS, RELLENOS, fondo, globo, interior, cajaSola };
   if (typeof module === 'object' && module.exports) module.exports = Globos; else raiz.Globos = Globos;
 })(globalThis);
