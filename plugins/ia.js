@@ -174,9 +174,36 @@ async function responderPregunta({ sock, groupJid, senderJid, pregunta, reply, i
   if (chat) IaPerfiles.guardarTurno(groupJid, chat, autor, pregunta, texto);
 }
 
+// !ia priv y !ia2 priv: la pregunta se queda en el grupo, pero la respuesta solo la ve quien pregunta, como en !susurro.
+// La respuesta no se guarda (chat temporal, respuestas citables): el resto del grupo podría sacársela a la IA.
+const PRIVADO = /^priv(ado)?$/i;
+
+async function responderEnPrivado({ sock, groupJid, senderJid, args, reply, subbot }, { nombre, ia = gptPrompt, sinLimite = false }) {
+  if (subbot) return reply({ text: '⚠️ Las preguntas privadas solo funcionan en grupos donde está el bot principal.' });
+  const pregunta = limitar(args.slice(1).join(' ').trim(), MAX_PREGUNTA, sinLimite);
+  if (!pregunta) return reply({ text: U.aPrefijo(`Uso: *!${nombre} priv <pregunta>*\nLa respuesta solo la ves tú.`) });
+  let texto, mentions = [];
+  try {
+    ({ texto, mentions } = await preguntar({ sock, groupJid, senderJid, pregunta, ia, sinLimite }));
+  } catch (e) {
+    console.error('[IA-PRIV]', e.message);
+    texto = `❌ !${nombre} falló: ${e.message}`;
+  }
+  try {
+    await U.relayPrivadoEnGrupo(sock, groupJid, senderJid, { extendedTextMessage: {
+      text: `${texto}\n\n🤫 Este mensaje solo lo puedes ver tú`,
+      ...(mentions.length && { contextInfo: { mentionedJid: mentions } }),
+    } });
+  } catch (e) {
+    console.error('[IA-PRIV] envío', e.message);
+    await reply({ text: '❌ No pude enviarte la respuesta en privado. Prueba otra vez en un momento.' });
+  }
+}
+
 const MENSAJE_AYUDA = [
   '*!ia help* — muestra esta ayuda',
   '*!ia <pregunta>* — pregunta a la IA',
+  '*!ia priv <pregunta>* — la respuesta solo la ves tú',
   '*!ia add <nombre>* — crea un perfil (envía el prompt en varios mensajes y termina con *!ia stop*)',
   '*!ia extend <nombre>* — añade texto a un perfil (termina con *!ia stop*)',
   '*!ia stop* — guarda el perfil en curso',
@@ -256,6 +283,7 @@ module.exports = {
     const sub = (args[0] || '').toLowerCase();
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia solo funciona en grupos.' });
     if (sub === 'help') return reply({ text: ayuda() });
+    if (PRIVADO.test(sub)) return responderEnPrivado(ctx, { nombre: 'ia' });
     if (['list', ...SUBCOMANDOS_ADMIN].includes(sub)) {
       return gestionar({ ...ctx, sub });
     }
@@ -280,6 +308,8 @@ module.exports = {
     }
     return true;
   },
+  PRIVADO,
+  responderEnPrivado,
   esRespuestaIA: id => !!id && (REGISTROS.ia.ids.has(id) || REGISTROS.ia2.ids.has(id)),
   responderCon: (backend, ctx) => responderPregunta({ ...ctx, ia: backend, registro: REGISTROS.ia2, sinLimite: true }),
   responderCita: async ({ sock, groupJid, senderJid, texto, reply, citada }) => {
