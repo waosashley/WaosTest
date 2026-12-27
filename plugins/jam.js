@@ -110,10 +110,12 @@ module.exports = {
       await responder(`🎤 Poniendo la voz de *${voz.name}*. Puede tardar unos minutos…${corta}`);
       const hecho = await Jam.convertir(mp3, voz, { tono });
       // Una nota de voz vuelve como nota de voz; una canción, como audio normal para no perder calidad
-      const contenido = citado.media.ptt
+      const real = Jam.esReal(voz);
+      const contenido = citado.media.ptt && !real
         ? { audio: await aOgg([], stdin => { stdin.end(hecho); }), mimetype: 'audio/ogg; codecs=opus', ptt: true }
         : { audio: hecho, mimetype: 'audio/mpeg' };
       await sock.sendMessage(groupJid, contenido, { quoted: msg });
+      if (real) await responder(`🤖 Es una imitación hecha con IA: *${voz.name}* no dijo ni cantó esto.`);
     } catch (e) {
       console.error('[JAM]', e.message);
       return responder(`❌ No se pudo: ${e instanceof Jam.ErrorJam ? e.message : 'algo falló en el bot'}.`);

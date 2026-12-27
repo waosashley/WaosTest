@@ -38,6 +38,7 @@ test.beforeEach(() => {
     if (ruta === '/models/custom-spongebob-1000') return si({ data: { id: 'b1', name: 'SpongeBob' } });
     if (ruta === '/models/goku') return si({ data: { id: 'g1', name: 'Goku' } });
     if (ruta === '/models/gru-latino-HXQkx') return si({ data: { id: 'r1', name: 'Gru' } });
+    if (ruta === '/models/custom-nicolas-maduro') return si({ data: { id: 'n1', name: 'Nicolas Maduro', url_param: 'custom-nicolas-maduro' } });
     if (ruta === '/models/luis-miguela-p-club-tum2u') return si({ data: { id: 'l1', name: 'Luis Miguela' } });
     if (ruta === '/models/monica-p-club-jIVQH') return si({ data: { id: 'o2', name: 'Monica' } });
     if (ruta === '/models/vanny-p-club-nQDTP') return si({ data: { id: 'v1', name: 'Vanny' } });
@@ -85,6 +86,16 @@ test('convierte: la voz con ese nombre exacto, y la nota de voz vuelve como nota
   assert.deepEqual(pedidos.filter(p => p.url.endsWith('/covers')).at(-1).cuerpo.voice_model_id, 'o1');
 });
 
+test('la voz de una persona real no sale como nota de voz y lleva aviso', { skip: !ff.FFMPEG }, async () => {
+  for (const n of ['nicolás maduro', 'Maduro']) {
+    const r = await escribir(n, { audio: { ptt: true, seconds: 3 } });
+    assert.deepEqual([r.enviados[0][1].mimetype, r.enviados[0][1].ptt], ['audio/mpeg', undefined]);
+    assert.match(r.textos.at(-1), /imitación hecha con IA/);
+    assert.equal(pedidos.filter(p => p.url.endsWith('/covers')).at(-1).cuerpo.voice_model_id, 'n1');
+  }
+  assert.ok(!(await escribir('goku', { audio: { seconds: 3 } })).textos.some(t => /imitación/.test(t)));
+});
+
 test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip: !ff.FFMPEG }, async () => {
   const gastos = () => pedidos.filter(p => p.url.endsWith('/covers')).length;
   assert.match((await escribir('miku')).textos[0], /Responde a un audio/);
@@ -114,7 +125,7 @@ test('!jam list enseña cada voz fija una vez, separadas por grupo', async () =>
   const [club, otros] = texto.split('Otros personajes');
   assert.equal((texto.match(/^• /gm) || []).length, Jam.fijas().length);
   for (const n of ['saori', 'luis miguela', 'pena', 'adefesia']) assert.ok(club.includes(`*!jam ${n}*`), n);
-  for (const n of ['calamardo', 'goku', 'gru']) assert.ok(otros.includes(`*!jam ${n}*`), n);
+  for (const n of ['calamardo', 'goku', 'gru', 'nicolas maduro']) assert.ok(otros.includes(`*!jam ${n}*`), n);
   assert.equal((await escribir('voces')).textos[0], texto);
 });
 
@@ -138,5 +149,5 @@ test('perdona errores de dedo en nombres largos, y explica si el buscador falla'
   for (const n of ['luis miguel', 'sayori', 'monika']) assert.equal(await Jam.elegirVoz(n), null, n);
   const antes = global.fetch;
   global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
-  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, nicolas maduro, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
 });
