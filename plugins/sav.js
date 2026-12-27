@@ -3,6 +3,7 @@ const { crearStickerDeVideo } = require('./sa');
 
 module.exports = {
   name: 'sav',
+  public: true,
   aliases: ['stickeraudiovideo'],
   run: async ({ sock, msg, groupJid, args, reply }) => {
     const q = U.getQuotedMedia(msg);

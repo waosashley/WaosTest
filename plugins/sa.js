@@ -151,6 +151,7 @@ module.exports = {
   borrar,
   visualAWebp,
   name: 'sa',
+  public: true,
   aliases: ['stickeraudio', 'saudio'],
   run: async ({ sock, msg, groupJid, senderJid, args, reply }) => {
     const clave = `${groupJid}:${senderJid}`;
