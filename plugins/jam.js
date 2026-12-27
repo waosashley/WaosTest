@@ -17,6 +17,7 @@ const AYUDA = [
   '🎤 *Cambiar la voz de un audio o canción*',
   'Responde a un audio o video con *!jam <personaje>*',
   '',
+  '*!jam goku mujer* si la canción la canta una mujer, u *hombre* si la canta un hombre: ajusto la voz al personaje',
   '*!jam miku +5* sube el tono (de -24 a +24)',
   '*!jam list* muestra las voces listas para usar',
   '*!jam voces miku* busca más voces',
@@ -93,8 +94,9 @@ module.exports = {
       }
 
       const resto = [...args];
-      const tono = resto.length > 1 && /^[+-]\d{1,2}$/.test(resto.at(-1)) ? Number(resto.pop()) : undefined;
+      let tono = resto.length > 1 && /^[+-]\d{1,2}$/.test(resto.at(-1)) ? Number(resto.pop()) : undefined;
       if (Math.abs(tono) > 24) return responder('⚠️ El tono va de -24 a +24.');
+      const canta = resto.length > 1 && /^(mujer|hombre)$/i.test(resto.at(-1)) ? resto.pop().toLowerCase() : null; // quién canta la original
       const citado = U.getQuotedMedia(msg);
       const sirve = citado && (['audio', 'video'].includes(citado.type) || (citado.type === 'document' && /^(audio|video)\//.test(citado.media.mimetype || '')));
       if (!sirve) return responder('🎧 Responde a un audio o video con *!jam <personaje>*.');
@@ -105,17 +107,20 @@ module.exports = {
       const nombre = resto.join(' ');
       const voz = await Jam.elegirVoz(nombre);
       if (!voz) return responder(`🔎 No encontré ninguna voz de "${nombre}" en Jammable. Prueba con *!jam voces <otro nombre>*.`);
+      if (canta) {
+        const octava = Jam.octava(voz, canta);
+        if (octava === null) return responder(`🤔 No sé si la voz de *${voz.name}* es de hombre o de mujer. Ponle el tono tú: *+12* si canta un hombre y la voz es de mujer, o *-12* al revés.`);
+        if (octava) tono = Math.max(-24, Math.min(24, octava + (tono || 0)));
+      }
       const mp3 = await aMp3(await module.exports.descargar(citado), citado.type);
       const corta = Number(citado.media.seconds) > MAX_SEGUNDOS ? ` Es largo, así que uso los primeros ${MAX_SEGUNDOS / 60} minutos.` : '';
-      await responder(`🎤 Poniendo la voz de *${voz.name}*. Puede tardar unos minutos…${corta}`);
+      await responder(`🎤 Poniendo la voz de *${voz.name}*. Puede tardar unos minutos…${canta && tono ? ` Canta ${canta === 'mujer' ? 'una mujer' : 'un hombre'}, así que ${tono < 0 ? 'bajo' : 'subo'} la voz.` : ''}${corta}`);
       const hecho = await Jam.convertir(mp3, voz, { tono });
       // Una nota de voz vuelve como nota de voz; una canción, como audio normal para no perder calidad
-      const real = Jam.esReal(voz);
-      const contenido = citado.media.ptt && !real
+      const contenido = citado.media.ptt
         ? { audio: await aOgg([], stdin => { stdin.end(hecho); }), mimetype: 'audio/ogg; codecs=opus', ptt: true }
         : { audio: hecho, mimetype: 'audio/mpeg' };
       await sock.sendMessage(groupJid, contenido, { quoted: msg });
-      if (real) await responder(`🤖 Es una imitación hecha con IA: *${voz.name}* no dijo ni cantó esto.`);
     } catch (e) {
       console.error('[JAM]', e.message);
       return responder(`❌ No se pudo: ${e instanceof Jam.ErrorJam ? e.message : 'algo falló en el bot'}.`);

@@ -38,7 +38,6 @@ test.beforeEach(() => {
     if (ruta === '/models/custom-spongebob-1000') return si({ data: { id: 'b1', name: 'SpongeBob' } });
     if (ruta === '/models/goku') return si({ data: { id: 'g1', name: 'Goku' } });
     if (ruta === '/models/gru-latino-HXQkx') return si({ data: { id: 'r1', name: 'Gru' } });
-    if (ruta === '/models/custom-nicolas-maduro') return si({ data: { id: 'n1', name: 'Nicolas Maduro', url_param: 'custom-nicolas-maduro' } });
     if (ruta === '/models/luis-miguela-p-club-tum2u') return si({ data: { id: 'l1', name: 'Luis Miguela' } });
     if (ruta === '/models/monica-p-club-jIVQH') return si({ data: { id: 'o2', name: 'Monica' } });
     if (ruta === '/models/vanny-p-club-nQDTP') return si({ data: { id: 'v1', name: 'Vanny' } });
@@ -86,14 +85,15 @@ test('convierte: la voz con ese nombre exacto, y la nota de voz vuelve como nota
   assert.deepEqual(pedidos.filter(p => p.url.endsWith('/covers')).at(-1).cuerpo.voice_model_id, 'o1');
 });
 
-test('la voz de una persona real no sale como nota de voz y lleva aviso', { skip: !ff.FFMPEG }, async () => {
-  for (const n of ['nicolás maduro', 'Maduro']) {
-    const r = await escribir(n, { audio: { ptt: true, seconds: 3 } });
-    assert.deepEqual([r.enviados[0][1].mimetype, r.enviados[0][1].ptt], ['audio/mpeg', undefined]);
-    assert.match(r.textos.at(-1), /imitación hecha con IA/);
-    assert.equal(pedidos.filter(p => p.url.endsWith('/covers')).at(-1).cuerpo.voice_model_id, 'n1');
-  }
-  assert.ok(!(await escribir('goku', { audio: { seconds: 3 } })).textos.some(t => /imitación/.test(t)));
+test('mujer u hombre: quién canta la original, y el tono se ajusta una octava', { skip: !ff.FFMPEG }, async () => {
+  const tono = async t => { const r = await escribir(t, { audio: { seconds: 3 } }); return [pedidos.filter(p => p.url.endsWith('/covers')).at(-1).cuerpo.pitch_semitones, r.textos[0]]; };
+  const [baja, aviso] = await tono('goku mujer'); assert.equal(baja, -12); assert.match(aviso, /Canta una mujer, así que bajo/);
+  assert.equal((await tono('bob esponja MUJER'))[0], -12); assert.equal((await tono('saori hombre'))[0], 12); assert.equal((await tono('luis miguela hombre +2'))[0], 14);
+  for (const t of ['goku hombre', 'saori mujer', 'saori']) assert.equal((await tono(t))[0], undefined, t);
+  assert.equal((await tono('saori mujer -3'))[0], -3);
+  const antes = pedidos.filter(p => p.url.endsWith('/covers')).length;
+  assert.match((await escribir('miku mujer', { audio: { seconds: 3 } })).textos[0], /No sé si la voz de \*Mikú\*/);
+  assert.equal(pedidos.filter(p => p.url.endsWith('/covers')).length, antes, 'no gasta');
 });
 
 test('avisa sin gastar cuando falta algo, y cuenta el fallo de Jammable', { skip: !ff.FFMPEG }, async () => {
@@ -125,7 +125,7 @@ test('!jam list enseña cada voz fija una vez, separadas por grupo', async () =>
   const [club, otros] = texto.split('Otros personajes');
   assert.equal((texto.match(/^• /gm) || []).length, Jam.fijas().length);
   for (const n of ['saori', 'luis miguela', 'pena', 'adefesia']) assert.ok(club.includes(`*!jam ${n}*`), n);
-  for (const n of ['calamardo', 'goku', 'gru', 'nicolas maduro']) assert.ok(otros.includes(`*!jam ${n}*`), n);
+  for (const n of ['calamardo', 'goku', 'gru']) assert.ok(otros.includes(`*!jam ${n}*`), n);
   assert.equal((await escribir('voces')).textos[0], texto);
 });
 
@@ -149,5 +149,5 @@ test('perdona errores de dedo en nombres largos, y explica si el buscador falla'
   for (const n of ['luis miguel', 'sayori', 'monika']) assert.equal(await Jam.elegirVoz(n), null, n);
   const antes = global.fetch;
   global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
-  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, nicolas maduro, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
 });
