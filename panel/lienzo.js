@@ -5,7 +5,8 @@ const cv = $('cv'), X = cv.getContext('2d', { alpha: false }), dpr = () => Math.
 const leeL = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, ponL = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 /* ---------- Estado ---------- */
-let yo = null, enlinea = false, gente = {}, zonas = [], ver = new Map(), pausa = false, ws = null, mirando = false, personas = [], pideAutor = 0, capas = [], papelera = [], copias = [];
+let yo = null, enlinea = false, gente = {}, zonas = [], ver = new Map(), pausa = false, ws = null, mirando = false, personas = [], pideAutor = 0, capas = [], papelera = [], copias = [], actualizando = false, recargar = false;
+const VERSION = document.documentElement.dataset.v;
 const V = { x: LADO / 2, y: LADO / 2, z: 0.6, g: 0, ...leeL('vista', {}) };
 const C = { p: 'pluma', goma: 'pluma', col: '#22262e', op: {}, tam: {}, modo: 'normal', capa: 3, bloqueo: false, est: 3, afilar: true, tol: 0.12, ref: 'todas', muestras: [], vistas: {}, sinOtros: false, soloLapiz: null, ...leeL('ajustes', {}) };
 for (const k of ['p', 'goma']) if (!Object.hasOwn(PINCELES, C[k])) C[k] = 'pluma'; C.vistas = { ...C.vistas };
@@ -86,14 +87,15 @@ function pintar() {
 /* ---------- Conexión ---------- */
 const manda = x => { if (ws?.readyState === 1) ws.send(JSON.stringify(x)); }; let intento = 0, pide = 0;
 function conectar() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/vivo`); ws.binaryType = 'arraybuffer'; let entro = false;
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/vivo?v=${VERSION}`); ws.binaryType = 'arraybuffer'; let entro = false;
   ws.onmessage = e => { entro = true; typeof e.data === 'string' ? recibir(JSON.parse(e.data)) : recibirImagen(e.data); };
   ws.onclose = async e => {
     enlinea = false; vivos.clear(); barras(); if (e.code === 4003) return final('Ya no puedes entrar al lienzo', 'La moderación cerró tu acceso.'); if (e.code === 4001) return final('Abriste el lienzo en otras pestañas', 'Cierra alguna y recarga esta página.');
-    if (!entro) { const r = await fetch('m/5/0/0').catch(() => null); if (r?.status === 401) return sinEntrada(); } intento++; setTimeout(conectar, Math.min(15000, 600 * 2 ** intento)); };
+    if (!entro) { const r = await fetch('m/5/0/0').catch(() => null); if (r?.status === 401) return sinEntrada(); } if (actualizando && intento < 60) { intento++; return setTimeout(conectar, 1000); } intento++; setTimeout(conectar, Math.min(15000, 600 * 2 ** intento)); };
 }
 function recibir(m) {
-  if (m.t === 'hola') { intento = 0; const primera = !yo; yo = m; enlinea = true; gente = m.gente; zonas = m.zonas; pausa = m.pausa; ver = new Map(Object.entries(m.ver)); ponerCapas(m.capas); if (pendientes.size) avisar('Se cortó la conexión. Revisa si se guardó lo último que hiciste.'); for (const a of pendientes.values()) a.fin?.('corte'); for (const a of pendientes.values()) for (const k of a.ks) { const q = T.get(k); if (q) q.viejo = true; } recientes.length = 0; pendientes.clear(); for (const [k, q] of T) if ((ver.get(k) || 0) !== q.v) q.viejo = true; if (primera) empezar(); mandarVista(); barras(); return pedir(); }
+  if (m.t === 'hola') { intento = 0; const primera = !yo; yo = m; enlinea = true; gente = m.gente; zonas = m.zonas; pausa = m.pausa; ver = new Map(Object.entries(m.ver)); ponerCapas(m.capas); if (pendientes.size) avisar('Se cortó la conexión. Revisa si se guardó lo último que hiciste.'); for (const a of pendientes.values()) a.fin?.('corte'); for (const a of pendientes.values()) for (const k of a.ks) { const q = T.get(k); if (q) q.viejo = true; } recientes.length = 0; pendientes.clear(); for (const [k, q] of T) if ((ver.get(k) || 0) !== q.v) q.viejo = true; actualizando = false; cartel(); if (m.v !== VERSION && !primera) recargar = true; if (primera) empezar(); mandarVista(); barras(); return pedir(); }
+  if (m.t === 'actualizar') { if (mio) acabarTrazo(); actualizando = true; return cartel('Actualizando el lienzo…', 'Lo que pintaste está guardado. Vuelves en unos segundos, sin pedir otro enlace.'); } if (m.t === 'seguir') { actualizando = false; return cartel(); }
   if (m.t === 'gente') { gente = m.l; barras(); if (abierta === 'gente') abrir('gente'); return; } if (m.t === 'zonas') { zonas = m.l; if (abierta === 'zonas') abrir('zonas'); return pedir(); } if (m.t === 'pausa') { pausa = m.si; avisar(pausa ? 'El lienzo está en pausa: ahora no se puede pintar' : 'Ya se puede pintar otra vez'); return; } if (m.t === 'aviso') return avisar(m.x);
   if (m.t === 'ver') { for (const [k, v] of Object.entries(m.k)) { ver.set(k, v); const q = T.get(k); if (q && q.v < v) q.viejo = true; } return pedir(); }
   if (m.t === 'rep') { for (const [k, v] of Object.entries(m.k)) { ver.set(k, v); const q = T.get(k); if (q) q.viejo = true; } return pedir(); }
@@ -143,7 +145,7 @@ const visibles = () => capas.filter(c => vista(c.id)).map(c => c.id), refCapas =
 function colorEn(px, py) { const [x, y] = aMundo(px, py), r = hoja2(1, 1).getContext('2d'); r.fillStyle = '#fff'; r.fillRect(0, 0, 1, 1); const i = Math.floor(x / CUADRO), j = Math.floor(y / CUADRO); motor.apilar(capasEn(i, j, [C.capa]), recortes, id => T.get(M.clave(id, i, j))?.x?.canvas, vista, (img, f, g) => { r.globalAlpha = f; r.globalCompositeOperation = g; r.drawImage(img, -Math.floor(x % CUADRO), -Math.floor(y % CUADRO)); }); return `#${[...r.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('')}`; }
 
 /* ---------- Pintar ---------- */
-function puedo(deLejos) { if (!enlinea) return avisar('Reconectando… espera un momento'), false; if (pausa && !yo.staff) return avisar('El lienzo está en pausa'), false; if (poniendo) return avisar(`Espera a que termine de ponerse la imagen (${poniendo})`), false; if (lejos() && !deLejos) return avisar('Acércate con dos dedos para poder pintar'), false; if (!vista(C.capa)) return avisar(`La capa «${nombreCapa(C.capa)}» está oculta`), false; return true; }
+function puedo(deLejos) { if (actualizando) return false; if (!enlinea) return avisar('Reconectando… espera un momento'), false; if (pausa && !yo.staff) return avisar('El lienzo está en pausa'), false; if (poniendo) return avisar(`Espera a que termine de ponerse la imagen (${poniendo})`), false; if (lejos() && !deLejos) return avisar('Acércate con dos dedos para poder pintar'), false; if (!vista(C.capa)) return avisar(`La capa «${nombreCapa(C.capa)}» está oculta`), false; return true; }
 const dentroDeOtra = (x, y) => zonas.find(z => !z.mia && !z.abierta && x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h);
 function opNueva() { const g = H === 'goma', p = pincel(); return { h: 'trazo', c: C.capa, p, col: C.col, t: tam(), op: opac(), m: g ? 'borrar' : C.modo, s: Math.floor(Math.random() * 2 ** 31), ...(C.bloqueo && !g && { b: 1 }), ...(regla?.sim && { sim: { ...regla.sim } }), pts: [] }; }
 function empezarTrazo(e, x, y) {
@@ -382,6 +384,10 @@ document.addEventListener('input', e => { if (e.target.id === 'bp') { filtroP = 
 /* ---------- Empezar ---------- */
 const sinEntrada = () => final('Lienzo de la comunidad', 'Para entrar escribe <b>!lienzo</b> en WhatsApp y abre el enlace que te manda el bot. Solo hace falta una vez en cada aparato.');
 function lugarDeEnlace() { const m = /^#(\d{1,5}),(\d{1,5})$/.exec(location.hash); if (m) { Object.assign(V, { x: +m[1], y: +m[2], z: 0.6, g: 0 }); history.replaceState(null, '', '/'); cambioVista(); } }
-function empezar() { const s = document.createElement('style'); s.textContent = LETRAS.map(f => `@font-face{font-family:'${f}';src:url(f/${f.replace(/ /g, '')}.ttf);font-display:swap}`).join(''); document.head.append(s); armar(); $('ui').hidden = false; $('fin').hidden = true; lugarDeEnlace(); cambioVista(); if (!leeL('visto')) ayuda(true); setInterval(() => { if (lejos()) pedir(); }, 5000); }
+// Aviso que se queda arriba mientras dura la actualización
+function cartel(t, x) { $('act')?.remove(); if (!t) return; const d = document.createElement('div'); d.id = 'act'; d.setAttribute('role', 'status'); d.innerHTML = `<i></i><span><b>${t}</b><small>${x}</small></span>`; document.body.append(d); }
+// Con una versión nueva la página se recarga sola, en el mismo sitio, cuando no hay nada a medias
+setInterval(() => { if (!recargar || !enlinea || mio || flota || sel || poniendo || lazo || dedos.size || pendientes.size || $('dlg').open || Date.now() - leeL('recarga', 0) < 30000) return; recargar = false; salvar(); ponL('recarga', Date.now()); location.reload(); }, 700);
+function empezar() { if (Date.now() - leeL('recarga', 0) < 15000) avisar('Listo: ya tienes la versión nueva'); const s = document.createElement('style'); s.textContent = LETRAS.map(f => `@font-face{font-family:'${f}';src:url(f/${f.replace(/ /g, '')}.ttf);font-display:swap}`).join(''); document.head.append(s); armar(); $('ui').hidden = false; $('fin').hidden = true; lugarDeEnlace(); cambioVista(); if (!leeL('visto')) ayuda(true); setInterval(() => { if (lejos()) pedir(); }, 5000); }
 addEventListener('hashchange', () => { if (location.hash.startsWith('#clave=')) location.reload(); else lugarDeEnlace(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) cancelar(); else pedir(); });
 (async () => { const c = /^#clave=([0-9a-f]+)$/.exec(location.hash)?.[1]; if (c) { history.replaceState(null, '', '/'); await fetch('entrar', { method: 'POST', headers: { 'X-Panel': '1' }, body: JSON.stringify({ clave: c }) }).catch(() => {}); } const r = await fetch('m/5/0/0').catch(() => null); if (r?.status === 401) return c ? final('Este enlace ya no sirve', 'Ya se usó o pasaron más de 10 minutos. Escribe <b>!lienzo</b> en WhatsApp para pedir otro.') : sinEntrada(); conectar(); })();

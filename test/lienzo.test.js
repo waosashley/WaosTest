@@ -202,3 +202,9 @@ test('una imagen en varios trozos se deshace y se rehace de una vez', async t =>
   const ve = async () => Promise.all([100, 700, 1300, 1900].map(async x => (await color(ana, x, 100)) === '0,170,0,255')); a.manda({ t: 'des' }); await a.espera(x => x.t === 'rep'); assert.deepEqual(await ve(), [false, false, false, true], 'la de otra persona se queda'); assert.equal(await color(ana, 100, 700), '255,0,0,255');
   a.manda({ t: 'reh' }); await a.espera(x => x.t === 'rep'); assert.deepEqual(await ve(), [true, true, true, true]);
 });
+
+test('actualizar sin echar a nadie: avisa, no pierde trazos, y la misma sesión sigue sirviendo', async t => {
+  const s = await abrir(t), ana = await s.entrar('ana'), a = await ana.conectar(), vieja = new WebSocket(`ws://${s.base}/vivo?v=${a.hola.v}`, { headers: { Cookie: ana.galleta, Origin: `http://${s.base}` } }); await new Promise(z => vieja.on('open', z)); assert.match(a.hola.v, /^[0-9a-f]{12}$/); assert.ok((await (await fetch(`http://${s.base}/`)).text()).includes(`data-v="${a.hola.v}"`));
+  const listo = s.L.prepararReinicio(300); await a.espera(x => x.t === 'actualizar'); assert.equal((await a.pintar(linea(50, 100, 400, 100))).t, 'si', 'lo que iba a medias entra'); await listo; assert.ok(fs.existsSync(path.join(s.carpeta, 'cuadros', '1_0_0.png')), 'ya está en disco'); assert.match((await a.pintar(linea(50, 200, 400, 200))).x, /actualizando/);
+  s.cerrar(); const s2 = await abrir(t, s.carpeta), q = await fetch(`http://${s2.base}/c/1/0/0`, { headers: { Cookie: ana.galleta } }); assert.equal(q.status, 200, 'sin pedir otro enlace');
+});
