@@ -50,7 +50,7 @@
   /* ---- Validar lo que manda alguien: se rehace campo por campo. Devuelve null si no sirve. ---- */
   const num = (x, a, b, d) => (typeof x === 'number' && Number.isFinite(x) ? lim(x, a, b) : d);
   function limpiar(o) {
-    if (!o || typeof o !== 'object' || !Number.isInteger(o.c) || o.c < 0 || o.c >= CAPAS.length) return null;
+    if (!o || typeof o !== 'object' || !Number.isInteger(o.c) || o.c < 0 || o.c > 1e6) return null; // si esa capa existe y se puede usar lo mira el servidor
     const r = { h: o.h, c: o.c, op: num(o.op, 0.01, 1, 1), m: Object.hasOwn(MODOS, o.m) ? o.m : 'normal', ...(o.b && { b: 1 }) };
     if (o.h === 'trazo') {
       if (!Object.hasOwn(PINCELES, o.p) || !Array.isArray(o.pts) || o.pts.length < 3 || o.pts.length % 3 || o.pts.length > MAX.puntos * 3) return null;
@@ -75,6 +75,9 @@
     const p = PINCELES[o.p]; let l = 0; for (let i = 3; i < o.pts.length; i += 3) l += Math.hypot(o.pts[i] - o.pts[i - 3], o.pts[i + 1] - o.pts[i - 2]);
     return (o.pts.length / 3 + l / Math.max(0.6, (p.linea ? 0.25 : p.esp) * o.t * 0.5)) * copias(o.sim);
   }
+
+  // Capa sobre la que se recorta cada capa con recorte: la primera sin recorte que tenga debajo, suya o común
+  function bases(capas) { const r = new Map(); capas.forEach((c, i) => { if (!c.clip) return; for (let j = i - 1; j >= 0; j--) if (!capas[j].clip && (!capas[j].u || capas[j].u === c.u)) { r.set(c.id, capas[j]); break; } }); return r; }
 
   // hoja(w, h): crea un canvas. Cambia entre el navegador y el servidor.
   function crear(hoja) {
@@ -163,8 +166,17 @@
       if (o.h === 'trazo') { const t = trazo || trazoDe(o, solo), r = []; for (const [k, x] of t.hojas) { if (solo && k !== solo) continue; const [, i, j] = partirClave(k), q = cuadro(k); r.push(k); if (q) fundir(q, x.canvas, o, o.m, 0, 0, i * CUADRO, j * CUADRO, o.ex); } return r; }
       const ks = solo ? [solo] : tocados(o); for (const k of ks) { const q = cuadro(k); if (!q) continue; const [, i, j] = partirClave(k), ox = i * CUADRO, oy = j * CUADRO; o.partes.forEach((p, n) => { if (p.x < ox + CUADRO && p.x + p.w > ox && p.y < oy + CUADRO && p.y + p.h > oy) fundir(q, imgs[n], o, p.m, p.x - ox, p.y - oy, ox, oy, o.ex); }); } return ks;
     }
-    return { Trazo, trazoDe, fundir, aplicar, tocados, punta };
+    // Junta las capas de un cuadro, de abajo arriba. img(id): su dibujo o null · vista(id): cuánto se ve · dibuja(imagen, fuerza, mezcla)
+    let recorte = null;
+    function apilar(capas, base, img, vista, dibuja) {
+      for (const c of capas) {
+        const v = c.op * vista(c.id); if (!v) continue; let im = img(c.id); if (!im) continue; const b = c.clip && base.get(c.id);
+        if (b) { if (!vista(b.id)) continue; recorte ||= hoja(CUADRO, CUADRO).getContext('2d'); recorte.globalCompositeOperation = 'copy'; recorte.drawImage(im, 0, 0); const bi = img(b.id); if (!bi) continue; recorte.globalCompositeOperation = 'destination-in'; recorte.drawImage(bi, 0, 0); im = recorte.canvas; }
+        dibuja(im, v, MODOS[c.m][1]);
+      }
+    }
+    return { apilar, Trazo, trazoDe, fundir, aplicar, tocados, punta };
   }
 
-  return { CUADRO, LADO, LINEA, CAPAS, MODOS, MAX, PINCELES, limpiar, crear, clave, partirClave, rgb, aHsl, lim };
+  return { CUADRO, LADO, LINEA, CAPAS, MODOS, MAX, PINCELES, limpiar, bases, crear, clave, partirClave, rgb, aHsl, lim };
 });
