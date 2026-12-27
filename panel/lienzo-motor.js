@@ -3,7 +3,7 @@
 ((raiz, crear) => { if (typeof module === 'object') module.exports = crear(); else raiz.Motor = crear(); })(globalThis, () => {
   const CUADRO = 512, LADO = 16384, LINEA = LADO / CUADRO;
   const CAPAS = ['Fondo', 'Color', 'Sombras y luces', 'Líneas'];
-  const MODOS = { normal: ['Normal', 'source-over'], multiplicar: ['Multiplicar', 'multiply'], trama: ['Trama', 'screen'], superponer: ['Superponer', 'overlay'], suma: ['Suma', 'lighter'], luzsuave: ['Luz suave', 'soft-light'], luzfuerte: ['Luz fuerte', 'hard-light'], oscurecer: ['Oscurecer', 'darken'], aclarar: ['Aclarar', 'lighten'], borrar: ['Borrar', 'destination-out'] };
+  const MODOS = { normal: ['Normal', 'source-over'], multiplicar: ['Multiplicar', 'multiply'], trama: ['Trama', 'screen'], superponer: ['Superponer', 'overlay'], suma: ['Añadir', 'lighter'], luzsuave: ['Luz suave', 'soft-light'], luzfuerte: ['Luz fuerte', 'hard-light'], oscurecer: ['Oscurecer', 'darken'], aclarar: ['Aclarar', 'lighten'], subexponer: ['Subexponer color', 'color-burn'], sobreexponer: ['Sobreexponer color', 'color-dodge'], diferencia: ['Diferencia', 'difference'], exclusion: ['Exclusión', 'exclusion'], tono: ['Tono', 'hue'], saturacion: ['Saturación', 'saturation'], color: ['Color', 'color'], luminosidad: ['Luminosidad', 'luminosity'], borrar: ['Borrar', 'destination-out'] };
   const MAX = { puntos: 4000, sellos: 60000, tam: 600, partes: 24, parte: 2048, cuadros: 220 };
 
   // punta: forma del sello · linea: trazo continuo, sin sellos · esp: separación (en tamaños) · flujo: fuerza de cada sello
