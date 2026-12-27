@@ -1,16 +1,27 @@
 const U = require('../lib/utils');
 const Lienzo = require('../lib/lienzo');
 
+const hace = ms => { const m = Math.floor(ms / 60e3), de = (n, uno, varios) => `hace ${n} ${n === 1 ? uno : varios}`; return m < 1 ? 'hace un momento' : m < 60 ? de(m, 'minuto', 'minutos') : m < 1440 ? de(Math.floor(m / 60), 'hora', 'horas') : de(Math.floor(m / 1440), 'día', 'días'); };
+const quien = p => (p.n ? `*${p.n}*` : 'alguien sin nombre');
+
+async function status({ sock, msg, groupJid }, responder) {
+  const q = await Lienzo.comoVa(); if (!q) return responder('⚠️ El lienzo no está disponible ahora. La dueña puede revisarlo con !dominio.');
+  if (!q.foto) return responder('🎨 El lienzo todavía está vacío. Entra con !lienzo y estrénalo.');
+  const [ultimo, ...otros] = q.ultimos, texto = `🎨 *Así va el lienzo*\n\n🖌️ Último trazo: ${ultimo ? `${hace(ultimo.hace)}, de ${quien(ultimo)}` : 'no hay registro'}\n👥 Dentro ahora: ${q.dentro || 'nadie'}${otros.length ? `\n\n🕒 *También pintaron*\n${otros.map(p => `• ${quien(p)}, ${hace(p.hace)}`).join('\n')}` : ''}\n\nPara pintar: !lienzo`;
+  await sock.sendMessage(groupJid, { image: q.foto, mimetype: 'image/jpeg', caption: U.aPrefijo(texto) }, { quoted: msg });
+}
+
 // Enlace para entrar al lienzo comunitario. Se pide una vez por aparato: después la página recuerda a cada quien.
 module.exports = {
   name: 'lienzo',
   aliases: ['mural'],
   public: true,
   segundoPlano: true,
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
     const responder = texto => reply({ text: U.aPrefijo(texto), linkPreview: null });
     const enGrupo = groupJid.endsWith('@g.us');
     try {
+      if (/^(status|estado)$/i.test(args?.[0] || '')) return await status({ sock, msg, groupJid }, responder);
       const persona = await Lienzo.identificar([senderJid, senderPn], sock);
       if (!persona) return responder('⚠️ No pude identificar tu cuenta. Prueba otra vez en un momento.');
       const r = await Lienzo.enlace(persona, msg.pushName);
