@@ -8,20 +8,22 @@
 
   // punta: forma del sello · linea: trazo continuo, sin sellos · esp: separación (en tamaños) · flujo: fuerza de cada sello
   // pt / po: cuánto baja el tamaño / la fuerza sin presión · afila: se afina al empezar y acabar
-  // az: azar [posición, tamaño, giro, tono] · sigue: gira con la línea · g: grupo
+  // az: azar [posición, tamaño, giro, tono] · sigue: gira con la línea · g: grupo · simple: sale también en «Simple»
   const PINCELES = {
-    pluma: { n: 'Pluma (dura)', g: 'Básicos', linea: 1, pt: 0.35, tam: 8 },
-    plumasuave: { n: 'Pluma (suave)', g: 'Básicos', punta: 'media', esp: 0.08, flujo: 0.7, pt: 0.35, tam: 10 },
-    plumag: { n: 'Pluma G', g: 'Básicos', linea: 1, pt: 0.05, afila: 1, tam: 12 },
-    fija: { n: 'Rotulador fino', g: 'Básicos', linea: 1, pt: 1, tam: 6 },
+    // Los principales, en el orden y con los grosores de ibis
+    plumasuave: { n: 'Pluma (Suave)', g: 'Básicos', punta: 'media', esp: 0.06, flujo: 0.7, pt: 0.05, afila: 1, tam: 10 },
+    pluma: { n: 'Pluma (Fuerte)', g: 'Básicos', linea: 1, pt: 0.05, afila: 1, tam: 10 },
+    rotusuave: { n: 'Rotulador (Suave)', g: 'Básicos', punta: 'media', esp: 0.06, flujo: 0.7, pt: 1, tam: 5 },
+    fija: { n: 'Rotulador (Fuerte)', g: 'Básicos', linea: 1, pt: 1, tam: 2 },
+    aero: { n: 'Aerógrafo (Normal)', g: 'Aerógrafo', punta: 'suave', esp: 0.08, flujo: 0.09, pt: 1, po: 0.15, simple: 1, tam: 90 },
+    plumag: { n: 'Pluma G', g: 'Básicos', linea: 1, pt: 0, afila: 1, tam: 12 },
     pixel: { n: 'Digital (píxel)', g: 'Básicos', punta: 'pixel', esp: 0.2, flujo: 1, pt: 1, tam: 2 },
     lapiz: { n: 'Lápiz (grafito)', g: 'Lápices', punta: 'grano', esp: 0.12, flujo: 0.55, pt: 0.5, po: 0.25, az: [0.05, 0, 1, 0], tam: 8 },
     lapizfino: { n: 'Portaminas', g: 'Lápices', punta: 'grano', esp: 0.15, flujo: 0.75, pt: 0.7, po: 0.3, az: [0.08, 0.1, 1, 0], tam: 4 },
     crayon: { n: 'Crayón', g: 'Lápices', punta: 'cera', esp: 0.14, flujo: 0.6, pt: 0.75, po: 0.5, az: [0.04, 0.05, 1, 0], tam: 26 },
     tiza: { n: 'Tiza', g: 'Lápices', punta: 'tiza', esp: 0.18, flujo: 0.5, pt: 0.8, po: 0.4, az: [0.06, 0.1, 1, 0], tam: 34 },
     carbon: { n: 'Carboncillo', g: 'Lápices', punta: 'tiza', esp: 0.09, flujo: 0.22, pt: 0.6, po: 0.2, az: [0.12, 0.2, 1, 0], tam: 40 },
-    aero: { n: 'Aerógrafo (normal)', g: 'Aerógrafo', punta: 'suave', esp: 0.08, flujo: 0.09, pt: 1, po: 0.15, tam: 90 },
-    aerofuerte: { n: 'Aerógrafo (trapecio)', g: 'Aerógrafo', punta: 'media', esp: 0.08, flujo: 0.16, pt: 1, po: 0.2, tam: 70 },
+    aerofuerte: { n: 'Aerógrafo (Trapecio)', g: 'Aerógrafo', punta: 'media', esp: 0.08, flujo: 0.16, pt: 1, po: 0.2, tam: 70 },
     spray: { n: 'Espray (partículas)', g: 'Aerógrafo', punta: 'gotas', esp: 0.16, flujo: 0.7, pt: 1, az: [0.15, 0.2, 1, 0], tam: 70 },
     pincel: { n: 'Pincel de tinta', g: 'Pinceles', linea: 1, pt: 0, afila: 1, tam: 26 },
     plano: { n: 'Pincel plano', g: 'Pinceles', punta: 'plana', esp: 0.05, flujo: 0.5, pt: 0.8, sigue: 1, tam: 40 },
