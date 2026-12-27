@@ -224,7 +224,7 @@ test('acciones sobre personas, con las protecciones de los comandos', async () =
   for (const a of ['expulsar', 'quitaradmin', 'silenciar', 'banbot', 'advertir', 'borrar']) {
     await mal(a, { personas: [BETO[1]] }, /a ti/);
     await mal(a, { personas: [BOT[1]] }, /al bot/);
-    await mal(a, { personas: [DUENA[1]] }, /staff/);
+    await mal(a, { personas: [DUENA[1]] }, /dueña del bot/);
     await mal(a, { personas: [BETO[0]] }, /ya no está/);
   }
   await mal('expulsar', { personas: ['9050@lid'] }, /ya no está/);
@@ -250,6 +250,21 @@ test('acciones sobre personas, con las protecciones de los comandos', async () =
   const reg = (await beto.pedir(`api/registro?id=${HIJO}`))[1];
   assert.match(reg.at(-1).x, /Expulsó a/);
   assert.match(reg[0].n, /\(…1222\)$/);
+});
+
+test('al staff se le puede expulsar aunque sea admin; a la dueña del bot, nunca', async t => {
+  const n = id => U.userNum(id), roles = ['owner', 'vip', 'tester']; t.after(() => roles.forEach(r => U.quitarRol(r, [n(EVA[0])])));
+  const eva = sock.grupos[HIJO].participants.find(x => x.id === EVA[1]); eva.admin = 'admin'; const beto = await sesion(BETO);
+  for (const rol of roles) {
+    U.darRol(rol, [n(EVA[0])]); assert.ok(U.isBotOwner(EVA[0]), rol);
+    for (const a of ['silenciar', 'quitaradmin', 'banbot']) assert.match((await beto.hacer(HIJO, a, { personas: [EVA[1]] }))[1].error, /staff/, 'lo demás sigue protegido');
+    const m = (await beto.pedir(`api/grupo?id=${HIJO}`))[1].miembros; assert.deepEqual([m.find(x => x.id === EVA[1]).staff, m.find(x => x.id === EVA[1]).fija, m.find(x => x.id === DUENA[1]).fija], [true, undefined, true]);
+    assert.equal((await beto.hacer(HIJO, 'expulsar', { personas: [EVA[1]] }))[0], 200, rol); assert.deepEqual(hecho.pop(), ['gente', HIJO, [EVA[1]], 'remove']); U.quitarRol(rol, [n(EVA[0])]);
+  }
+  // ni sola, ni entre varias, ni si WhatsApp solo da su LID
+  for (const personas of [[DUENA[1]], [CARO[1], DUENA[1]]]) assert.match((await beto.hacer(HIJO, 'expulsar', { personas }))[1].error, /dueña del bot/);
+  const d = sock.grupos[HIJO].participants.find(x => x.id === DUENA[1]); delete d.phoneNumber; sock.signalRepository.lidMapping = { getPNForLID: async () => DUENA[0] };
+  assert.match((await beto.hacer(HIJO, 'expulsar', { personas: [DUENA[1]] }))[1].error, /dueña del bot/); assert.equal(hecho.length, 0);
 });
 
 test('acciones de grupo y de comunidad', async () => {
