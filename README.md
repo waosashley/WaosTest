@@ -238,6 +238,8 @@ Exporta las cookies en formato Netscape, con la sesión iniciada, y guárdalas e
 
 Las tres primeras, y todo el estado antiguo de `data/`, están fuera de Git porque contienen datos de personas. **Para hacer un respaldo, detén el bot** y copia las tres, incluidos los archivos auxiliares de SQLite.
 
+El lienzo (`!lienzo`) guarda solo una copia completa cada madrugada en `.bot-data/lienzo/copias/` y manda una por semana al privado de la dueña. Para usar una recibida por WhatsApp, descomprime el `.tar` dentro de esa carpeta: aparece en la página, en «Copias de seguridad».
+
 <details>
 <summary><b>Qué se conserva y cuánto tiempo</b></summary>
 <br>

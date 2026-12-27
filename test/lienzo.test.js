@@ -163,3 +163,35 @@ test('capas libres: cada quien las suya, con nombre, orden, copia, combinar y pa
   let k; for (let i = 0; i < 25; i++) { k = await pide(a, { a: 'nueva' }); if (k.t === 'no' && /rápido/.test(k.x)) { ahora += 60000; i--; } else if (k.t === 'no') break; } assert.match(k.x, /hasta 20/);
   s.cerrar(); const s2 = await abrir(t, s.carpeta, { ahora: () => ahora }), a2 = await (await s2.entrar('ana')).conectar(); assert.ok(a2.hola.capas.some(c => c.n === 'Mi gato b' && c.id === E)); assert.ok(fs.readdirSync(path.join(s.carpeta, 'cuadros')).some(f => f.startsWith(`${D}_`))); s2.cerrar(); ahora += 8 * 24 * HORA; await abrir(t, s.carpeta, { ahora: () => ahora }); assert.ok(!fs.readdirSync(path.join(s.carpeta, 'cuadros')).some(f => f.startsWith(`${D}_`)), 'a los siete días se borra');
 });
+
+test('copias: una cada madrugada, siete guardadas, y se recupera el lienzo entero de un día', async t => {
+  let ahora = Date.UTC(2027, 0, 10, 18); const s = await abrir(t, undefined, { ahora: () => ahora }), jefa = await s.entrar('jefa', { duena: true }), malo = await s.entrar('malo'), j = await jefa.conectar(), m = await malo.conectar();
+  await s.L.copiaDelDia(); assert.equal(s.L.copias().length, 0, 'vacío no se copia'); await j.pintar(linea(50, 100, 700, 100, { col: '#00ff00' })); j.manda({ t: 'capa', a: 'nueva', n: 'Cielo' }); const capa = (await j.espera(x => x.t === 'capas')).id; await j.pintar(linea(50, 300, 400, 300, { c: capa, col: '#0000ff' }));
+  await s.L.copiaDelDia(); await s.L.copiaDelDia(); const [buena] = s.L.copias(); assert.equal(s.L.copias().length, 1); assert.equal(buena.tipo, 'dia'); assert.equal(buena.t, ahora);
+  // El saboteador tapa lo bueno y pinta en un sitio nuevo; además desaparece la capa
+  ahora += 24 * HORA; await m.pintar(linea(50, 100, 700, 100, { t: 80 })); await m.pintar(linea(2000, 2000, 2100, 2000)); j.manda({ t: 'capa', a: 'borrar', id: capa }); await s.L.copiaDelDia(); assert.equal(await color(jefa, 200, 100), '255,0,0,255');
+  for (const x of [{ t: 'copias' }, { t: 'copiar' }, { t: 'recuperarcopia', id: buena.id }, { t: 'enviarcopia' }]) m.manda(x); await m.pintar(linea(2000, 2200, 2100, 2200)); assert.ok(!m.llegan.some(x => x.t === 'copias')); assert.equal(await color(jefa, 200, 100), '255,0,0,255', 'solo la dueña');
+  j.manda({ t: 'recuperarcopia', id: '../cuadros' }); assert.match((await j.espera(x => x.t === 'no')).x, /ya no está/);
+  ahora += 60e3; m.llegan.length = 0; j.llegan.length = 0; j.manda({ t: 'recuperarcopia', id: buena.id }); assert.match((await j.espera(x => x.t === 'aviso')).x, /Listo/); const h = await m.espera(x => x.t === 'hola'); assert.ok(h.capas.some(c => c.id === capa)); assert.ok(!Object.keys(h.ver).some(k => k.startsWith('1/3/')));
+  assert.deepEqual([await color(jefa, 200, 100), await color(jefa, 200, 300, capa), await color(jefa, 2050, 2000)], ['0,255,0,255', '0,0,255,255', '0,0,0,0']); assert.equal((await autor(j, 200, 100)).n, 'jefa'); const mini = await (await jefa.pedir('m/1/1/1')).arrayBuffer(); assert.equal(mini.byteLength, 0);
+  await m.pintar(linea(50, 400, 400, 400)); assert.equal(await color(jefa, 200, 400), '255,0,0,255', 'se sigue pintando');
+  const previa = s.L.copias().find(c => c.tipo === 'antes'); ahora += 60e3; j.manda({ t: 'recuperarcopia', id: previa.id }); await j.espera(x => x.t === 'aviso'); assert.deepEqual([await color(jefa, 200, 100), await color(jefa, 2050, 2000), await color(jefa, 200, 400)], ['255,0,0,255', '255,0,0,255', '0,0,0,0'], 'y se puede volver');
+  for (let i = 0; i < 9; i++) { ahora += 24 * HORA; await s.L.copiaDelDia(); } assert.equal(s.L.copias().filter(c => c.tipo === 'dia').length, 7); const q = await s.L.empaquetarCopia(); assert.ok(q.peso > 1000);
+  // La que se manda por WhatsApp sirve en un servidor nuevo, donde los números de autor son otros
+  const s2 = await abrir(t, undefined, { ahora: () => ahora }), otra = await s2.entrar('otra', { duena: true }), o = await otra.conectar(); await o.pintar(linea(50, 100, 60, 100)); require('node:child_process').execFileSync('tar', ['-xf', q.tar, '-C', path.join(s2.carpeta, 'copias')]);
+  assert.equal(fs.readFileSync(q.foto).readUInt16BE(0), 0xffd8); assert.doesNotMatch(require('node:child_process').execFileSync('tar', ['-tf', q.tar], { encoding: 'utf8' }), /gente|sesiones/); ahora += 60e3; o.manda({ t: 'recuperarcopia', id: q.id }); assert.match((await o.espera(x => x.t === 'aviso' || x.t === 'no')).x, /Listo/); assert.equal(await color(otra, 200, 100), '255,0,0,255'); assert.equal((await autor(o, 200, 100)).n, 'malo');
+});
+
+test('la copia semanal va al teléfono de la dueña, una vez por semana', async t => {
+  const Dominio = require('../lib/dominio'), Lienzo = require('../lib/lienzo'), U = require('../lib/utils'); t.after(() => Lienzo.cerrar()); assert.match(await Lienzo.enviarCopia(), /no está conectado/);
+  t.mock.method(Dominio, 'activo', () => true); t.mock.method(Dominio, 'direccion', () => 'https://lienzo.prueba/'); t.mock.method(Dominio, 'servir', () => ({ url: 'https://lienzo.prueba/', cerrar() {} })); t.mock.method(U, 'listarPrincipal', () => ['7193181918337181', '5215500000001']); const enviados = [];
+  Lienzo.preparar(() => ({ onWhatsApp: async n => (n.startsWith('719') ? [] : [{ exists: true, jid: `${n}@s.whatsapp.net` }]), sendMessage: async (jid, m) => { enviados.push({ jid, ...m, bytes: m.document && fs.statSync(m.document.url).size }); } }));
+  fs.mkdirSync(path.join(U.DATA_DIR, 'lienzo'), { recursive: true }); const s = await abrir(t, path.join(U.DATA_DIR, 'lienzo')), ana = await (await s.entrar('ana')).conectar(); await ana.pintar(linea(50, 100, 700, 100)); s.cerrar(); assert.equal(await Lienzo.iniciar(), true);
+  await Lienzo.semanal(); assert.deepEqual(enviados.map(m => [m.jid, !!m.image, m.fileName?.replace(/\d/g, '0')]), [['5215500000001@s.whatsapp.net', true, undefined], ['5215500000001@s.whatsapp.net', false, 'lienzo-0000-00-00.tar']]); assert.ok(enviados[1].bytes > 1000); assert.ok(!fs.existsSync(enviados[1].document.url), 'no se queda ocupando sitio');
+  assert.equal(await Lienzo.semanal(), undefined, 'ya se mandó esta semana'); assert.match(await Lienzo.enviarCopia(), /a tu privado/, 'a mano, cuando quiera'); assert.equal(enviados.length, 4);
+});
+
+test('se guarda solo, aunque antes haya pasado un rato sin que nadie pinte', async t => {
+  const s = await abrir(t, undefined, { guardarCada: 40 }), ana = await (await s.entrar('ana')).conectar(), hay = () => fs.readdirSync(path.join(s.carpeta, 'cuadros')).filter(f => f.endsWith('.png')).length; await new Promise(z => setTimeout(z, 200));
+  for (const [x, n] of [[50, 1], [600, 2]]) { await ana.pintar(linea(x, 100, x + 90, 100)); for (let i = 0; i < 40 && hay() < n; i++) await new Promise(z => setTimeout(z, 50)); assert.equal(hay(), n); await new Promise(z => setTimeout(z, 200)); }
+});
