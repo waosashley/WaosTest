@@ -43,7 +43,7 @@ test('motor: un trazo sale igual de golpe que poco a poco, y nada raro pasa la v
     // y rehacer un solo cuadro da lo mismo que rehacerlos todos
     const k = [...a.hojas.keys()][0], s = m.trazoDe(o, k); assert.deepEqual([...s.hojas.keys()], [k]); assert.ok(Buffer.from(s.hojas.get(k).getImageData(0, 0, 512, 512).data).equals(Buffer.from(a.hojas.get(k).getImageData(0, 0, 512, 512).data)), `${p} solo`);
   }
-  const b = linea(0, 0, 9, 9); assert.equal(M.limpiar({ ...b, p: 'constructor' }), null); assert.equal(M.limpiar({ ...b, c: 9 }), null); assert.equal(M.limpiar({ ...b, pts: [1, 2, 'x'] }), null); assert.equal(M.limpiar({ ...b, col: 'red' }).col, '#000000'); assert.equal(M.limpiar(null), null);
+  const b = linea(0, 0, 9, 9); assert.equal(M.limpiar({ ...b, p: 'constructor' }), null); assert.equal(M.limpiar({ ...b, c: -1 }), null); assert.equal(M.limpiar({ ...b, pts: [1, 2, 'x'] }), null); assert.equal(M.limpiar({ ...b, col: 'red' }).col, '#000000'); assert.equal(M.limpiar(null), null);
   const largo = []; for (let i = 0; i < 3000; i++) largo.push(i % 2 ? 0 : 16000, 0, 1); assert.equal(M.limpiar({ ...b, p: 'pluma', t: 1, pts: largo }), null, 'demasiado trabajo'); assert.equal(M.limpiar({ h: 'img', c: 0, partes: [{ x: 0, y: 0, w: 99999, h: 2 }] }), null);
 });
 
@@ -140,4 +140,26 @@ test('la dueña oculta los dibujos de alguien: vuelve lo de debajo, y se puede m
 
 test('la foto de perfil solo la ve quien ha entrado', async t => {
   const s = await abrir(t), ana = await s.entrar('ana'), a = await ana.conectar(); assert.equal((await ana.pedir('p/ana')).status, 404); s.L.ponerFoto('ana', Buffer.from('RIFFxxxxWEBP')); assert.ok((await a.espera(x => x.t === 'gente' && Object.values(x.l)[0].f))); assert.equal((await ana.pedir('p/ana')).status, 200); assert.equal((await fetch(`http://${s.base}/p/ana`)).status, 401); assert.equal((await ana.pedir('p/constructor')).status, 404); s.L.ponerFoto('ana', null); assert.equal((await ana.pedir('p/ana')).status, 404);
+});
+
+test('capas libres: cada quien las suya, con nombre, orden, copia, combinar y papelera', async t => {
+  let ahora = Date.now(); const s = await abrir(t, undefined, { ahora: () => ahora }), ana = await s.entrar('ana'), beto = await s.entrar('beto'), jefa = await s.entrar('jefa', { duena: true }), a = await ana.conectar(), b = await beto.conectar(), j = await jefa.conectar();
+  assert.deepEqual(a.hola.capas.map(c => [c.id, c.n, c.u]), [[0, 'Fondo', ''], [1, 'Color', ''], [2, 'Sombras y luces', ''], [3, 'Líneas', '']]);
+  const pide = async (q, x) => { q.llegan.length = 0; q.manda({ t: 'capa', ...x }); return q.espera(m => m.t === 'capas' || m.t === 'no' || m.t === 'papelera'); }, orden = r => r.l.map(c => c.n);
+  let r = await pide(a, { a: 'nueva', sobre: 1 }); const A = r.id; assert.deepEqual(orden(r), ['Fondo', 'Color', 'Capa 1', 'Sombras y luces', 'Líneas']); assert.equal((await pide(a, { a: 'poner', id: A, n: ' Mi  gato <b>\u202e' })).l.find(c => c.id === A).n, 'Mi gato b');
+  assert.equal((await a.pintar(linea(50, 100, 400, 100, { c: A }))).t, 'si'); assert.match((await b.pintar(linea(50, 100, 400, 100, { c: A }))).x, /no puedes pintar/); assert.match((await b.pintar(linea(50, 100, 400, 100, { c: 999 }))).x, /no puedes pintar/);
+  for (const x of [{ a: 'poner', id: A, n: 'mía' }, { a: 'borrar', id: A }, { a: 'vaciar', id: A }, { a: 'mover', id: A, junto: 0 }, { a: 'combinar', id: A }, { a: 'duplicar', id: A }, { a: 'borrar', id: 1 }, { a: 'poner', id: 3, n: 'x' }]) assert.equal((await pide(b, x)).x, 'Esa capa no es tuya.'); assert.equal((await pide(a, { a: 'nueva', comun: 1 })).l.at(-1).u, 'ana', 'solo la dueña crea capas comunes');
+  await pide(a, { a: 'borrar', id: (await pide(a, { a: 'nueva' })).id }); assert.deepEqual(orden(await pide(j, { a: 'poner', id: 3, n: 'Tinta' })).includes('Tinta'), true); assert.ok(!(await pide(j, { a: 'nueva', comun: 1, n: 'Cielo' })).l.at(-1).u);
+  await pide(a, { a: 'poner', id: A, ab: 1 }); assert.equal((await b.pintar(linea(50, 200, 400, 200, { c: A, col: '#0000ff' }))).t, 'si', 'abierta a todos'); await pide(a, { a: 'poner', id: A, ab: 0 }); assert.equal((await b.pintar(linea(50, 200, 400, 200, { c: A }))).t, 'no');
+  // Lo que se ve de lejos respeta el orden, la opacidad y el recorte
+  const mini = async (x, y) => { const c = createCanvas(512, 512), k = c.getContext('2d'); k.drawImage(await loadImage(Buffer.from(await (await ana.pedir('m/1/0/0')).arrayBuffer())), 0, 0); return [...k.getImageData(x / 2, y / 2, 1, 1).data].slice(0, 3).map(v => Math.round(v / 32) * 32).join(); };
+  r = await pide(a, { a: 'nueva', sobre: A }); const B = r.id; await a.pintar(linea(200, 60, 200, 300, { c: B, col: '#00ff00', t: 40 })); assert.equal(await mini(200, 100), '0,256,0'); assert.equal(await mini(200, 150), '0,256,0'); await pide(a, { a: 'poner', id: B, clip: 1 }); assert.equal(await mini(200, 150), '256,256,256', 'recortada'); assert.equal(await mini(200, 100), '0,256,0'); await pide(a, { a: 'poner', id: B, op: 0.5 }); assert.equal(await mini(200, 100), '128,128,0');
+  await pide(a, { a: 'mover', id: B, junto: A, arriba: 0 }); assert.equal(await mini(200, 100), '256,0,0', 'debajo'); await pide(a, { a: 'mover', id: B, junto: A, arriba: 1 });
+  // Copiar, combinar, y todo sigue teniendo autor
+  r = await pide(a, { a: 'duplicar', id: B }); const D = r.id; assert.match(r.l.find(c => c.id === D).n, /copia/); assert.equal(await color(ana, 200, 150, D), '0,255,0,255'); assert.equal((await autor(b, 200, 280, [D])).n, 'ana'); await pide(a, { a: 'borrar', id: D });
+  r = await pide(a, { a: 'combinar', id: B }); assert.equal(r.id, A); assert.ok(!r.l.some(c => c.id === B)); assert.equal(await color(ana, 200, 150, A), '0,0,0,0', 'con su recorte'); assert.match(await color(ana, 200, 100, A), /^12[5-9],12[5-9],0,255$/); assert.equal((await autor(a, 300, 200, [A])).n, 'beto');
+  assert.equal(await color(ana, 200, 150, B), '0,255,0,255'); const p = await pide(a, { a: 'papelera' }); assert.ok(p.l.some(c => c.id === B)); assert.deepEqual((await pide(b, { a: 'papelera' })).l, []); assert.ok((await pide(a, { a: 'recuperar', id: B })).l.some(c => c.id === B)); assert.equal((await pide(b, { a: 'recuperar', id: D })).l.some(c => c.id === D), false);
+  r = await pide(a, { a: 'vaciar', id: A }); const E = r.id; assert.equal(r.l.find(c => c.id === E).n, 'Mi gato b'); assert.equal(await color(ana, 300, 200, E), '0,0,0,0');
+  let k; for (let i = 0; i < 25; i++) { k = await pide(a, { a: 'nueva' }); if (k.t === 'no' && /rápido/.test(k.x)) { ahora += 60000; i--; } else if (k.t === 'no') break; } assert.match(k.x, /hasta 20/);
+  s.cerrar(); const s2 = await abrir(t, s.carpeta, { ahora: () => ahora }), a2 = await (await s2.entrar('ana')).conectar(); assert.ok(a2.hola.capas.some(c => c.n === 'Mi gato b' && c.id === E)); assert.ok(fs.readdirSync(path.join(s.carpeta, 'cuadros')).some(f => f.startsWith(`${D}_`))); s2.cerrar(); ahora += 8 * 24 * HORA; await abrir(t, s.carpeta, { ahora: () => ahora }); assert.ok(!fs.readdirSync(path.join(s.carpeta, 'cuadros')).some(f => f.startsWith(`${D}_`)), 'a los siete días se borra');
 });
