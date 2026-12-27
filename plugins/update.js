@@ -25,6 +25,7 @@ module.exports = {
       if (dependencias.trim()) await execFileAsync('npm', ['ci', '--omit=dev'], opciones);
       await execFileAsync('npm', ['test'], opciones);
       await sock.sendMessage(groupJid, { react: { text: '✅', key: msg.key } }).catch(() => {});
+      await require('../lib/lienzo').avisarReinicio();
       // Desacoplado: pm2 mata este proceso al reiniciarlo, así que el reinicio sigue por su cuenta
       spawn('pm2', ['restart', PROCESO_PM2, '--update-env'], { detached: true, stdio: 'ignore' }).unref();
     } catch (e) {

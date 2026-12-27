@@ -51,7 +51,7 @@
   const num = (x, a, b, d) => (typeof x === 'number' && Number.isFinite(x) ? lim(x, a, b) : d);
   function limpiar(o) {
     if (!o || typeof o !== 'object' || !Number.isInteger(o.c) || o.c < 0 || o.c > 1e6) return null; // si esa capa existe y se puede usar lo mira el servidor
-    const r = { h: o.h, c: o.c, op: num(o.op, 0.01, 1, 1), m: Object.hasOwn(MODOS, o.m) ? o.m : 'normal', ...(o.b && { b: 1 }) };
+    const r = { h: o.h, c: o.c, op: num(o.op, 0.01, 1, 1), m: Object.hasOwn(MODOS, o.m) ? o.m : 'normal', ...(o.b && { b: 1 }), ...(Number.isInteger(o.gr) && o.gr > 0 && o.gr < 2 ** 31 && { gr: o.gr }) }; // gr: trozos de una misma acción, se deshacen juntos
     if (o.h === 'trazo') {
       if (!Object.hasOwn(PINCELES, o.p) || !Array.isArray(o.pts) || o.pts.length < 3 || o.pts.length % 3 || o.pts.length > MAX.puntos * 3) return null;
       if (!o.pts.every(x => typeof x === 'number' && Number.isFinite(x))) return null;
