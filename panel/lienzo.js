@@ -62,7 +62,7 @@ function visible() { const p = [[0, 0], [W(), 0], [0, Hh()], [W(), Hh()]].map(q 
 const LEJOS = 0.16, lejos = () => V.z < LEJOS;
 const zMin = () => Math.min(W(), Hh()) / LADO * 0.8;
 let tVista; function cambioVista() { $('autor')?.remove(); V.z = lim(V.z, zMin(), 24); V.x = lim(V.x, 0, LADO); V.y = lim(V.y, 0, LADO); pedir(); clearTimeout(tVista); tVista = setTimeout(() => { salvar(); mandarVista(); }, 150); }
-const mandarVista = () => { const [a, b, c, d] = visible().map(Math.round), m = 256; manda({ t: 'vista', v: lejos() ? [0, 0, 0, 0] : [a - m, b - m, c - a + m * 2, d - b + m * 2] }); };
+const mandarVista = () => { const [a, b, c, d] = visible().map(Math.round), m = 256; manda({ t: 'vista', v: [a - m, b - m, c - a + m * 2, d - b + m * 2], ...(lejos() && { lejos: 1 }) }); };
 function irA(x, y, z = Math.max(0.5, V.z)) { Object.assign(V, { x, y, z, g: 0 }); cambioVista(); }
 
 /* ---------- Dibujar la pantalla ---------- */
@@ -93,7 +93,11 @@ function pintar() {
   if (regla?.sim) { const { t, x, y, n } = regla.sim; X.lineWidth = f; X.strokeStyle = '#1f7fe8aa'; X.beginPath(); const R = LADO; if (t === 'v') { X.moveTo(x, 0); X.lineTo(x, R); } else if (t === 'h') { X.moveTo(0, y); X.lineTo(R, y); } else for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n - Math.PI / 2; X.moveTo(x, y); X.lineTo(x + Math.cos(a) * 1500, y + Math.sin(a) * 1500); } X.stroke(); }
   if (flota) { X.save(); X.translate(flota.x, flota.y); X.rotate(flota.a); X.scale(flota.e * (flota.esp ? -1 : 1), flota.e); X.drawImage(flota.cv, -flota.cv.width / 2, -flota.cv.height / 2); X.restore(); const [a, b, d, g] = esquinas(flota); X.lineWidth = 1.5 * f; X.strokeStyle = '#1f7fe8'; X.beginPath(); for (const p of [a, b, d, g]) X.lineTo(...p); X.closePath(); X.stroke(); X.fillStyle = '#fff'; X.beginPath(); X.arc(...d, 14 * f, 0, 7); X.fill(); X.stroke(); }
   if (nodos) nodos.l.forEach((p, i) => { X.beginPath(); X.arc(...p, (i === nodos.i ? 11 : 8) * f, 0, 7); X.fillStyle = i ? '#fff' : '#1f7fe8'; X.fill(); X.lineWidth = 2 * f; X.strokeStyle = i ? '#1f7fe8' : '#fff'; X.stroke(); });
-  for (const a of vivos.values()) if (a.ult) { X.font = `600 ${12 * f}px system-ui`; const t = a.n, l = X.measureText(t).width; X.fillStyle = '#22272ecc'; X.fillRect(a.ult[0] + 12 * f, a.ult[1] - 9 * f, l + 8 * f, 18 * f); X.fillStyle = '#fff'; X.fillText(t, a.ult[0] + 16 * f, a.ult[1] + 4 * f); }
+  if (lejos()) for (const a of vivos.values()) if (a.ult && vista(a.c)) { // de lejos: una línea sencilla, nunca tan fina que no se vea, y un punto donde va la mano
+    X.lineCap = X.lineJoin = 'round'; X.lineWidth = Math.max(a.o.t, 2.5 * f); X.strokeStyle = a.o.col; X.globalAlpha = Math.max(0.4, a.o.op); X.beginPath(); for (let i = 0; i < a.l.length; i += 2) X.lineTo(a.l[i], a.l[i + 1]); X.stroke(); X.globalAlpha = 1; X.lineCap = 'butt'; X.lineJoin = 'miter';
+    X.beginPath(); X.arc(...a.ult, 5 * f, 0, 7); X.fillStyle = '#1f7fe8'; X.fill(); X.lineWidth = 2 * f; X.strokeStyle = '#fff'; X.stroke();
+  }
+  for (const a of vivos.values()) if (a.ult && vista(a.c)) { X.font = `600 ${12 * f}px system-ui`; const t = a.n, l = X.measureText(t).width; X.fillStyle = '#22272ecc'; X.fillRect(a.ult[0] + 12 * f, a.ult[1] - 9 * f, l + 8 * f, 18 * f); X.fillStyle = '#fff'; X.fillText(t, a.ult[0] + 16 * f, a.ult[1] + 4 * f); }
   if (raton && !dedos.size && ['pincel', 'goma', 'dedo', 'desenfoque'].includes(H) && !flota) { X.lineWidth = f; X.strokeStyle = '#0009'; X.beginPath(); X.arc(...aMundo(...raton), Math.max(1.5 / V.z, tam() / 2), 0, 7); X.stroke(); X.strokeStyle = '#fff9'; X.beginPath(); X.arc(...aMundo(...raton), Math.max(1.5 / V.z, tam() / 2) + f, 0, 7); X.stroke(); }
   if (H === 'goma' && !borraTodo && !lejos()) for (let j = Math.max(0, Math.floor(y0 / CUADRO)); j < LINEA && j * CUADRO < y1; j++) for (let i = Math.max(0, Math.floor(x0 / CUADRO)); i < LINEA && i * CUADRO < x1; i++) { const k = M.clave(C.capa, i, j); if (ver.has(k)) ajenoDe(k); }
   limpiarMemoria();
@@ -120,7 +124,7 @@ function recibir(m) {
   if (m.t === 'autor') { if (m.r === pideAutor) tarjeta(m.a); return; } if (m.t === 'personas') { personas = m.l; if (abierta === 'panel') abrir('panel'); return; }
   if (m.t === 'capas') { if (m.id !== undefined) { C.capa = m.id; if (!C.vistas[m.id]) delete C.vistas[m.id]; } ponerCapas(m.l); salvar(); barras(); if (abierta === 'capas' && !arrastra) abrir('capas'); else if (abierta === 'papelera' && m.id !== undefined) abrir('capas'); return; } if (m.t === 'copias') { copias = m.l; if (abierta === 'copias') abrir('copias'); return; } if (m.t === 'papelera') { papelera = m.l; if (abierta === 'papelera') abrir('papelera'); return; }
   if (m.t === 'op') return aplicarDe(m, null); if (m.t === 'quien') return verQuien(m.l);
-  if (m.t === 'vivo') { if (m.fin) { const v = vivos.get(m.de); if (v) setTimeout(() => { if (vivos.get(m.de) === v) { vivos.delete(m.de); pedir(); } }, 1500); return; } let v = vivos.get(m.de); if (m.i && m.o) { vivos.set(m.de, v = { t: new motor.Trazo({ ...m.o, pts: [] }), c: m.o.c, n: m.n }); } if (!v) return; for (let i = 0; i < m.pts.length; i += 3) { v.t.mas(m.pts[i], m.pts[i + 1], m.pts[i + 2]); v.ult = [m.pts[i], m.pts[i + 1]]; } pedir(); }
+  if (m.t === 'vivo') { if (m.fin) { const v = vivos.get(m.de); if (v) setTimeout(() => { if (vivos.get(m.de) === v) { vivos.delete(m.de); pedir(); } }, lejos() ? 4000 : 1500); return; } let v = vivos.get(m.de); if (m.i && m.o) { vivos.set(m.de, v = { t: lejos() ? null : new motor.Trazo({ ...m.o, pts: [] }), o: m.o, l: [], c: m.o.c, n: m.n }); } if (!v) return; for (let i = 0; i < m.pts.length; i += 3) { v.t?.mas(m.pts[i], m.pts[i + 1], m.pts[i + 2]); if (v.l.length < 3000) v.l.push(m.pts[i], m.pts[i + 1]); v.ult = [m.pts[i], m.pts[i + 1]]; } pedir(); }
 }
 let tAjeno = 0;
 function rechazar(r, x) { const a = pendientes.get(r); pendientes.delete(r); if (a) { recientes.splice(recientes.indexOf(a), 1); for (const k of a.ks) { const q = T.get(k); if (q) q.viejo = true; } } pedir(); if (a?.fin) a.fin(x || 'no'); else avisar(x); }

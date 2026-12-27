@@ -56,6 +56,21 @@ test('hace falta entrar con un enlace propio, que sirve una vez', async t => {
   for (const r of ['..%2f..%2fpackage.json', 'f/../../package.ttf', 'c/9/0/0', 'c/0/99/0', 'estado.json']) assert.equal((await ana.pedir(r)).status, 404, r);
 });
 
+test('lo de la dueña pasa antes, y los demás también avanzan', async t => {
+  const s = await abrir(t), ana = await s.entrar('ana'), jefa = await s.entrar('jefa', { duena: true }), a = await ana.conectar(), d = await jefa.conectar(), orden = [];
+  const suyos = Array.from({ length: 30 }, (_, i) => a.pintar(linea(100, 100 + i * 10, 900, 100 + i * 10)).then(r => orden.push([r.id, 'ana', r.t]))); const mios = Array.from({ length: 10 }, (_, i) => d.pintar(linea(2000, 100 + i * 10, 2500, 100 + i * 10)).then(r => orden.push([r.id, 'jefa', r.t])));
+  await Promise.all([...suyos, ...mios]); assert.ok(orden.every(x => x[2] === 'si')); orden.sort((x, y) => x[0] - y[0]); const q = orden.map(x => x[1]);
+  assert.ok(q.lastIndexOf('jefa') < q.lastIndexOf('ana'), 'la dueña acaba antes aunque llegó después'); const desde = q.indexOf('jefa'); assert.ok(q.slice(desde, q.lastIndexOf('jefa')).includes('ana'), 'los demás no se quedan parados');
+  assert.equal(await color(ana, 500, 390, 1), '255,0,0,255'); assert.equal(await color(jefa, 2200, 190, 1), '255,0,0,255');
+});
+
+test('de lejos llega un resumen de lo que se pinta, salvo lo privado', async t => {
+  const s = await abrir(t), ana = await s.entrar('ana'), beto = await s.entrar('beto'), jefa = await s.entrar('jefa', { duena: true }), a = await ana.conectar(), b = await beto.conectar(), d = await jefa.conectar(), pts = Array.from({ length: 60 }, (_, i) => [900 + i, 900, 1]).flat(), o = { h: 'trazo', c: 1, p: 'fija', col: '#ff0000', t: 20, op: 1, m: 'normal', s: 1 };
+  b.manda({ t: 'vista', v: [0, 0, 16384, 16384], lejos: 1 }); await new Promise(z => setTimeout(z, 80)); a.manda({ t: 'vivo', i: 1, o, pts }); const m = await b.espera(x => x.t === 'vivo'); assert.equal(m.n, a.hola.n); assert.equal(m.o.col, '#ff0000'); assert.ok(m.pts.length <= 27); assert.deepEqual(m.pts.slice(-3), [959, 900, 1]);
+  const visto = b.espera(x => x.t === 'op').then(() => 'op', () => 'nada'); assert.equal((await a.pintar(linea(900, 900, 1000, 900))).t, 'si'); assert.equal(await Promise.race([visto, new Promise(z => setTimeout(z, 200, 'nada'))]), 'nada', 'el trazo entero no hace falta');
+  d.manda({ t: 'capa', a: 'nueva', priv: 1 }); const { id } = await d.espera(x => x.t === 'capas' && x.id !== undefined); d.manda({ t: 'vivo', i: 1, o: { ...o, c: id }, pts }); assert.equal(await Promise.race([b.espera(x => x.t === 'vivo' && x.n === d.hola.n && x.pts.length).then(() => 'se ve', () => 'nada'), new Promise(z => setTimeout(z, 200, 'nada'))]), 'nada');
+});
+
 test('pintan varias personas a la vez, cada quien deshace lo suyo y todo sigue al reabrir', async t => {
   const s = await abrir(t), ana = await s.entrar('ana'), beto = await s.entrar('beto'), a = await ana.conectar(), b = await beto.conectar();
   const r = await a.pintar(linea(400, 100, 700, 100)); assert.equal(r.t, 'si'); assert.deepEqual(r.ks.sort(), ['1/0/0', '1/1/0']); const visto = await b.espera(x => x.t === 'op'); assert.deepEqual([visto.id, visto.o.p], [r.id, 'fija']);
