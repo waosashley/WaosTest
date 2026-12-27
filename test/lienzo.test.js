@@ -195,3 +195,10 @@ test('se guarda solo, aunque antes haya pasado un rato sin que nadie pinte', asy
   const s = await abrir(t, undefined, { guardarCada: 40 }), ana = await (await s.entrar('ana')).conectar(), hay = () => fs.readdirSync(path.join(s.carpeta, 'cuadros')).filter(f => f.endsWith('.png')).length; await new Promise(z => setTimeout(z, 200));
   for (const [x, n] of [[50, 1], [600, 2]]) { await ana.pintar(linea(x, 100, x + 90, 100)); for (let i = 0; i < 40 && hay() < n; i++) await new Promise(z => setTimeout(z, 50)); assert.equal(hay(), n); await new Promise(z => setTimeout(z, 200)); }
 });
+
+test('una imagen en varios trozos se deshace y se rehace de una vez', async t => {
+  const s = await abrir(t), ana = await s.entrar('ana'), beto = await s.entrar('beto'), a = await ana.conectar(), b = await beto.conectar(), c = createCanvas(300, 300), k = c.getContext('2d'); k.fillStyle = '#00aa00'; k.fillRect(0, 0, 300, 300);
+  await a.pintar(linea(10, 700, 300, 700)); for (const x of [0, 600, 1200]) assert.equal((await a.imagen({ h: 'img', c: 1, op: 1, gr: 77, partes: [{ x, y: 0, w: 300, h: 300 }] }, [c])).t, 'si'); assert.equal((await b.imagen({ h: 'img', c: 1, op: 1, gr: 77, partes: [{ x: 1800, y: 0, w: 300, h: 300 }] }, [c])).t, 'si');
+  const ve = async () => Promise.all([100, 700, 1300, 1900].map(async x => (await color(ana, x, 100)) === '0,170,0,255')); a.manda({ t: 'des' }); await a.espera(x => x.t === 'rep'); assert.deepEqual(await ve(), [false, false, false, true], 'la de otra persona se queda'); assert.equal(await color(ana, 100, 700), '255,0,0,255');
+  a.manda({ t: 'reh' }); await a.espera(x => x.t === 'rep'); assert.deepEqual(await ve(), [true, true, true, true]);
+});
