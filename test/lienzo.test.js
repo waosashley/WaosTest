@@ -236,3 +236,9 @@ test('capa privada: las imágenes tampoco salen, ni al reiniciar ni al recuperar
   j.manda({ t: 'copiar' }); const lista = await j.espera(m => m.t === 'copias' && m.l?.length); o.llegan.length = 0; j.manda({ t: 'recuperarcopia', id: lista.l[0].id }); const otra = await o.espera(m => m.t === 'hola'); await nada(s, staff, { hola: otra }); assert.equal(await color(jefa, 200, 100, P), '0,170,0,255');
   s.cerrar(); const s2 = await abrir(t, s.carpeta), st = { ...staff, pedir: r => fetch(`http://${s2.base}/${r}`, { headers: { Cookie: staff.galleta } }) }; await nada(s2, st, await (await s2.entrar('otra', { staff: true })).conectar());
 });
+
+test('la página anterior se recarga sola al parar de pintar; la nueva no', async t => {
+  const s = await abrir(t), ana = await s.entrar('ana'), abre = v => new Promise((ok, mal) => { const w = new WebSocket(`ws://${s.base}/vivo${v}`, { headers: { Cookie: ana.galleta, Origin: `http://${s.base}` } }), l = []; w.on('message', d => l.push({ t: Date.now(), m: JSON.parse(d) })); w.on('open', () => ok({ w, l })); w.on('error', mal); });
+  const vieja = await abre(''), nueva = await abre('?v=abc'), i = setInterval(() => vieja.w.send('{"t":"vista","v":[0,0,9,9],"z":1}'), 500); let paro; setTimeout(() => { clearInterval(i); paro = Date.now(); }, 3000); const recarga = l => l.find(x => x.m.t === 'quien'); for (let k = 0; k < 140 && !recarga(vieja.l); k++) await new Promise(z => setTimeout(z, 100));
+  assert.ok(vieja.l.some(x => /recargar sola/.test(x.m.x))); assert.match(recarga(vieja.l).m.l[0].u, /refresh/); assert.ok(recarga(vieja.l).t - paro > 6500, 'espera a que pare'); assert.ok(!recarga(nueva.l) && !nueva.l.some(x => /recargar/.test(x.m.x || ''))); vieja.w.close(); nueva.w.close();
+});
