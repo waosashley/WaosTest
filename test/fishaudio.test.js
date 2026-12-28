@@ -110,11 +110,11 @@ test('!fishaudio auto: gratis; en el tope pasa al de pago, avisa una vez a la du
     if (model === 's3-pro-free' && gratis !== 'ok') return Response.json({}, { status: gratis === 'caido' ? 500 : 429, headers: gratis === 'aLaVez' ? { 'x-fish-error-code': 'concurrency_exceeded' } : {} });
     return model === 's3-pro' && !saldo ? Response.json({}, { status: 402 }) : new Response('RIFF');
   });
-  const usar = async () => { modelos = []; const r = await fishTTS('hola', { voz: 'v' }).then(() => 'ok', e => e.message); await new Promise(setImmediate); return [r, ...modelos]; };
+  const usar = async () => { modelos = []; const r = await fishTTS('hola', { voz: 'v', pausa: 0 }).then(() => 'ok', e => e.message); await new Promise(setImmediate); return [r, ...modelos]; };
   const F = 's3-pro-free', P = 's3-pro', hora = 61 * 60 * 1000;
 
   assert.deepEqual(await usar(), ['ok', F]);
-  for (gratis of ['aLaVez', 'caido']) assert.deepEqual((await usar()).slice(1), [F], `${gratis}: no es el tope, no gasta saldo`);
+  for (gratis of ['aLaVez', 'caido']) assert.deepEqual((await usar()).slice(1), [F, F], `${gratis}: reintenta, pero no es el tope y no gasta saldo`);
   assert.equal(avisos.length, 0);
   gratis = 'tope';
   assert.deepEqual(await usar(), ['ok', F, P]);
@@ -135,4 +135,26 @@ test('!fishaudio auto: gratis; en el tope pasa al de pago, avisa una vez a la du
   gratis = 'ok';
   ahora += hora;
   assert.deepEqual(await usar(), ['ok', F]);
+});
+
+test('Fish Audio reintenta una vez si el fallo es pasajero, y no si es definitivo', async t => {
+  process.env.FISH_API_KEY = 'secreta';
+  t.after(() => { delete process.env.FISH_API_KEY; });
+  t.mock.method(console, 'error', () => {});
+  const colgada = () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); };
+  const bien = () => new Response('audio');
+  const error = (status, headers) => () => Response.json({}, { status, headers });
+  let respuestas, llamadas;
+  t.mock.method(globalThis, 'fetch', async () => respuestas[llamadas++]());
+  const probar = async (...r) => {
+    respuestas = r; llamadas = 0;
+    return [await fishTTS('hola', { voz: 'v', pausa: 0 }).then(String, e => e.message), llamadas];
+  };
+  assert.deepEqual(await probar(bien), ['audio', 1]);
+  assert.deepEqual(await probar(colgada, bien), ['audio', 2]);
+  assert.deepEqual(await probar(error(503), bien), ['audio', 2]);
+  assert.deepEqual(await probar(error(429, { 'x-fish-error-code': 'concurrency_exceeded' }), bien), ['audio', 2]);
+  assert.deepEqual(await probar(colgada, colgada), ['Fish Audio tardó demasiado en responder', 2]);
+  assert.deepEqual(await probar(error(402)), ['la cuenta de Fish Audio no tiene saldo', 1]);
+  assert.deepEqual(await probar(error(429)), ['Fish Audio está ocupado, prueba en un momento', 1]);
 });
