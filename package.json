@@ -6,7 +6,9 @@
   "scripts": {
     "test": "node --test test/*.test.js"
   },
-  "engines": { "node": ">=22.13.0" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "keywords": [],
   "type": "commonjs",
   "dependencies": {
@@ -23,6 +25,8 @@
     "cheerio": "^1.2.0",
     "chess.js": "^1.4.0",
     "figlet": "^1.13.0",
+    "libphonenumber-geo-carrier": "^2.0.0",
+    "libphonenumber-js": "^1.13.19",
     "node-edge-tts": "^1.2.12",
     "node-id3": "^0.2.9",
     "node-shazam": "^1.2.7",

@@ -1,0 +1,401 @@
+// !miembrosfb — cuenta los miembros EXACTOS de un grupo de Facebook mediante scrapping.
+//
+// Facebook cerró el acceso anónimo a las páginas de grupos: sin sesión devuelven el muro de login.
+// Por eso el scraper funciona así:
+//   1. Resuelve el enlace corto (share/g/…) al ID numérico del grupo leyendo la cabecera
+//      Location con el User-Agent del rastreador interno de Facebook (facebookexternalhit),
+//      que Facebook sirve sin login y de forma estable.
+//   2. Descarga la página del grupo usando COOKIES DE SESIÓN que la dueña guarda una sola
+//      vez (copiadas desde su navegador; recomendable una cuenta secundaria).
+//   3. Extrae el recuento exacto de varias posibles ubicaciones del HTML (JSON embebido,
+//      aria-labels y texto plano), priorizando números sin aproximar, y filtrando pistas falsas
+//      como "5 friends are members" o "234 new this week".
+//
+// Uso:
+//   !miembrosfb <enlace o ID>       → consulta ese grupo
+//   !miembrosfb                     → consulta el grupo por defecto (tras guardarlo)
+//   !miembrosfb set <enlace o ID>   → guarda el grupo por defecto (dueña)
+//   !miembrosfb cookies <texto>     → guarda las cookies de sesión de Facebook (dueña)
+//   !miembrosfb estado              → cómo están las cookies y el grupo por defecto (dueña)
+//
+// Cómo conseguir las cookies (dueña): entra a facebook.com en el navegador, F12 → Red,
+// recarga, clic en la primera petición → Copiar → Copiar valor de Cookie, y pégalo tras
+// !miembrosfb cookies. Lo mínimo necesario suele ser datr, xs y c_user.
+
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { normalizeMessageContent } = require('@whiskeysockets/baileys');
+
+const U = require('../lib/utils');
+
+const ARCHIVO = 'miembrosfb.json';
+const estado = U.loadJSON(ARCHIVO, { cookies: '', grupoDefecto: '' });
+const guardar = () => U.saveJSON(ARCHIVO, estado);
+
+const UA_RASTREADOR = 'facebookexternalhit/1.1';
+const UA_NAVEGADOR = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+// Cache de resultados por grupo (15 min) para no machacar Facebook
+const cache = new Map();
+const CACHE_OK = 15 * 60e3;
+
+const fetchT = (url, opts = {}, ms = 15000) => fetch(url, { ...opts, signal: AbortSignal.timeout(ms) });
+
+// ---- Normalizador de cookies: acepta cabecera cruda, cookies.txt Netscape y JSON de extensión ----
+const ES_DOMINIO_FB = (dom) => /(^|\.)fb\.com$|(^|\.)facebook\.com$|^facebook\.com$/i.test(String(dom || '').replace(/^#HttpOnly_/i, ''));
+const aCabecera = (pares) => {
+  const seen = new Map(); // el último valor gana
+  for (const [k, v] of pares) if (k) seen.set(k, v);
+  return [...seen.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+};
+
+function normalizarCookies(bruto) {
+  let s = String(bruto || '').trim();
+  if (!s) return '';
+
+  // 1) JSON tipo EditThisCookie: [{name,value,domain,…}]
+  if (s.startsWith('[')) {
+    try {
+      const arr = JSON.parse(s);
+      if (Array.isArray(arr)) {
+        const pares = arr.filter(c => ES_DOMINIO_FB(c.domain)).map(c => [c.name, c.value]);
+        if (pares.length) return aCabecera(pares);
+      }
+    } catch (e) { /* sigue */ }
+  }
+
+  // 2) Netscape cookies.txt: líneas con 7 campos separados por tabulación
+  const lineasTab = s.split(/\r?\n/).filter(l => l.includes('\t') && !/^#\s/.test(l));
+  const paresNet = [];
+  for (const l of lineasTab) {
+    const campo = l.replace(/^#HttpOnly_/i, '').split('\t');
+    if (campo.length >= 7 && ES_DOMINIO_FB(campo[0])) paresNet.push([campo[5], campo.slice(6).join('\t')]);
+  }
+  if (paresNet.length) return aCabecera(paresNet);
+
+  // 3) Cabecera cruda: c_user=…; xs=… (tolera saltos de línea al pegar)
+  s = s.replace(/^cookie:\s*/i, '').replace(/\s*[\r\n]+\s*/g, ' ');
+  return /\w+\s*=\s*/.test(s) ? s.trim() : '';
+}
+
+// ---- 1. Resolver enlace → ID del grupo ----
+function extraerIdEntrada(txt) {
+  const s = String(txt || '').trim();
+  if (/^\d{5,}$/.test(s)) return s;                       // ya es el ID numérico
+  const m = s.match(/facebook\.com\/groups\/([^/?#]+)/i);
+  if (m && /^\d+$/.test(m[1])) return m[1];
+  return m ? m[1] : (/(share\/g\/[A-Za-z0-9_-]+)/.exec(s)?.[1] || null);
+}
+
+async function resolverShare(token) {
+  const url = token.startsWith('share/') ? `https://www.facebook.com/${token}/` : token;
+  const r = await fetchT(url, { redirect: 'manual', headers: { 'User-Agent': UA_RASTREADOR } });
+  const loc = r.headers.get('location') || '';
+  const m = loc.match(/facebook\.com\/groups\/([^/?#&]+)/i);
+  if (m) return decodeURIComponent(m[1]).replace(/[^\w.-]/g, '');
+  // A veces el share lleva a un enlace con vanity (nombre); lo devolvemos tal cual
+  if (loc.includes('/groups/')) return null;
+  return null;
+}
+
+async function idDeGrupo(entrada) {
+  const token = extraerIdEntrada(entrada);
+  if (!token) return null;
+  if (/^\d+$/.test(token) || token.includes('groups/')) return token.replace(/^.*groups\//, '').split('/')[0];
+  // entrada = "share/g/xxx" o vanity
+  const solo = token.split('/').pop();
+  if (/^[A-Za-z0-9_-]+$/.test(token) && !token.includes('/') && !/^\d+$/.test(token) && token.length < 40 && !entrada.includes('share')) {
+    return token; // vanity word → se usa como slug del grupo
+  }
+  if (token.includes('share/')) return resolverShare(token);
+  return solo;
+}
+
+// ---- 2. Parser del recuento ----
+const fmt = (n) => n.toLocaleString('es-ES');
+
+// "1,234" (EN) o "1.234" (ES) → 1234 ; "85" → 85 ; devuelve null si parece decimal difuso
+function aEntero(txt) {
+  const s = txt.replace(/\u00a0/g, '').trim();
+  if (/^\d+$/.test(s)) return parseInt(s, 10);
+  const m = s.match(/^(\d{1,3})((?:[.,]\d{3})+)$/);       // separadores cada 3 exactos
+  if (m) return parseInt(m[1] + m[2].replace(/[.,]/g, ''), 10);
+  return null;
+}
+
+function aAproximado(txt) {
+  const s = txt.replace(/\u00a0/g, '').trim().toLowerCase();
+  let m = s.match(/^(\d+([.,]\d+)?)\s*mil\b/);            // "1,2 mil" (antes que la M de millones)
+  if (m) return Math.round(parseFloat(m[1].replace(',', '.')) * 1000);
+  m = s.match(/^(\d+([.,]\d+)?)\s*k$/);                 // "1,2K" / "12k"
+  if (m) return Math.round(parseFloat(m[1].replace(',', '.')) * 1000);
+  m = s.match(/^(\d+([.,]\d+)?)\s*m$/);                 // "1,2M"
+  if (m) return Math.round(parseFloat(m[1].replace(',', '.')) * 1e6);
+  return null;
+}
+
+function parsearMiembros(html) {
+  const exactos = new Map();   // valor → nº de apariciones
+  const aproximados = new Map();
+  const annadir = (mapa, v) => { if (v && v > 0 && v < 5e8) mapa.set(v, (mapa.get(v) || 0) + 1); };
+
+  // A) JSON embebido de Facebook: "memberCount":{"count":1234,...} / "member_count":1234
+  for (const m of html.matchAll(/"memberCount"\s*:\s*\{\s*"count"\s*:\s*(\d+)/g)) annadir(exactos, +m[1]);
+  for (const m of html.matchAll(/"member_count"\s*:\s*(\d+)/g)) annadir(exactos, +m[1]);
+  for (const m of html.matchAll(/"groupFullHeroImage[^"]*"[^}]*?"totalMembers"\s*:\s*(\d+)/g)) annadir(exactos, +m[1]);
+  for (const m of html.matchAll(/"totalMembers"\s*:\s*(\d+)/g)) annadir(exactos, +m[1]);
+
+  // B) Página moderna (Comet): "formatted_count_text":"10,8\u00a0mil miembros" o "10.838 miembros"
+  for (const m of html.matchAll(/"formatted_count_text"\s*:\s*"([^"]+)"/g)) {
+    const s = m[1].replace(/\\u00a0/g, '\u00a0');
+    const ex = aEntero(s);
+    if (ex) { annadir(exactos, ex); continue; }
+    const ap = aAproximado(s);
+    if (ap) annadir(aproximados, ap);
+  }
+
+  // C) Facepile de cabecera del grupo: si_viewer_can_see_members_facepile… "facepile_profiles":{"count":10821}
+  //    Suele llevar el total REAL de miembros: candidato exacto principal de la página nueva
+  for (const m of html.matchAll(/"facepile_profiles"\s*:\s*\{\s*"count"\s*:\s*(\d+)/g)) annadir(exactos, +m[1]);
+
+  // D) aria-label / texto plano: "<n> members" o "<n> miembros", excluyendo "friends/amigos are members"
+  for (const m of html.matchAll(/([\d][\d.,]*\s*)[\s\u00a0]*(members|miembros)\b/gi)) {
+    const antes = html.slice(Math.max(0, m.index - 24), m.index).toLowerCase();
+    if (/friend|amigo|new|nuevo|sugerencia|pending|requested/.test(antes)) continue;
+    const ex = aEntero(m[1]);
+    if (ex) { annadir(exactos, ex); continue; }
+    const ap = aAproximado(m[1]);
+    if (ap) annadir(aproximados, ap);
+  }
+
+  // E) "Total members" junto a un número (formato clásico del panel lateral)
+  for (const m of html.matchAll(/total (?:members|miembros)[^0-9]{0,40}([\d][\d.,]*)/gi)) annadir(exactos, aEntero(m[1]));
+
+  const mejor = (mapa) => [...mapa.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  return { exacto: mejor(exactos), aproximado: mejor(aproximados), testimonios: exactos.size + aproximados.size };
+}
+
+// Nombre del grupo
+function nombreDelGrupo(html) {
+  const og = /<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i.exec(html);
+  if (og) return og[1].replace(/&amp;/g, '&');
+  const t = /<title>([^<]+)<\/title>/i.exec(html);
+  const limpio = t?.[1].trim().replace(/\s*\|\s*Facebook\s*$/, '').trim();
+  if (limpio) return limpio.replace(/&amp;/g, '&');
+  return null;
+}
+
+// Indicios de muro de login / sesión caducada
+const esMuroLogin = (html) => /Iniciar sesi[oó]n en Facebook|Log (?:in|Into) Facebook|\/login\//i.test(html.slice(0, 3000));
+
+// ---- 3. Scraper principal ----
+async function raspar(entrada) {
+  const id = await idDeGrupo(entrada);
+  if (!id) throw new Error('No entendí el enlace. Usa el enlace de invitación o el enlace facebook.com/groups/…');
+
+  const key = String(id);
+  const c = cache.get(key);
+  if (c?.exito && Date.now() - c.t < CACHE_OK) return { ...c, cacheado: true };
+
+  if (!estado.cookies) throw Object.assign(new Error('sin_cookies'), {});
+
+  const cabeceras = {
+    // Conjunto EXACTO que Facebook acepta para servir la página real del grupo (validado en producción):
+    // sin las cabeceras Sec-Fetch completas responde 400/Error aunque las cookies sean buenas
+    'User-Agent': UA_NAVEGADOR,
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+    'Accept-Language': 'es-ES,es;q=0.9',
+    'Cookie': estado.cookies,
+    'Upgrade-Insecure-Requests': '1',
+    'Sec-Fetch-Dest': 'document',
+    'Sec-Fetch-Mode': 'navigate',
+    'Sec-Fetch-Site': 'none',
+    'Sec-Fetch-User': '?1',
+    'DNT': '1',
+  };
+
+  // Hosts/origins sobreescribibles para pruebas (FB_HOSTS_TEST="http://localhost:123,www.facebook.com")
+  const hosts = (process.env.FB_HOSTS_TEST || 'www.facebook.com,mbasic.facebook.com').split(',').map(h => h.trim());
+  const paginas = [];
+  for (const host of hosts) {
+    try {
+      const url = /^[a-z]+:\/\//.test(host) ? `${host}/groups/${id}/` : `https://${host}/groups/${id}/`;
+      const r = await fetchT(url, { headers: cabeceras, redirect: 'follow' });
+      if (r.ok) {
+        const html = await r.text();
+        if (html.length > 50) paginas.push({ html, host });
+        if (!esMuroLogin(html)) break;
+      }
+    } catch (e) { /* siguiente */ }
+  }
+  if (!paginas.length) {
+    cache.set(key, { t: Date.now(), exito: false });
+    throw new Error('Facebook no devolvió la página. Revisa la conexión o vuelve a poner cookies con *!miembrosfb cookies <…>*');
+  }
+
+  if (paginas.every(p => esMuroLogin(p.html))) {
+    cache.set(key, { t: Date.now(), exito: false });
+    throw new Error('Las cookies caducaron o son inválidas: Facebook devolvió el muro de login. Renuévalas con *!miembrosfb cookies <…>*');
+  }
+
+  const html = paginas[0].html;
+  const { exacto, aproximado, testimonios } = parsearMiembros(html);
+  const nombre = nombreDelGrupo(html);
+
+  if (!exacto && !aproximado) {
+    cache.set(key, { t: Date.now(), exito: false });
+    throw new Error('Cargó la página pero no vi el contador de miembros (¿grupo privado con esa sesión?).');
+  }
+
+  const resultado = {
+    t: Date.now(), exito: true, id, nombre,
+    exacto, aproximado, testimonios,
+    fuente: paginas[0].host,
+  };
+  // Coherencia: el dato de facepile debe cuadrar con lo que Facebook publica aproximado
+  // (ej. 10821 ↔ "10,8 mil"); si no cuadra se marca un aviso para revisar
+  if (resultado.exacto && resultado.aproximado) {
+    const x = resultado.exacto / 100;
+    const cf = Math.floor(resultado.aproximado / 100) - 1, cr = Math.ceil(resultado.aproximado / 100) + 1;
+    if (!(x >= cf && x <= cr)) resultado.avisoCoherencia = 'el dato exacto no coincide con la cifra publicada';
+  }
+  cache.set(key, resultado);
+  return resultado;
+}
+
+// ---- Cookies desde un mensaje citado ----
+const contentCitado = (msg) => normalizeMessageContent(normalizeMessageContent(msg.message)?.extendedTextMessage?.contextInfo?.quotedMessage);
+
+// Texto plano citado (mensaje, caption…)
+function textoCitado(msg) {
+  const m = contentCitado(msg);
+  return (m?.conversation || m?.extendedTextMessage?.text || '').trim();
+}
+
+// Documento citado (.txt/.json) → buffer descargándolo de WhatsApp
+async function documentoCitado(msg) {
+  const m = contentCitado(msg);
+  const doc = m?.documentMessage;
+  if (!doc || doc.fileLength?.low > 2e6) return null;
+  const tipo = (doc.mimetype || '').startsWith('application/json') ? 'document' : 'document';
+  const stream = await downloadContentFromMessage(doc, tipo);
+  const partes = [];
+  for await (const chunk of stream) partes.push(chunk);
+  return Buffer.concat(partes).toString('utf8');
+}
+
+// Mejor fuente disponible: texto inline > documento citado > texto citado
+async function cookiesDeEntrada(resto, msg) {
+  if (resto) return { crudo: resto, origen: 'inline' };
+  try {
+    const doc = await documentoCitado(msg);
+    if (doc) return { crudo: doc, origen: 'documento citado' };
+  } catch (e) { /* sin documento */ }
+  const citado = textoCitado(msg);
+  if (citado) return { crudo: citado, origen: 'mensaje citado' };
+  return { crudo: '', origen: null };
+}
+
+// ---- Comando ----
+module.exports = {
+  name: 'miembrosfb',
+  aliases: ['fbmiembros'],
+  run: async ({ sock, msg, groupJid, senderJids, isOwner, args, reply }) => {
+    const esRealOwner =
+      isOwner ||
+      (U.isOwner && U.isOwner(senderJids)) ||
+      (U.isFounder && U.isFounder(senderJids)) ||
+      (U.OWNERS && senderJids.some(j => U.OWNERS.includes(U.userNum(j))));
+    if (!esRealOwner) return;
+
+    const sub = (args[0] || '').toLowerCase();
+    const resto = args.slice(1).join(' ').trim();
+
+    const AYUDA = [
+      '👥 *!miembrosfb — miembros exactos de un grupo de Facebook* (scraper)',
+      '',
+      '📖 *Cómo funciona*: el bot resuelve tu enlace corto de grupo (share/g/…) al ID interno,',
+      'descarga la página del grupo con una sesión guardada y lee el contador exacto del HTML.',
+      'Facebook exige sesión iniciada para ver grupos: por eso se guardan cookies UNA vez.',
+      '',
+      '⚙️ *Configuración inicial (solo tú, mejor por chat privado)*',
+      '1. En Kiwi, entra a facebook.com y abre la extensión *Get cookies.txt LOCALLY* → Export.',
+      '2. Envíale al bot ese cookies.txt como ARCHIVO y responde a él con `!miembrosfb cookies`',
+      '   (también vale pegar el contenido inline, o citar un texto donde lo tengas).',
+      '   Acepta cookies.txt Netscape, JSON de extensión o cabecera cruda; filtra lo ajeno a Facebook.',
+      '3. `!miembrosfb set https://www.facebook.com/share/g/1ACaiyEhhD/`',
+      '',
+      '▶️ *Uso diario*',
+      '▸ `!miembrosfb` → consulta el grupo por defecto (exacto ✓, caché 15 min)',
+      '▸ `!miembrosfb <enlace o ID>` → consulta otro grupo',
+      '▸ `!miembrosfb estado` → cookies y grupo por defecto',
+      '▸ `!miembrosfb help` → esta ayuda',
+      '',
+      '🔧 *Mantenimiento*',
+      '▸ Si responde “cookies caducadas”: repite el paso 1–2 de arriba (las cookies de FB duran días/semanas).',
+      '▸ Consejo: exporta las cookies con una cuenta SECUNDARIA, nunca con la principal.',
+    ].join('\n');
+
+    if (sub === 'help' || sub === 'ayuda') return reply({ text: AYUDA });
+
+    if (sub === 'cookies') {
+      const { crudo, origen } = await cookiesDeEntrada(resto, msg);
+      if (!crudo || crudo.length < 10) return reply({ text: [
+        '🍪 Tres formas de dármelas:',
+        '• *Inline:* `!miembrosfb cookies c_user=…; xs=…; datr=…`',
+        '• *Respondiendo a un .txt/.json:* envía el archivo y responde a él con `!miembrosfb cookies`',
+        '• *Respondiendo a un texto:* cita el mensaje donde pegaste las cookies y usa `!miembrosfb cookies`',
+        '',
+        'Formatos: cookies.txt Netscape (Get cookies.txt LOCALLY), JSON de extensión o cabecera cruda. Filtra lo ajeno a Facebook.',
+      ].join('\n') });
+      const norm = normalizarCookies(crudo);
+      if (!norm) return reply({ text: `❌ Encontré ${origen ? 'contenido en el ' + origen : 'el contenido'} pero no pude sacar cookies válidas de ahí. Revisa que sea un cookies.txt completo o la cabecera cruda.` });
+      estado.cookies = norm;
+      guardar();
+      const claves = ['datr', 'xs', 'c_user'].filter(k => norm.includes(k + '='));
+      return reply({ text: `🍪 Cookies guardadas desde ${origen || 'inline'} (${norm.split('; ').length} cookies${claves.length ? ', detectadas: ' + claves.join(', ') : ''}). Prueba: *!miembrosfb* (o con el enlace del grupo).` });
+    }
+
+    if (sub === 'set') {
+      if (!resto) return reply({ text: 'Uso: *!miembrosfb set <enlace o ID>*' });
+      const id = await idDeGrupo(resto).catch(() => null);
+      if (!id) return reply({ text: '❌ No pude resolver ese enlace a un ID de grupo.' });
+      estado.grupoDefecto = id;
+      guardar();
+      return reply({ text: `📌 Grupo por defecto guardado: *${id}*.` });
+    }
+
+    if (sub === 'estado') {
+      return reply({ text: [
+        '⚙️ *Estado de miembrosfb*',
+        `▸ Cookies: ${estado.cookies ? 'guardadas (' + estado.cookies.split('; ').length + ' cookies)' : '❌ sin guardar → !miembrosfb cookies <…>'}`,
+        `▸ Grupo por defecto: ${estado.grupoDefecto || '❌ sin definir → !miembrosfb set <enlace>'}`,
+        `▸ Cache activa: ${cache.size} grupo(s)`,
+      ].join('\n') });
+    }
+
+    const entrada = resto || estado.grupoDefecto;
+    if (!entrada) return reply({ text: AYUDA });
+
+    const pensar = await reply({ text: `🔎 Consultando el grupo en Facebook…` });
+    const editar = (t) => sock.sendMessage(groupJid, { text: t, edit: pensar.key }).catch(() => {});
+
+    try {
+      const r = await raspar(entrada);
+
+      // Respuesta: nombre del grupo + solo el número de miembros
+      const linea = `🏷️ *${r.nombre || 'Grupo ' + r.id}*
+👥 ${r.exacto ? `*${fmt(r.exacto)}* miembros` : `≈ *${fmt(r.aproximado)}* miembros`}`;
+
+      try { await sock.sendMessage(groupJid, { text: '', delete: pensar.key }); } catch (e) {}
+      return sock.sendMessage(groupJid, { text: linea }, { quoted: msg });
+    } catch (e) {
+      if (e.message === 'sin_cookies' || /sin_cookies/.test(e.message)) {
+        return editar(['⚠️ Falta configurar la sesión de Facebook (una sola vez):',
+          '1. Entra a facebook.com en tu navegador y copia la cabecera *Cookie* (F12 → Red).',
+          '2. `!miembrosfb cookies <pegado>`',
+          '3. `!miembrosfb set https://www.facebook.com/share/g/1ACaiyEhhD/`'].join('\n'));
+      }
+      return editar(`❌ ${e.message}`);
+    }
+  },
+};
