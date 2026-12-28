@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="theme-color" content="#14161b">
+<title>GLM</title>
+<style>
+/*XTERM_CSS*/
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#14161b;color:#e6e8ee;font:15px/1.4 system-ui,sans-serif;overscroll-behavior:none}
+#app{position:fixed;inset:0 0 auto;height:100dvh;display:flex;flex-direction:column}
+#term{flex:1;min-height:0;touch-action:none}
+#term .xterm,#term .xterm-viewport{background:#14161b!important}
+#term .xterm{height:100%;padding:8px 6px 4px 10px}
+button,textarea{font:inherit;color:inherit}
+button{border:0;border-radius:9px;background:#282c36;min-height:42px;padding:0 13px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+button:active{background:#3b4150}
+:focus-visible{outline:2px solid #7fb4ff;outline-offset:1px}
+#teclas{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;scrollbar-width:none;flex:none}
+#escribir{display:none;gap:6px;padding:0 8px calc(8px + env(safe-area-inset-bottom));align-items:flex-end;flex:none}
+#escribir textarea{flex:1;min-width:0;resize:none;max-height:130px;min-height:42px;padding:9px 12px;border-radius:9px;border:1px solid #3b4150;background:#1c1f27;font-size:16px}
+#escribir button{background:#2f6fd6;color:#fff;font-weight:600}
+@media (pointer:coarse){#escribir{display:flex}}
+#aviso{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#14161be6;z-index:20;white-space:pre-line;font-size:17px}
+#aviso[hidden]{display:none}
+#aviso button{display:block;margin:16px auto 0;background:#2f6fd6;color:#fff}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="term"></div>
+<div id="teclas" role="toolbar" aria-label="Teclas">
+<button data-t="esc">Esc</button><button data-t="enter">Enter</button><button data-t="arriba" aria-label="Flecha arriba">↑</button><button data-t="abajo" aria-label="Flecha abajo">↓</button><button data-t="izq" aria-label="Flecha izquierda">←</button><button data-t="der" aria-label="Flecha derecha">→</button><button data-t="tab">Tab</button><button data-t="ctrlc">Ctrl+C</button><button data-s="-12">Subir</button><button data-s="12">Bajar</button><button data-z="-1" aria-label="Letra más pequeña">A−</button><button data-z="1" aria-label="Letra más grande">A+</button>
+</div>
+<form id="escribir"><textarea id="texto" rows="1" placeholder="Escribe a GLM…" aria-label="Mensaje" autocapitalize="sentences"></textarea><button>Enviar</button></form>
+</div>
+<div id="aviso" role="status">Abriendo GLM…</div>
+<script>
+/*XTERM_JS*/
+(() => {
+const $ = id => document.getElementById(id);
+const tactil = matchMedia('(pointer:coarse)').matches;
+let letra = tactil ? 12 : 14;
+try { letra = Number(localStorage.getItem('letra')) || letra; } catch {}
+const term = new Terminal({ fontSize: letra, fontFamily: 'ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace', cursorBlink: true, scrollback: 0, theme: { background: '#14161b', foreground: '#e6e8ee' } });
+const ajuste = new FitAddon.FitAddon();
+term.loadAddon(ajuste);
+term.open($('term'));
+
+let ws = null, espera = 500, fin = false;
+const codificador = new TextEncoder();
+const listo = () => ws?.readyState === WebSocket.OPEN;
+const teclas = t => { if (listo()) ws.send(codificador.encode(t)); };
+const orden = o => { if (listo()) ws.send(JSON.stringify(o)); };
+const medir = () => { ajuste.fit(); orden({ c: term.cols, f: term.rows }); };
+
+function avisar(texto, boton, alPulsar) {
+  $('aviso').hidden = !texto;
+  $('aviso').textContent = '';
+  const caja = document.createElement('div');
+  caja.textContent = texto || '';
+  if (boton) {
+    const b = document.createElement('button');
+    b.textContent = boton;
+    b.onclick = alPulsar;
+    caja.append(b);
+  }
+  $('aviso').append(caja);
+}
+const terminada = () => { fin = true; avisar('Esta página se cerró, pero tu conversación no se pierde.\nEscribe !glm en WhatsApp para seguir donde ibas.'); };
+
+function conectar() {
+  const este = ws = new WebSocket(`${location.protocol === 'http:' ? 'ws' : 'wss'}://${location.host}/vivo`);
+  este.binaryType = 'arraybuffer';
+  este.onopen = () => { espera = 500; term.reset(); avisar(''); medir(); if (!tactil) term.focus(); };
+  este.onmessage = e => term.write(new Uint8Array(e.data));
+  este.onclose = async e => {
+    if (este !== ws || fin) return;
+    if (e.code === 4001) return terminada();
+    if (e.code === 4002) return avisar('GLM se cerró. Tu conversación quedó guardada.', 'Abrirlo otra vez', () => { avisar('Abriendo GLM…'); conectar(); });
+    if (e.code === 4003) return avisar('No se pudo abrir la terminal.', 'Reintentar', () => { avisar('Abriendo GLM…'); conectar(); });
+    avisar('Sin conexión. Reconectando…');
+    const r = await fetch('/api/estado', { headers: { 'x-auto': '1' } }).catch(() => null);
+    if (r?.status === 401) return terminada();
+    setTimeout(conectar, espera);
+    espera = Math.min(espera * 2, 8000);
+  };
+}
+
+term.onData(teclas);
+new ResizeObserver(() => { if (!fin) medir(); }).observe($('term'));
+// En iPhone el teclado no encoge la página
+window.visualViewport?.addEventListener('resize', () => { $('app').style.height = `${visualViewport.height}px`; scrollTo(0, 0); });
+// Al volver a la pestaña, reconecta sin esperar
+document.addEventListener('visibilitychange', () => { if (!document.hidden) espera = 500; });
+
+// El historial lo guarda la terminal del servidor
+let pendientes = 0, reloj = null;
+function subirBajar(lineas) {
+  pendientes += lineas;
+  reloj ||= setTimeout(() => { reloj = null; const s = Math.trunc(pendientes / 3) * 3; pendientes -= s; if (s) orden({ s }); }, 60);
+}
+term.attachCustomWheelEventHandler(e => { subirBajar(e.deltaMode ? e.deltaY : e.deltaY / 25); return false; });
+let y = null;
+$('term').addEventListener('touchstart', e => { y = e.touches[0].clientY; }, { passive: true });
+$('term').addEventListener('touchmove', e => {
+  const ahora = e.touches[0].clientY;
+  subirBajar((y - ahora) / (term.element.clientHeight / term.rows || 16));
+  y = ahora;
+  e.preventDefault();
+}, { passive: false });
+
+const TECLAS = { esc: '\x1b', enter: '\r', arriba: '\x1b[A', abajo: '\x1b[B', izq: '\x1b[D', der: '\x1b[C', tab: '\t', ctrlc: '\x03' };
+$('teclas').addEventListener('pointerdown', e => e.preventDefault()); // no esconde el teclado del teléfono
+$('teclas').addEventListener('click', e => {
+  const d = e.target.dataset;
+  if (d.t) teclas(TECLAS[d.t]);
+  if (d.s) orden({ s: Number(d.s) });
+  if (d.z) {
+    letra = Math.min(26, Math.max(8, letra + Number(d.z)));
+    try { localStorage.setItem('letra', letra); } catch {}
+    term.options.fontSize = letra;
+    medir();
+  }
+});
+
+const texto = $('texto');
+const crecer = () => { texto.style.height = 'auto'; texto.style.height = `${texto.scrollHeight + 2}px`; };
+texto.addEventListener('input', crecer);
+$('escribir').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!listo()) return;
+  const t = texto.value.replace(/\x1b/g, '').replace(/\r\n?/g, '\n');
+  // Como un pegado: los saltos de línea no envían el mensaje a medias
+  if (t.trim()) teclas(`\x1b[200~${t}\x1b[201~`);
+  setTimeout(() => teclas('\r'), t.trim() ? 80 : 0);
+  texto.value = '';
+  crecer();
+});
+
+addEventListener('hashchange', () => { if (location.hash.startsWith('#clave=')) location.reload(); });
+(async () => {
+  const clave = /^#clave=([0-9a-f]+)$/.exec(location.hash)?.[1];
+  history.replaceState(null, '', location.pathname);
+  let entro = false;
+  if (clave) entro = (await fetch('/api/entrar', { method: 'POST', headers: { 'x-panel': '1', 'content-type': 'application/json' }, body: JSON.stringify({ clave }) }).catch(() => null))?.ok;
+  // Al recargar, el enlace ya está usado, pero la sesión sigue
+  if (!entro) entro = (await fetch('/api/estado', { headers: { 'x-auto': '1' } }).catch(() => null))?.ok;
+  if (!entro) { fin = true; return avisar('Este enlace ya se usó o caducó.\nEscribe !glm en WhatsApp para pedir otro.'); }
+  conectar();
+})();
+})();
+</script>
+</body>
+</html>

@@ -393,7 +393,7 @@ async function startBot() {
         const { command, args } = partes;
         const plugin = plugins.get(command);
         if (plugin && permiteComando(plugin, { isOwner: U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt), privadoPrincipal: true })) {
-          const seg = Reaccion.seguimiento(sock, groupJid, msg.key);
+          const seg = Reaccion.seguimiento(sock, groupJid, msg.key, plugin.silencioso);
           const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
           let huboError = false;
           try {
@@ -624,7 +624,7 @@ async function startBot() {
     const isAdmin = isOwner || await U.isSenderAdmin(sock, groupJid, senderJid);
     if (!permiteComando(plugin, { isOwner, isAdmin })) return;
 
-    const seg = Reaccion.seguimiento(sock, groupJid, msg.key);
+    const seg = Reaccion.seguimiento(sock, groupJid, msg.key, plugin.silencioso);
     const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
 
     const ctx = {
