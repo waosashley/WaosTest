@@ -18,6 +18,8 @@
     "@napi-rs/canvas": "^1.2.1",
     "@qadeer-xtech/rich": "^1.0.0",
     "@whiskeysockets/baileys": "^7.2.4",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "ab-downloader": "^2.0.0",
     "acme-client": "^5.4.0",
     "adm-zip": "^0.5.18",

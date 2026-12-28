@@ -9,6 +9,7 @@ const FOUNDER = [
   ['!sh <comando>', 'Ejecuta un comando en el servidor (también por privado)'],
   ['!panel', 'Abre la página web para configurar el bot y ver sus analíticas (enlace por privado; !panel stop la cierra; ni los testers pueden usarla)'],
   ['!dominio <subdominio> <token>', 'Pone una dirección fija de DuckDNS a !panel, !administracion y !scustom (por privado; !dominio explica cómo, !dominio off la quita)'],
+  ['!glm / !glm stop', 'Abre la IA GLM en una terminal web, o la cierra; todo por susurro y sin reacciones (la conversación no se pierde; ni los testers pueden usarla)'],
   ['!vnc start / stop', 'Abre o cierra el escritorio del servidor en el navegador (enlace por privado, 1 h; ni los testers pueden usarlo)'],
   ['!fishaudio free / auto / paid', 'Elige si !teto, !miku, !sayori, !monika, !natsuki, !yuri, !vladimita, !natasha, !monica, !yasuri, !saori, !vanny, !misi, !pena, !penaandina, !luismiguela, !papitas, !adefesia, !loquendo y !pclub audio usan el modelo gratuito de Fish Audio, el de pago o el automático: gratis y, si llega a su tope, de pago, con aviso a la dueña (sin nada: muestra el modo actual)'],
   ['!setprefix <símbolo>', 'Cambia el prefijo de los comandos (ej. !setprefix #)'],
