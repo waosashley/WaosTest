@@ -29,3 +29,4 @@ ytcook.txt
 *.bak-*
 *.log
 .claude/settings.local.json
+.claude/worktrees/
