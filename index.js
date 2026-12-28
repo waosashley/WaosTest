@@ -47,6 +47,7 @@ const AudioBans = require('./lib/audiobans');
 const Trivia = require('./lib/trivia');
 const Minijuegos = require('./lib/minijuegos');
 const Robarsticker = require('./plugins/robarsticker');
+const Manga = require('./plugins/buscarmanga');
 const StickerCustom = require('./lib/stickercustom');
 const StickerRemove = require('./lib/stickerremove');
 const Roulette = require('./lib/ruleta');
@@ -146,6 +147,7 @@ const passiveHandlers = [
   Battleship.handleShot,
   Akinator.handleAnswer,
   Puertas.handleChoice,
+  Manga[2].checkAnswer,
 ];
 
 // Stickers baneados antes de guardar su audio: al volver a llegar, se guarda el audio que traen

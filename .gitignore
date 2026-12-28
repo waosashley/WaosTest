@@ -30,3 +30,6 @@ ytcook.txt
 *.log
 .claude/settings.local.json
 .claude/worktrees/
+
+# Modelos TTS locales (grandes, se descargan aparte)
+/piper-vozes/
