@@ -16,21 +16,32 @@ module.exports = {
     if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
     if (ocupado) return;
     ocupado = true;
+    const pasos = await reply({ text: '🔄 *Update* · git pull…' }).catch(() => null);
+    const aviso = (t) => pasos && sock.sendMessage(groupJid, { text: t, edit: pasos.key }).catch(() => {});
     try {
       const { stdout: anterior } = await execFileAsync('git', ['rev-parse', 'HEAD'], opciones);
       await execFileAsync('git', ['pull', '--ff-only', 'origin', 'main'], opciones);
       const { stdout: dependencias } = await execFileAsync('git', [
         'diff', '--name-only', anterior.trim(), 'HEAD', '--', 'package.json', 'package-lock.json',
       ], opciones);
-      if (dependencias.trim()) await execFileAsync('npm', ['ci', '--omit=dev'], opciones);
+      if (dependencias.trim()) {
+        await aviso('🔄 *Update* · reinstalando dependencias (npm ci, puede tardar ~2 min)…');
+        await execFileAsync('npm', ['ci', '--omit=dev'], opciones);
+      }
+      await aviso('🔄 *Update* · corriendo los tests (≈1 min)…');
       await execFileAsync('npm', ['test'], opciones);
       await sock.sendMessage(groupJid, { react: { text: '✅', key: msg.key } }).catch(() => {});
       await require('../lib/lienzo').avisarReinicio();
       // Desacoplado: pm2 mata este proceso al reiniciarlo, así que el reinicio sigue por su cuenta
       spawn('pm2', ['restart', PROCESO_PM2, '--update-env'], { detached: true, stdio: 'ignore' }).unref();
     } catch (e) {
-      console.error('[UPDATE]', String(e.stderr || e.message || e).trim());
-      await reply({ text: '❌ No se pudo actualizar el bot.' });
+      // Decir el paso exacto donde murió y el detalle de npm/git para poder depurarlo desde el chat
+      const origen = e.cmd || e.message || '';
+      const detalle = String(e.stderr || e.stdout || e.message || e).trim().split('\n').filter(Boolean).slice(-4).join('\n').slice(0, 700);
+      console.error('[UPDATE]', detalle);
+      const fracaso = ['❌ *Update fallido*', '▸ Paso: `' + origen.split(' ')[0] + '`', detalle].filter(Boolean).join('\n');
+      await aviso(fracaso).catch(() => {});
+      if (!pasos) await reply({ text: '❌ No se pudo actualizar el bot.' });
     } finally {
       ocupado = false;
     }
