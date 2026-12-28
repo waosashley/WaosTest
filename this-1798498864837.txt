@@ -1,0 +1,69 @@
+=== Mensaje citado ===
+Grupo: 120363431576187855@g.us
+Quien usa !this: 30395936559146@lid
+Tipo: lottieStickerMessage
+Autor citado (participant): 221582496669941@lid
+stanzaId: AC7B92173333D325E668344B883D77FE
+Mencionados: []
+
+--- Contenido ---
+{
+  "message": {
+    "stickerMessage": {
+      "url": "https://mmg.whatsapp.net/v/t62.15575-24/847452980_1793248278403757_325258449912484222_n.enc?ccb=11-4&oh=01_Q5Aa6QE53D7hWIuCS6W8wE9jS-albJVvG1hmAFm2M3rZG5Plyg&oe=6B5A5FD6&_nc_sid=5e03e0&mms3=true",
+      "fileSha256": "Csrair7X6B2dCccNXhKcSVJEBf8r9soAfGyZ1T9+NAw=",
+      "fileEncSha256": "Of68d6HUGT7tO5tLGKYPZTz2iKOdDRuYJyvdt2nxOVI=",
+      "mediaKey": "XXe4u0rOEzLQ7FrnLYfWnizUj62RM2ffs+pXqc1EAXc=",
+      "mimetype": "application/was",
+      "height": 64,
+      "width": 64,
+      "directPath": "/v/t62.15575-24/847452980_1793248278403757_325258449912484222_n.enc?ccb=11-4&oh=01_Q5Aa6QE53D7hWIuCS6W8wE9jS-albJVvG1hmAFm2M3rZG5Plyg&oe=6B5A5FD6&_nc_sid=5e03e0",
+      "fileLength": "60779",
+      "mediaKeyTimestamp": "1798498690",
+      "isAnimated": true,
+      "contextInfo": {
+        "mediaDomainInfo": {
+          "mediaKeyDomain": "MEDIA_KEY_DOMAIN_E2EE",
+          "e2EeMediaKey": "XXe4u0rOEzLQ7FrnLYfWnizUj62RM2ffs+pXqc1EAXc="
+        }
+      },
+      "stickerSentTs": "1798498689852",
+      "isAvatar": false,
+      "isAiSticker": false,
+      "isLottie": true,
+      "premium": 1
+    }
+  }
+}
+
+--- Estructura completa de quotedMessage ---
+{
+  "lottieStickerMessage": {
+    "message": {
+      "stickerMessage": {
+        "url": "https://mmg.whatsapp.net/v/t62.15575-24/847452980_1793248278403757_325258449912484222_n.enc?ccb=11-4&oh=01_Q5Aa6QE53D7hWIuCS6W8wE9jS-albJVvG1hmAFm2M3rZG5Plyg&oe=6B5A5FD6&_nc_sid=5e03e0&mms3=true",
+        "fileSha256": "Csrair7X6B2dCccNXhKcSVJEBf8r9soAfGyZ1T9+NAw=",
+        "fileEncSha256": "Of68d6HUGT7tO5tLGKYPZTz2iKOdDRuYJyvdt2nxOVI=",
+        "mediaKey": "XXe4u0rOEzLQ7FrnLYfWnizUj62RM2ffs+pXqc1EAXc=",
+        "mimetype": "application/was",
+        "height": 64,
+        "width": 64,
+        "directPath": "/v/t62.15575-24/847452980_1793248278403757_325258449912484222_n.enc?ccb=11-4&oh=01_Q5Aa6QE53D7hWIuCS6W8wE9jS-albJVvG1hmAFm2M3rZG5Plyg&oe=6B5A5FD6&_nc_sid=5e03e0",
+        "fileLength": "60779",
+        "mediaKeyTimestamp": "1798498690",
+        "isAnimated": true,
+        "contextInfo": {
+          "mediaDomainInfo": {
+            "mediaKeyDomain": "MEDIA_KEY_DOMAIN_E2EE",
+            "e2EeMediaKey": "XXe4u0rOEzLQ7FrnLYfWnizUj62RM2ffs+pXqc1EAXc="
+          }
+        },
+        "stickerSentTs": "1798498689852",
+        "isAvatar": false,
+        "isAiSticker": false,
+        "isLottie": true,
+        "premium": 1
+      }
+    }
+  }
+}
