@@ -1,6 +1,7 @@
 const sharp = require('sharp');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
+const { partesComando } = require('../lib/ruta-comandos');
 
 const USO = 'Uso: responde a una imagen con *!topdf nombre* (sin el .pdf). Ej.: *!topdf tarea de mate*\nPara juntar varias: *!topdf multi nombre*';
 const PESADA = '⚠️ Esa imagen pesa demasiado (máximo 40 MB).';
@@ -71,6 +72,14 @@ const pesaDemasiado = ({ media }) => Number(media.fileLength || 0) > MAX_BYTES;
 const citada = msg => imagenDe(msg.message?.extendedTextMessage?.contextInfo?.quotedMessage);
 const documento = (pdf, nombre) => ({ document: pdf, mimetype: 'application/pdf', fileName: nombreArchivo(nombre) });
 
+// El comando escrito en el pie de una foto o de un archivo, o null
+function pieDeFoto(msg) {
+  const m = msg.message?.ephemeralMessage?.message || msg.message;
+  const doc = m?.documentMessage || m?.documentWithCaptionMessage?.message?.documentMessage;
+  const texto = U.normalizarComando(m?.imageMessage?.caption || doc?.caption || '');
+  return partesComando(texto, U.getPrefix())?.command === 'topdf' ? texto : null;
+}
+
 // ---- !topdf multi: cada quien junta sus imágenes respondiéndoles con el número de página ----
 const sesiones = new Map(); // `${chat}:${persona}` → { nombre, paginas: Map(número → promesa del JPEG), caduca }
 const clave = (chat, persona) => `${chat}:${persona}`;
@@ -133,10 +142,13 @@ async function checkAnswer(sock, chat, persona, msg, text) {
 module.exports = {
   name: 'topdf',
   public: true,
+  enPrivado: true,
   aPdf,
   nombreArchivo,
   checkAnswer,
-  run: async ({ sock, msg, groupJid, senderJid, args, reply, subbot }) => {
+  abierta: (chat, persona) => sesiones.has(clave(chat, persona)),
+  pieDeFoto,
+  run: async ({ sock, msg, groupJid, senderJid, args, reply }) => {
     const id = clave(groupJid, senderJid);
     const sub = (args[0] || '').toLowerCase();
     const imagen = citada(msg) || imagenDe(msg.message);
@@ -148,7 +160,7 @@ module.exports = {
         const nombre = args.slice(1).join(' ');
         sesiones.set(id, { nombre, paginas: new Map() });
         renovar(id, reply);
-        return reply({ text: U.aPrefijo(`📄 *${nombreArchivo(nombre)}*\n\nResponde a cada imagen con su número de página: ${subbot ? '*!topdf 1*, *!topdf 2*' : '*1*, *2*, *3*'}…\nSi repites un número, se cambia esa página.\n\nPara terminar escribe *${subbot ? '!topdf listo' : 'listo'}*. Para dejarlo, *!topdf cancelar*.`) });
+        return reply({ text: U.aPrefijo(`📄 *${nombreArchivo(nombre)}*\n\nResponde a cada imagen con su número de página: *1*, *2*, *3*…\nSi repites un número, se cambia esa página.\n\nPara terminar escribe *listo*. Para dejarlo, *!topdf cancelar*.`) });
       }
       if (abierta && args.length === 1) {
         if (sub === 'listo') return await terminar(id, reply);

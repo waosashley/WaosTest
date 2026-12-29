@@ -42,6 +42,10 @@ test('distingue delegación del subbot, admins y comandos privados de dueña', (
   assert.equal(permiteComando({ subbotPublic: true }, {}), false);
   assert.equal(permiteComando({ privado: true, public: true }, { subbot: true, isAdmin: true }), false);
   assert.equal(permiteComando({ privado: true }, { privadoPrincipal: true, isOwner: true }), true);
+  const topdf = { enPrivado: true, public: true };
+  assert.equal(permiteComando(topdf, { privadoPrincipal: true, isOwner: true }), true);
+  assert.equal(permiteComando(topdf, { privadoPrincipal: true }), false);
+  assert.equal(permiteComando(topdf, { subbot: true }), true);
 });
 
 test('el laboratorio lista fichas sin habilitar el Arcade experimental y envía los tres formatos', async t => {

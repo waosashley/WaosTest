@@ -386,7 +386,10 @@ async function startBot() {
         }
       }
       // Solo la owner puede enviar comandos por privado. Battleship sigue aceptando sus palabras sin prefijo.
-      if (U.esComando(text) && !U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt)) return;
+      const pie = Topdf.pieDeFoto(msg);
+      if ((pie || U.esComando(text)) && !U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt)) return;
+      try { if (text && await Topdf.checkAnswer(sock, groupJid, U.getSenderJid(msg), msg, text)) return; }
+      catch (e) { console.error('[TOPDF]', e.message); }
       try {
         if (await Only.handlePrivate(sock, msg, text)) return;
       } catch (e) { console.error('[ONLY-PRIVATE]', e); }
@@ -395,7 +398,7 @@ async function startBot() {
         catch (e) { console.error('[PRIVATE]', e); }
       }
       // Comandos marcados con privado: true también se ejecutan desde el chat privado (solo owner llega aquí)
-      const textoComando = U.normalizarComando(text);
+      const textoComando = pie || U.normalizarComando(text);
       const partes = partesComando(textoComando, U.getPrefix());
       if (partes) {
         const { command, args } = partes;
