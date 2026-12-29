@@ -23,8 +23,9 @@ const COMANDOS_OWNER = [
 
 module.exports = {
   name: 'cowners',
-  run: async ({ senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) {
+  comandos: COMANDOS_OWNER,
+  run: async ({ senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) {
       return reply({ text: '🔒 Solo la dueña, los owners y los VIP pueden usar este comando.' });
     }
     const lista = COMANDOS_OWNER.map(([cmd, d]) => `*${cmd}*\n${d}`).join('\n\n');

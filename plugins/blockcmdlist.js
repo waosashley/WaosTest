@@ -3,8 +3,8 @@ const U = require('../lib/utils');
 module.exports = {
   name: 'blockcmdlist',
   aliases: ['bcl'],
-  run: async ({ sock, groupJid, senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) {
+  run: async ({ sock, groupJid, senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) {
       console.log('[OWNER-DEBUG]', JSON.stringify({ senderJid, senderPn, senderPnType: typeof senderPn }));
       return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     }

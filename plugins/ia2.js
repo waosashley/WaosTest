@@ -105,8 +105,8 @@ module.exports = {
   name: 'ia2',
   public: true,
   run: async ctx => {
-    const { sock, groupJid, senderJid, senderPn, args, reply, getTarget } = ctx;
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 !ia2 es solo para owners y VIP.' });
+    const { sock, groupJid, senderJid, senderPn, args, reply, getTarget, abierto } = ctx;
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 !ia2 es solo para owners y VIP.' });
     if (!groupJid?.endsWith('@g.us')) return reply({ text: '❌ !ia2 solo funciona en grupos.' });
 
     const sub = (args[0] || '').toLowerCase();

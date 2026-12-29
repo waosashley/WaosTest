@@ -148,14 +148,14 @@ function genDox() {
 module.exports = {
   name: 'dox',
   aliases: ['doxxear', 'doxxeo', 'doxear'],
-  run: async ({ sock, msg, groupJid, senderJids, isOwner, getTarget, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJids, isOwner, getTarget, reply, abierto }) => {
     const isRealOwner =
       isOwner ||
       (U.isOwner && U.isOwner(senderJids)) ||
       (U.isFounder && U.isFounder(senderJids)) ||
       (U.OWNERS && senderJids.some(j => U.OWNERS.includes(U.userNum(j))));
 
-    if (!isRealOwner) return;
+    if (!isRealOwner && !abierto) return;
 
     const target = getTarget();
     if (!target) return reply({ text: 'Uso: *!dox @usuario*' });

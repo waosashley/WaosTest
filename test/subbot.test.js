@@ -58,7 +58,7 @@ function cargar({ espejo = false, silencios = [] } = {}) {
     '../lib/utils': U, '../lib/bmutes': bmutes, '../lib/mutes': mutes,
   });
   const sub = modulo('../plugins/sub', { '../lib/utils': U, '../lib/subusuarios': usuarios });
-  const lib = modulo('../lib/subbot', {
+  const lib = modulo('../lib/subbot', { './acceso': modulo('../lib/acceso', { './utils': U, './ruta-comandos': require('../lib/ruta-comandos') }),
     fs: { readFileSync: () => '{"registered":true}' },
     pino: () => ({}),
     '@whiskeysockets/baileys': {

@@ -3,8 +3,8 @@ const WarnLimit = require('../lib/warnlimit');
 
 module.exports = {
   name: 'warnlimit',
-  run: async ({ groupJid, senderJid, senderPn, args, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+  run: async ({ groupJid, senderJid, senderPn, args, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     const op = (args[0] || '').toLowerCase();
     const uso = 'Uso: !warnlimit (número) | !warnlimit off';
 

@@ -5,8 +5,8 @@ module.exports = {
   name: 'listaudios',
   aliases: ['listaudio'],
   privado: true, // también se ejecuta desde el chat privado con la owner
-  run: async ({ sock, groupJid, senderJid, senderPn, args, reply }) => {
-    if (!U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+  run: async ({ sock, groupJid, senderJid, senderPn, args, reply, abierto }) => {
+    if (!abierto && !U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     const filtro = args.join(' ').trim();
     const listas = filtro ? [Saved.obtenerLista(filtro)].filter(Boolean) : Saved.listasTodas();
     if (!listas.length) {

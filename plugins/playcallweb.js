@@ -8,9 +8,9 @@ module.exports = {
   aliases: ['pcw'],
   public: true,
   segundoPlano: true,
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, reply, subbot }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, reply, subbot, abierto }) => {
     const responder = texto => reply({ text: U.aPrefijo(texto), linkPreview: null });
-    if (!U.isBotOwner(senderJid, senderPn)) return responder('🔒 Solo los owners y VIP pueden hacer llamadas con el bot.');
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return responder('🔒 Solo los owners y VIP pueden hacer llamadas con el bot.');
     if (subbot) return responder('⚠️ Escribe *!playcallweb* donde esté el bot principal; en la página puedes elegir el subbot.');
     try {
       const ids = await Sitio.identificar([senderJid, senderPn], sock);

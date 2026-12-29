@@ -10,8 +10,8 @@ function objetivoDelMensaje(msg) {
 
 module.exports = {
   name: 'search',
-  run: async ({ sock, msg, senderJid, senderPn, args, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+  run: async ({ sock, msg, senderJid, senderPn, args, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
 
     const digitos = (args[0] || '').replace(/\D/g, '');
     const citado = digitos.length >= 7 ? null : objetivoDelMensaje(msg);

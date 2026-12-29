@@ -9,8 +9,8 @@ module.exports = {
   name: 'bmute',
   aliases: ['bunmute'],
   privado: true,
-  run: async ({ sock, sockPrincipal, msg, senderJid, senderPn, getTarget, args = [], command, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo los owners pueden usar este comando.' });
+  run: async ({ sock, sockPrincipal, msg, senderJid, senderPn, getTarget, args = [], command, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo los owners pueden usar este comando.' });
     const quitar = command === 'bunmute';
     const citado = msg?.message?.extendedTextMessage?.contextInfo;
     const numero = /^\+\d{5,15}$/.test(args[0] || '') ? `${args[0].slice(1)}@s.whatsapp.net` : null;

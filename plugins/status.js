@@ -78,8 +78,8 @@ async function pm2Resumen() {
 
 module.exports = {
   name: 'serverstatus',
-  run: async ({ senderJid, senderPn, reply }) => {
-    if (!U.esDuenaPrincipal(senderJid, senderPn)) {
+  run: async ({ senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.esDuenaPrincipal(senderJid, senderPn)) {
       return reply({ text: '🔒 Solo la dueña principal (o un owner) puede usar este comando.' });
     }
 

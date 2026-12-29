@@ -4,8 +4,8 @@ const Nombres = require('../lib/nombres');
 // Solo la dueña principal y los owners. Envía el texto tal cual, respetando espacios.
 module.exports = {
   name: 'say',
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, commandText, reply }) => {
-    if (!U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña puede usar este comando.' });
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, commandText, reply, abierto }) => {
+    if (!abierto && !U.esDuenaPrincipal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña puede usar este comando.' });
     const texto = commandText.replace(/^\S+\s?/, '');
     if (!texto.trim()) return reply({ text: 'Uso: !say <texto>' });
     // Si se usa respondiendo a un mensaje, el texto del bot responde a ese mismo mensaje
