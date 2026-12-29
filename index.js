@@ -273,7 +273,7 @@ async function startBot() {
       Apertura.attach(sock);
       Recordatorios.arrancar(sock);
       Stellarwa.arrancarReporteDiario(sock);
-      PlaycallSitio.alConectar();
+      PlaycallSitio.alConectar('bot');
     }
     if (connection === 'close' && socketPrincipal === sock) {
       Scheduler.detach();
@@ -664,6 +664,6 @@ Fish.preparar(() => socketPrincipal);
 Promise.resolve(Dominio.iniciar()).then(() => { const Lienzo = require('./lib/lienzo'); Lienzo.preparar(() => socketPrincipal); return Lienzo.iniciar(); }).catch(e => console.error('[DOMINIO]', e.message));
 Administracion.preparar(plugins, () => socketPrincipal);
 EncuestaImgSitio.preparar(() => socketPrincipal);
-PlaycallSitio.preparar(() => socketPrincipal);
+PlaycallSitio.preparar(() => socketPrincipal, Subbot.getSock);
 VideoSitio.preparar(() => socketPrincipal, Subbot.getSock);
 ImageHash.sincronizar().catch(e => console.error('[IMAGEN-VISUAL]', e.message));

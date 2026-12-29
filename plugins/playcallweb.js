@@ -10,7 +10,7 @@ module.exports = {
   run: async ({ sock, msg, groupJid, senderJid, senderPn, reply, subbot }) => {
     const responder = texto => reply({ text: U.aPrefijo(texto), linkPreview: null });
     if (!U.isBotOwner(senderJid, senderPn)) return responder('🔒 Solo los owners y VIP pueden hacer llamadas con el bot.');
-    if (subbot) return responder('⚠️ *!playcallweb* solo funciona con el bot principal.');
+    if (subbot) return responder('⚠️ Escribe *!playcallweb* donde esté el bot principal; en la página puedes elegir el subbot.');
     try {
       const ids = await Sitio.identificar([senderJid, senderPn], sock);
       if (!ids.length) return responder('⚠️ No pude identificar tu cuenta. Prueba otra vez en un momento.');

@@ -62,7 +62,12 @@ test('!playcallweb: elegir, preparar, llamar disfrazado, oír, hablar y dejar to
     query: async n => { pasos.push(`foto ${n.content[0].content}`); },
     updateProfileName: async n => { pasos.push(`nombre ${n}`); },
   };
-  Sitio.preparar(() => sock);
+  // El subbot es otra cuenta, con otro perfil y otros grupos
+  const pasosSub = [];
+  const sub = { ...sock, user: { id: '77@s.whatsapp.net', name: 'Subbot' }, groupFetchAllParticipating: async () => ({ s: grupo('s@g.us', 'Del subbot', YO, '33@lid') }), updateProfileName: async n => { pasosSub.push(n); } };
+  let principal = false;
+  t.mock.method(U, 'esPrincipalVerdadera', (...j) => principal && j.includes(YO));
+  Sitio.preparar(() => sock, () => sub);
 
   const clave = (await Sitio.enlace([YO], 'Bea')).split('clave=')[1];
   let cookie = '';
@@ -107,9 +112,25 @@ test('!playcallweb: elegir, preparar, llamar disfrazado, oír, hablar y dejar to
   await pedir('api/colgar', {});
   await hasta(() => pasos.length === 6, 'vuelve el perfil');
   assert.deepEqual(pasos.slice(4), ['nombre Bot', `foto ${original}`]);
-  assert.deepEqual(Disfraz.pendiente(), {});
+  assert.deepEqual(Disfraz.pendiente(sock), {});
   assert.equal(P.enCurso(), null);
   assert.match((await pedir('api/llamar', llamada)).error, /hace poco/);
+
+  const conSub = { con: 'subbot', grupo: 's@g.us', persona: '33@lid', nombre: 'Yuri' };
+  assert.equal(inicio.subbot, null, 'owners y VIP no ven la opción');
+  for (const r of [await pedir('api/llamar', conSub), await pedir('api/grupos?con=subbot'), await pedir('api/gente?con=subbot&q=')]) assert.match(r.error, /dueña principal/);
+  principal = true;
+  assert.deepEqual((await pedir('api/inicio')).subbot, { conectado: true });
+  assert.deepEqual((await pedir('api/grupos?con=subbot')).grupos.map(g => g.n), ['Del subbot']);
+  datos = null;
+  const antes = pasos.length;
+  assert.equal((await pedir('api/llamar', conSub)).ok, true);
+  await hasta(() => datos, 'marcar con el subbot');
+  assert.equal(datos.sock, sub);
+  await pedir('api/colgar', {});
+  await hasta(() => pasosSub.length === 2, 'vuelve el perfil del subbot');
+  assert.deepEqual(pasosSub, ['Yuri', 'Subbot']);
+  assert.deepEqual(pasos.slice(antes), ['aviso 33@lid', 'marca 33@lid'], 'el perfil del bot principal no se toca');
 
   owner = false;
   assert.equal((await pedir('api/inicio')).codigo, 401, 'sin permiso se cierra');

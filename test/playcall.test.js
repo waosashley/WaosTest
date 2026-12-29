@@ -89,12 +89,14 @@ test('!playcall: permisos, no molestar, espera y una llamada a la vez', async t 
   t.mock.method(P, 'descargar', async () => ({ audio: 'x.mp3', titulo: 'Canción' }));
   t.mock.method(Llamadas, 'llamarConAudio', async ({ jid, alContestar }) => { llamadas.push(jid); alContestar(); await new Promise(r => { soltar = r; }); return { contesto: true, motivo: 'fin', segundos: 9 }; });
   const sock = { user: { id: '99:1@s.whatsapp.net' }, groupMetadata: async () => ({ participants: [1, 2, 3, 99].map(n => ({ id: `${n}@s.whatsapp.net` })) }) };
-  const usar = (texto, de = 1, a) => plugin.run({
-    sock, groupJid: 'g@g.us', senderJid: `${de}@s.whatsapp.net`, args: texto.split(' '),
+  t.mock.method(U, 'esPrincipalVerdadera', () => false);
+  const usar = (texto, de = 1, a, subbot = false) => plugin.run({
+    sock, subbot, groupJid: 'g@g.us', senderJid: `${de}@s.whatsapp.net`, args: texto.split(' '),
     msg: { message: { extendedTextMessage: { contextInfo: a ? { mentionedJid: [`${a}@s.whatsapp.net`] } : {} } } },
     reply: async m => { textos.push(m.text); },
   });
   await usar('@2 hola', 2, 2); assert.match(textos.at(-1), /Solo los owners/);
+  await usar('@2 hola', 1, 2, true); assert.match(textos.at(-1), /Solo la dueña principal/, 'un owner no llama con el subbot');
   await usar('@2', 1, 2); assert.match(textos.at(-1), /Uso:/);
   await usar('@7 hola', 1, 7); assert.match(textos.at(-1), /no está en el grupo/);
   await usar('@99 hola', 1, 99); assert.match(textos.at(-1), /mí mismo/);

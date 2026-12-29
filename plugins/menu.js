@@ -127,7 +127,7 @@ const CATEGORIES = [
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
     ['!ytmp4', 'Descarga video de YouTube: !ytmp4 <nombre o enlace>'],
     ['!playcall @usuario <canción>', 'Llama a esa persona por WhatsApp y le pone la canción en cuanto contesta (solo owners y VIP; !playcall stop cuelga y !playcall off evita que te llamen)'],
-    ['!playcallweb', 'Página para llamar: elige grupo y persona, ponle canciones y las voces del bot, oye lo que dice y disfraza al bot con otro nombre y foto (solo owners y VIP; alias !pcw)'],
+    ['!playcallweb', 'Página para llamar: elige grupo y persona, ponle canciones y las voces del bot, oye lo que dice y disfraza al bot con otro nombre y foto (solo owners y VIP; la dueña principal también puede llamar con el subbot; alias !pcw)'],
     ['!ytmp3', 'Descarga audio de YouTube: !ytmp3 <nombre o enlace> (alias !playaudio, !ytplay)'],
     ['!pinvideo', 'Video aleatorio de Pinterest para una búsqueda: !pinvideo <texto>'],
     ['!pin <texto>', 'Busca imágenes de Pinterest y las envía en un álbum'],
