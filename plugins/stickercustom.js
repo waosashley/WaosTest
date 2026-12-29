@@ -1,5 +1,6 @@
 const { jidNormalizedUser } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
+const { enviarEnlace } = require('../lib/boton-enlace');
 const SC = require('../lib/stickercustom');
 const crearComandoGlobo = require('../lib/globo');
 const { variantesMexico } = require('../lib/nombres');
@@ -40,7 +41,7 @@ module.exports = {
   public: true,
   privado: true,
   segundoPlano: true,
-  run: async ({ sock, msg, groupJid, args, reply, senderJid, senderPn, sockPrincipal }) => {
+  run: async ({ sock, msg, groupJid, args, reply, senderJid, senderPn, sockPrincipal, subbot }) => {
     // !scustom @usuario o !scustom yo: sticker en caliente con la foto de perfil y nombre (no se guarda).
     // WhatsApp no permite automencionarse, así que "yo" usa al remitente.
     const quiereYo = args[0]?.toLowerCase() === 'yo';
@@ -91,13 +92,11 @@ module.exports = {
       return reply({ text: '❌ No se pudo abrir el editor. Prueba otra vez en un momento.' });
     }
     const enGrupo = groupJid.endsWith('@g.us');
-    const texto = U.aPrefijo(
-      `🎨 *Tu editor de stickers*\n${url}\n\n⏱️ El enlace sirve una sola vez y caduca en 10 minutos. Cuando quieras volver a editar, escribe !scustom${enGrupo ? ' en el grupo' : ''} y te llega otro.\n⚠️ No lo reenvíes: quien lo abra puede cambiar tus stickers.${enGrupo ? '\n\n🤫 Este mensaje solo lo puedes ver tú' : ''}`,
-    );
+    const texto = `🎨 *Tu editor de stickers*\n${url}\n\n⏱️ El enlace sirve una sola vez y caduca en 10 minutos. Cuando quieras volver a editar, escribe !scustom${enGrupo ? ' en el grupo' : ''} y te llega otro.\n⚠️ No lo reenvíes: quien lo abra puede cambiar tus stickers.${enGrupo ? '\n\n🤫 Este mensaje solo lo puedes ver tú' : ''}`;
     try {
       // En el grupo va como !susurro: sale en el chat, pero cifrado solo para quien lo pidió
-      if (enGrupo) await U.relayPrivadoEnGrupo(sock, groupJid, senderJid, { extendedTextMessage: { text: texto } });
-      else await sock.sendMessage(groupJid, { text: texto, linkPreview: null });
+      if (subbot && !enGrupo) await sock.sendMessage(groupJid, { text: U.aPrefijo(texto), linkPreview: null }); // en los privados del subbot puede estar leyendo otra persona
+      else await enviarEnlace(sock, groupJid, { solo: enGrupo && senderJid, texto, url, boton: '🎨 Abrir editor' });
     } catch (e) {
       Sitio.echar(perfil);
       console.error('[SCUSTOM] envío', e.message);

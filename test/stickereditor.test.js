@@ -1,6 +1,7 @@
 require('./datos-aislados');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const leer = require('./leer-mensaje');
 const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
@@ -37,7 +38,7 @@ async function escribir([pn, lid], args = [], { nombre = 'Alguien', falla = fals
         if (falla) throw new Error('no');
         const { jid, data } = n.content[0].content;
         assert.equal(jid, n.attrs.participant);
-        privados.push([jid, proto.Message.decode(data.subarray(0, data.length - data.at(-1))).extendedTextMessage, n.attrs.to]);
+        privados.push([jid, { text: leer(proto.Message.decode(data.subarray(0, data.length - data.at(-1)))) }, n.attrs.to]);
       },
     },
     msg: { pushName: nombre }, groupJid: '1@g.us', args, senderJid: lid, senderPn: pn, reply: async c => grupo.push(c.text),

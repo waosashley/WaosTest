@@ -1,4 +1,5 @@
 const U = require('../lib/utils');
+const { enviarEnlace } = require('../lib/boton-enlace');
 const Sitio = require('../lib/playcall-sitio');
 
 // Página para llamar a alguien, ponerle canciones y voces y oír lo que dice.
@@ -17,8 +18,7 @@ module.exports = {
       if (!Sitio.rapido()) await responder('⏳ Preparando tu página, puede tardar un minuto…');
       const url = await Sitio.enlace(ids, msg.pushName);
       const texto = `📞 *Llamadas con música y voces*\n${url}\n\n⏱️ El enlace sirve una sola vez y caduca en 10 minutos. No se lo pases a nadie: quien lo abra podrá llamar en tu nombre.`;
-      if (groupJid?.endsWith('@g.us')) await U.relayPrivadoEnGrupo(sock, groupJid, senderJid, { extendedTextMessage: { text: U.aPrefijo(texto) } });
-      else await responder(texto);
+      await enviarEnlace(sock, groupJid, { solo: groupJid.endsWith('@g.us') && senderJid, texto, url, boton: '📞 Abrir llamadas' });
     } catch (e) {
       console.error('[PLAYCALLWEB]', e.message);
       return responder('❌ No se pudo abrir la página. Prueba otra vez en un momento.');

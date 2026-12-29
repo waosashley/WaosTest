@@ -1,4 +1,5 @@
 const U = require('../lib/utils');
+const { enviarEnlace } = require('../lib/boton-enlace');
 const Glm = require('../lib/glm');
 
 // glm en una terminal web. Solo la dueña principal: ni testers ni owners.
@@ -34,7 +35,7 @@ module.exports = {
       return avisar('❌ No se pudo abrir GLM. Prueba otra vez en un momento.');
     }
     try {
-      await decir(`🤖 *GLM en tu navegador*\n${url}\n\n⏱️ El enlace sirve una sola vez y caduca en 10 minutos. La página se cierra tras 30 minutos sin escribir, pero GLM sigue abierto: escribe !glm y continúas donde ibas.\n🔴 Para cerrarlo del todo: !glm stop\n⚠️ No lo reenvíes: quien lo abra controla el servidor.`);
+      await enviarEnlace(sock, groupJid, { solo: groupJid.endsWith('@g.us') && senderJid, url, boton: '🤖 Abrir GLM', texto: `🤖 *GLM en tu navegador*\n${url}\n\n⏱️ El enlace sirve una sola vez y caduca en 10 minutos. La página se cierra tras 30 minutos sin escribir, pero GLM sigue abierto: escribe !glm y continúas donde ibas.\n🔴 Para cerrarlo del todo: !glm stop\n⚠️ No lo reenvíes: quien lo abra controla el servidor.` });
     } catch (e) {
       Glm.echar();
       console.error('[GLM] envío', e.message);

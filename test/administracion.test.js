@@ -1,6 +1,7 @@
 require('./datos-aislados');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const leer = require('./leer-mensaje');
 const { EventEmitter } = require('node:events');
 const { proto } = require('@whiskeysockets/baileys');
 const sharp = require('sharp');
@@ -52,7 +53,7 @@ function preparar() {
     signalRepository: { encryptMessage: async ({ jid, data }) => ({ type: 'msg', ciphertext: { jid, data } }) },
     sendNode: async n => {
       const { jid, data } = n.content[0].content;
-      sock.privados.push([jid, proto.Message.decode(data.subarray(0, data.length - data.at(-1))).extendedTextMessage.text]);
+      sock.privados.push([jid, leer(proto.Message.decode(data.subarray(0, data.length - data.at(-1))))]);
     },
   };
   Sitio.preparar(new Map([['menu', { name: 'menu', categorias: [] }]]), () => sock);
