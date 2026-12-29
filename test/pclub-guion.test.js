@@ -109,3 +109,15 @@ test('!pclub guion conserva los saltos de línea y acepta el mensaje citado', as
   assert.deepEqual(pedidos, [['Saori: hola\nVanny: chau', true], ['[SAORI]\nhola', false], ['Saori: hola\nMisi: ok', true]]);
   assert.match((await pedir('pclub guion'))[0], /Escribe el guion/);
 });
+
+test('una escena escrita por la IA se puede corregir y volver a leer sin perder nada', async () => {
+  const PClub = require('../lib/pclub');
+  let entrada;
+  const texto = await PClub.escribirEscena('Monika y Saori oyen un ruido', async (_s, e) => { entrada = JSON.parse(e); return '🎬 *El ruido*\n*Saori:* [asustada] ¿Qué fue eso?\n*Monika:* [enojada, encima] ¡Silencio!\n*Saori:* [normal] Bueno.'; });
+  assert.deepEqual([entrada.modo, entrada.invitadas.map(v => v.nombre)], ['escena_voz', ['Monika']]);
+  assert.equal(texto, '🎬 El ruido\nSaori (asustada): ¿Qué fue eso?\nMonika (enojada, encima): ¡Silencio!\nSaori: Bueno.');
+  const g = await PClub.montarGuion(texto, async () => '{"guion":true,"tonos":{"3":"calm"}}');
+  assert.equal(g.titulo, 'El ruido');
+  assert.deepEqual(g.replicas.map(r => [r.personaje, r.emocion, r.tono, r.union, !!r.invitada]), [['Saori', 'asustada', undefined, undefined, false], ['Monika', 'enojada', undefined, 'encima', true], ['Saori', 'normal', 'calm', undefined, false]]);
+  assert.match((await PClub.montarGuion('Saori: hola\n'.repeat(61))).error, /muy largo/);
+});

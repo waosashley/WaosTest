@@ -33,7 +33,12 @@ button.fila:hover{background:var(--soft)}button.fila[aria-pressed=true]{backgrou
 .voces{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.voces button{background:var(--soft);border-radius:12px;min-height:44px;padding:0 14px;font-weight:800}.voces button[aria-pressed=true]{background:var(--main);color:var(--mainInk)}
 .fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;margin-top:12px}.fotos button{padding:0;border-radius:16px;overflow:hidden;aspect-ratio:1;background:var(--soft);border:4px solid transparent}.fotos button[aria-pressed=true]{border-color:var(--main)}.fotos img{width:100%;height:100%;object-fit:cover;display:block}
 .p{color:var(--mut);font-size:15px;margin-top:5px}
-#videos .fila,#cola .fila{padding:8px 0}
+#videos .fila,#cola .fila{padding:8px 0}#cola .fila{gap:4px}#cola .txt{padding-inline:6px}.x[aria-pressed=true]{background:var(--soft)}
+.auto{display:flex;gap:12px;align-items:center;margin-top:12px;font-weight:800;cursor:pointer}.auto small{display:block;color:var(--mut);font-weight:600;font-size:14px;line-height:1.35}.auto input{width:24px;height:24px;flex:none;accent-color:var(--main)}
+#corte{border-top:2px solid var(--line);margin-top:12px;padding-top:16px}#corte h3{margin:0;font:700 18px/1.25 Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;overflow-wrap:anywhere}
+#onda{position:relative;height:84px;margin-top:12px;background:var(--soft);border-radius:14px;overflow:hidden;cursor:pointer}#onda svg{display:block;width:100%;height:100%}#onda i{position:absolute;inset:0 auto 0 0;width:2px;background:var(--ink)}
+.punto{display:grid;grid-template-columns:52px 1fr auto auto auto;gap:6px;align-items:center;margin-top:10px;font-weight:800}.punto input{width:100%;accent-color:var(--main);min-height:44px}.punto output{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px;font-weight:700;grid-column:1;display:block}.punto .btn{min-height:44px;min-width:44px;padding:0 12px}
+.filas{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.filas .btn{flex:1 1 auto}#guion{min-height:190px}label.v{display:block;font-weight:800;margin-top:16px}label.v+*{margin-top:6px}
 .barra{position:fixed;inset:auto 0 0;background:var(--panel);color:var(--panelInk);padding:14px clamp(14px,3vw,36px) calc(14px + env(safe-area-inset-bottom));z-index:5;border-radius:22px 22px 0 0}
 .barra>div{max-width:1110px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.barra .quien{flex:1 1 200px}.barra .quien b{display:block;font:700 19px/1.25 Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;overflow-wrap:anywhere}.barra small{display:block;color:var(--panelMut);font-size:14px;font-weight:600;overflow-wrap:anywhere}
 .barra .x{color:var(--panelInk);background:#ffffff1f}.barra .btn{min-height:50px}.colgar{background:#ff8a94;color:#36060f}
@@ -42,7 +47,7 @@ button.fila:hover{background:var(--soft)}button.fila[aria-pressed=true]{backgrou
 #aviso{position:fixed;left:50%;top:16px;translate:-50% 0;background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 18px;font-weight:800;z-index:9;width:max-content;max-width:calc(100% - 28px)}
 .fin{min-height:100vh;display:grid;place-items:center;padding:20px;text-align:center}.fin .card{max-width:460px;padding:30px}.fin p{margin-top:12px;font-weight:600}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:520px){.card{padding:18px 16px}#videos .btn{width:48px;padding:0;font-size:0;gap:0}#videos .fila{gap:6px}.barra .quien{flex-basis:100%}.barra .oye{flex:1 1 128px;gap:6px}.oye input{flex:1;width:40px}#nivel{width:22px;flex:none}.barra>div{gap:10px 6px}.barra>div>.btn.ok{flex:1}.barra .colgar{padding:0 12px}}
+@media(max-width:520px){.punto{grid-template-columns:1fr auto auto auto}.punto input{grid-column:1/-1;grid-row:2}.card{padding:18px 16px}#videos .btn{width:48px;padding:0;font-size:0;gap:0}#videos .fila{gap:6px}.barra .quien{flex-basis:100%}.barra .oye{flex:1 1 128px;gap:6px}.oye input{flex:1;width:40px}#nivel{width:22px;flex:none}.barra>div{gap:10px 6px}.barra>div>.btn.ok{flex:1}.barra .colgar{padding:0 12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -53,7 +58,7 @@ button.fila:hover{background:var(--soft)}button.fila[aria-pressed=true]{backgrou
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const OTRO='Escribe !playcallweb para recibir otro enlace.';
-const DIB={x:'<path d="M6 6l12 12M18 6 6 18"/>',mas:'<path d="M12 5v14M5 12h14"/>',play:'<path d="M8 5l11 7-11 7z"/>',pausa:'<path d="M9 5v14M15 5v14"/>',sig:'<path d="M6 5l9 7-9 7zM19 5v14"/>',tel:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>',voz:'<path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6"/>',mudo:'<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>'};
+const DIB={x:'<path d="M6 6l12 12M18 6 6 18"/>',mas:'<path d="M12 5v14M5 12h14"/>',play:'<path d="M8 5l11 7-11 7z"/>',pausa:'<path d="M9 5v14M15 5v14"/>',sig:'<path d="M6 5l9 7-9 7zM19 5v14"/>',tel:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>',voz:'<path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6"/>',tijera:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.5 15.5M14.5 14.5 20 20M8.5 8.5 12 12"/>',escena:'<path d="M4 9h16v11H4zM4 9l1-5 15 0v5M9 4 8 9M15 4l-1 5"/>',mudo:'<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${DIB[n]}</svg>`;
 const min=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 const COL=['#ffb3ba','#ffd59e','#c9e7a7','#a8dff0','#d3c1f7','#f7b8dc'],av=n=>`<span class="av" aria-hidden="true" style="background:${COL[[...n].reduce((a,c)=>a+c.codePointAt(0),0)%6]}">${esc([...n.replace(/^[^\p{L}\p{N}]+/u,'')][0]||'?').toUpperCase()}</span>`;
@@ -77,16 +82,17 @@ const suena=buf=>{const p=new Int16Array(buf,0,buf.byteLength>>1);let s=0;for(co
 let ws,espera=1000;const conectar=()=>{if(!vivo)return;ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/vivo');ws.binaryType='arraybuffer';
  ws.onopen=()=>espera=1000;ws.onmessage=e=>typeof e.data==='string'?estado(JSON.parse(e.data)):suena(e.data);
  ws.onclose=e=>{if(!vivo)return;if(e.code===4001)return fin('Esta página se cerró','Pasó mucho tiempo sin usarla o abriste otra. '+OTRO);setTimeout(conectar,espera);espera=Math.min(espera*2,15000)}};
-const estado=n=>{const antes=E;E=n;desde=Date.now()-(n.llamada?.seg||0)*1000;if(!n.llamada&&antes.llamada&&n.ultimo)decir(n.ultimo);if(n.llamada?.aviso&&!antes.llamada?.aviso)decir(n.llamada.aviso);pintaCola();pintaBarra()};
+const estado=n=>{const antes=E;E=n;desde=Date.now()-(n.llamada?.seg||0)*1000;if(!n.llamada&&antes.llamada&&n.ultimo)decir(n.ultimo);if(n.llamada?.aviso&&!antes.llamada?.aviso)decir(n.llamada.aviso);pintaCola();pintaBarra();if(ed){const x=n.cola.find(y=>y.k===ed.k);if(!x){ed=null;pintaCorte()}else if(x.estado==='lista'&&x.version!==ed.version)abrirCorte(x.k)}};
 
 /* ---- Dibujar ---- */
 const pintaGente=total=>{$('gente').innerHTML=gente.map((p,i)=>`<li><button class="fila" data-a="elegir" data-i="${i}" aria-pressed="${elegida?.id===p.id}">${av(p.n)}<span><b>${esc(p.n)}${p.yo?' (tú)':''}</b><small>${[!$('grupo').value&&esc(p.grupo),p.fin&&!p.n.endsWith(p.fin)&&`termina en ${esc(p.fin)}`].filter(Boolean).join(' · ')}</small></span></button></li>`).join('')||'<li class="none">No encontré a nadie con ese nombre.</li>';
  $('masgente').hidden=!(total>gente.length);$('masgente').textContent=`Hay ${total-gente.length} más. Escribe un nombre para encontrarlas.`};
 const pintaVideos=()=>{$('videos').innerHTML=videos.map((v,i)=>`<li class="fila"><button class="x" data-a="oir" data-i="${i}" aria-label="Oír aquí ${esc(v.titulo)}">${ic(oyendo===v.id?'pausa':'play')}</button><span class="txt"><b>${esc(v.titulo)}</b><small>${esc(v.autor)} · ${min(v.dur)}</small></span><button class="btn b" data-a="poner" data-i="${i}" aria-label="Poner ${esc(v.titulo)}">${ic('mas')}Poner</button></li>`).join('')};
 const pintaFotos=()=>{$('fotos').innerHTML=fotos.map((k,i)=>`<button data-a="foto" data-k="${esc(k)}" aria-pressed="${k===foto}" aria-label="Foto ${i+1}"><img src="api/foto?k=${esc(k)}" alt=""></button>`).join('');for(const i of document.querySelectorAll('#fotos img'))i.onerror=()=>i.parentNode.remove();pintaBarra()};
-const pintaCola=()=>{if(!$('cola'))return;const l=E.llamada?.estado==='activa';
- $('cola').innerHTML=E.cola.map(x=>`<li class="fila">${ic(x.tipo==='voz'?'voz':'play')}<span class="txt"><b>${esc(x.t)}</b>${x.estado==='lista'?'':`<small>${x.estado==='error'?'No se pudo descargar':'Descargando…'}</small>`}</span><button class="x" data-a="quitar" data-k="${esc(x.k)}" aria-label="Quitar ${esc(x.t)}">${ic('x')}</button></li>`).join('')||`<li class="none">${l?'No hay nada esperando.':'Vacía. Lo primero que añadas empezará a sonar cuando conteste.'}</li>`};
-const pintaBarra=()=>{const b=$('barra');if(!b)return;const l=E.llamada,vn=$('hablar');vn.innerHTML=l?.estado==='activa'?'Decirlo ahora':'Añadir a la lista';
+const ESTADO=x=>[x.estado==='error'?(x.tipo==='escena'?'No se pudieron grabar las voces':'No se pudo descargar'):x.estado==='cortando'?'Cortando…':x.estado==='bajando'?(x.tipo==='escena'?'Grabando las voces…':'Descargando…'):x.cortada?'Recortada':'',x.aviso].filter(Boolean).join(' · ');
+const pintaCola=()=>{if(!$('cola'))return;const l=E.llamada?.estado==='activa',foco=document.activeElement?.closest?.('#cola [data-k]')?.dataset;if($('auto'))$('auto').checked=E.auto;
+ $('cola').innerHTML=E.cola.map(x=>`<li class="fila">${x.estado==='lista'?`<button class="x" data-a="oirPieza" data-k="${esc(x.k)}" aria-label="Oír aquí ${esc(x.t)}">${ic(oyendo===x.k?'pausa':'play')}</button>`:`<span class="x" aria-hidden="true">${ic({voz:'voz',escena:'escena'}[x.tipo]||'play')}</span>`}<span class="txt"><b>${esc(x.t)}</b>${ESTADO(x)?`<small>${esc(ESTADO(x))}</small>`:''}</span>${x.estado==='lista'?`${l?`<button class="x" data-a="ahora" data-k="${esc(x.k)}" aria-label="Poner ya en la llamada ${esc(x.t)}">${ic('tel')}</button>`:''}<button class="x" data-a="cortar" data-k="${esc(x.k)}" aria-pressed="${ed?.k===x.k}" aria-label="Recortar ${esc(x.t)}">${ic('tijera')}</button>`:''}<button class="x" data-a="quitar" data-k="${esc(x.k)}" aria-label="Quitar ${esc(x.t)}">${ic('x')}</button></li>`).join('')||`<li class="none">${l?'No hay nada esperando.':'Vacía. Lo primero que añadas empezará a sonar cuando conteste.'}</li>`;if(foco)document.querySelector(`#cola [data-a="${foco.a}"][data-k="${foco.k}"]`)?.focus({preventScroll:true})};
+const pintaBarra=()=>{const b=$('barra');if(!b)return;const l=E.llamada,vn=$('hablar');vn.innerHTML=l?.estado==='activa'&&E.auto?'Decirlo ahora':'Añadir a la lista';
  if(!l){b.innerHTML=elegida?`<div class="quien"><b>${esc(elegida.n)}</b><small>${esc(elegida.grupo)}${con_()==='subbot'?' · con el subbot':''}${$('nom')?.value.trim()||foto?` · se verá como ${esc($('nom').value.trim()||'la foto elegida')}`:''}</small></div><button class="btn ok" data-a="llamar">${ic('tel')}Llamar</button>`:`<div class="quien"><b>Elige a quién llamar</b><small>${esc(E.ultimo||'Puedes preparar canciones y voces antes.')}</small></div>`;return}
  const act=l.estado==='activa',oigo=ac?.state==='running';
  b.innerHTML=`<div class="quien"><b>${esc(l.n)}</b><small>${act?`<span id="reloj"></span> · ${esc(E.hablando?`Diciendo: ${E.hablando}`:E.sonando?(E.pausa?'En pausa: ':'Suena: ')+E.sonando:'No suena nada')}`:l.estado==='llamando'?'Llamando…':'Preparando la primera canción…'}</small></div>`+
@@ -97,6 +103,24 @@ const tic=()=>{if($('reloj'))$('reloj').textContent=min(Math.max(0,(Date.now()-d
 const con_=()=>$('con')?.value||'bot',opGrupos=()=>'<option value="">Todos mis grupos</option>'+M.grupos.map(g=>`<option value="${esc(g.id)}">${esc(g.n)} (${g.c})</option>`).join('');
 // Cada cuenta está en sus propios grupos
 const cambiarCuenta=async()=>{const c=con_();elegida=null;gente=[];nb++;$('gente').innerHTML='';pintaBarra();try{const g=(await api('api/grupos?con='+c)).grupos;if(c!==con_())return;M.grupos=g;$('grupo').innerHTML=opGrupos();buscarGente()}catch(e){decir(e.message)}};
+/* ---- Recortar ---- */
+let ed=null;const seg=s=>`${min(s)}.${Math.floor(s*10+1e-6)%10}`;
+const abrirCorte=async k=>{const x=E.cola.find(y=>y.k===k);if(!x)return;if(oyendo)pr.pause();try{const o=await api('api/onda?k='+encodeURIComponent(k));ed={k,t:x.t,a:0,b:o.dur,...o};pintaCorte();pintaCola()}catch(e){decir(e.message)}};
+const pintaCorte=()=>{const c=$('corte');c.hidden=!ed;if(!ed){c.innerHTML='';pintaCola();return}const x=E.cola.find(y=>y.k===ed.k),n=ed.picos.length;
+ const punto=(p,t)=>`<div class="punto"><label for="p-${p}">${t}<output id="o-${p}"></output></label><input id="p-${p}" type="range" min="0" max="${ed.dur}" step="0.05" value="${ed[p]}"><button class="btn b" data-a="mover" data-p="${p}" data-n="-0.1" aria-label="${t}: una décima antes">−</button><button class="btn b" data-a="mover" data-p="${p}" data-n="0.1" aria-label="${t}: una décima después">+</button><button class="btn b" data-a="aqui" data-p="${p}" aria-label="${t}: donde va sonando">Aquí</button></div>`;
+ c.innerHTML=`<h3>Recortar: ${esc(ed.t)}</h3><div id="onda"><svg viewBox="0 0 ${n} 100" preserveAspectRatio="none" aria-hidden="true">${ed.picos.map((p,i)=>`<rect x="${i+.15}" y="${50-Math.max(2,p*.46)}" width=".7" height="${Math.max(4,p*.92)}"/>`).join('')}</svg><i id="cabeza" hidden></i></div>${punto('a','Desde')}${punto('b','Hasta')}
+<p class="p">Toca el dibujo para oír desde ahí y pulsa «Aquí» para marcar ese punto.</p>
+<div class="filas"><button class="btn b" data-a="oirMarca" id="om"></button><button class="btn" data-a="dejar">Dejar solo lo marcado</button><button class="btn b" data-a="borrarTrozo">Quitar lo marcado</button></div>
+<div class="filas">${x?.cortada?'<button class="btn b" data-a="original">Volver al original</button>':''}<button class="btn b" data-a="cerrarCorte">Cerrar</button></div>`;pintaMarca()};
+const pintaMarca=()=>{if(!ed)return;for(const p of 'ab'){$('p-'+p).value=ed[p];$('o-'+p).textContent=seg(ed[p])}const n=ed.picos.length;[...document.querySelectorAll('#onda rect')].forEach((r,i)=>{const t=(i+.5)/n*ed.dur;r.setAttribute('fill',t>=ed.a&&t<=ed.b?'var(--main)':'var(--mut)');r.setAttribute('opacity',t>=ed.a&&t<=ed.b?1:.35)});$('om').innerHTML=oyendo===ed.k?ic('pausa')+'Parar':ic('play')+`Oír lo marcado (${seg(ed.b-ed.a)})`};
+const marca=(p,v)=>{v=Math.min(ed.dur,Math.max(0,v));if(p==='a')ed.a=Math.min(v,ed.b);else ed.b=Math.max(v,ed.a);pintaMarca()};
+// Suena en la página, no en la llamada
+let tope=Infinity;const tocar=async(k,desde=0,hasta=Infinity)=>{const x=E.cola.find(y=>y.k===k),src=`/api/pieza?k=${encodeURIComponent(k)}&v=${x.version}`;pr.pause();
+ if(pr.dataset.src!==src||pr.error){pr.src=src;pr.dataset.src=src;await new Promise((ok,mal)=>{pr.onloadedmetadata=ok;pr.onerror=()=>mal(Error('Tu navegador no pudo abrir ese audio.'));pr.load()})}
+ pr.currentTime=desde;tope=hasta;await pr.play().catch(()=>{throw Error('Tu navegador no dejó que sonara. Toca otra vez.')});oyendo=k;pintaCola();pintaMarca();requestAnimationFrame(seguir)};
+const seguir=()=>{if(!oyendo)return;if(pr.currentTime>=tope)return pr.pause();const c=$('cabeza');if(c&&ed?.k===oyendo){c.hidden=false;c.style.left=pr.currentTime/ed.dur*100+'%'}requestAnimationFrame(seguir)};
+const enviarCorte=(b,quitar)=>con(b,'Cortando…',async()=>{pr.pause();await api('api/cortar',{k:ed.k,ini:ed.a,fin:ed.b,quitar,version:ed.version})});
+
 let nb=0,tb;const buscarGente=async()=>{const n=++nb;try{const r=await api(`api/gente?con=${con_()}&grupo=${encodeURIComponent($('grupo').value)}&q=${encodeURIComponent($('quien').value)}`);if(n!==nb)return;gente=r.gente;pintaGente(r.total)}catch(e){decir(e.message)}};
 const inicio=()=>{const emo={normal:'Normal',feliz:'Feliz',triste:'Triste',sorprendida:'Sorpresa',asustada:'Miedo',enojada:'Enojo'};
 $('todo').innerHTML=`<main><header><h1>Llamadas</h1><p>Quien conteste recibe un aviso de que llamas tú y de que puedes oírle.</p></header>
@@ -104,24 +128,36 @@ $('todo').innerHTML=`<main><header><h1>Llamadas</h1><p>Quien conteste recibe un 
 <label class="oculto" for="quien">Buscar persona</label><input class="t" id="quien" type="search" placeholder="Busca por nombre o número" autocomplete="off"><ul class="lista" id="gente"></ul><p class="none" id="masgente" hidden></p></section>
 <section class="card"><h2>Disfraz del bot</h2><p class="p">Opcional. Cambia el nombre y la foto de la cuenta que llama en todos sus chats mientras dura la llamada; al terminar vuelven los de siempre. Usa personajes, no personas reales.</p><label class="oculto" for="nom">Nombre del bot</label><input class="t" id="nom" maxlength="25" placeholder="Nombre, por ejemplo Monika" autocomplete="off">
 <form class="dos" id="ff"><label class="oculto" for="qf">Buscar foto</label><input class="t" id="qf" type="search" placeholder="Busca su foto en Pinterest" autocomplete="off"><button class="btn" id="bf">Buscar</button></form><div class="fotos" id="fotos"></div></section></div>
-<div class="col"><section class="card"><h2>Lista</h2><ul class="lista" id="cola"></ul></section>
+<div class="col"><section class="card"><h2>Lista</h2><label class="auto"><input type="checkbox" id="auto"><span>Que suene sola<small>Apágalo para escuchar y recortar con calma: en la llamada solo sonará lo que tú pongas.</small></span></label><ul class="lista" id="cola"></ul><div id="corte" hidden></div></section>
 <section class="card"><h2>Canciones</h2><form class="dos" id="fb"><label class="oculto" for="q">Buscar canción</label><input class="t" id="q" type="search" placeholder="Nombre o enlace de YouTube" autocomplete="off"><button class="btn" id="bb">Buscar</button></form><ul class="lista" id="videos"></ul></section>
 <section class="card"><h2>Voces</h2>${M.voces.length?`<div class="voces" id="voces">${M.voces.map(v=>`<button data-a="voz" data-v="${esc(v.v)}" aria-pressed="${v.v===voz}">${esc(v.n)}</button>`).join('')}</div><label class="oculto" for="texto">Qué dice</label><textarea id="texto" maxlength="500" placeholder="Escribe lo que quieres que diga"></textarea>
 <div class="dos"><label class="oculto" for="emo">Emoción</label><select id="emo"><option value="">Automática</option>${M.emociones.map(e=>`<option value="${esc(e)}">${esc(emo[e]||e)}</option>`).join('')}</select><button class="btn" id="hablar" data-a="hablar"></button></div>`:'<p class="none">Las voces no están configuradas en el bot.</p><span id="hablar" hidden></span>'}</section>
+${M.voces.length?`<section class="card"><h2>Escenas y guiones</h2><form id="fe"><label class="v" for="idea">¿De qué va la escena?</label><textarea id="idea" maxlength="1000" placeholder="Por ejemplo: Monika y Gru discuten por el último pastel"></textarea><div class="filas"><button class="btn b" id="be">Escribir la escena con IA</button></div></form>
+<label class="v" for="guion">Guion</label><textarea id="guion" maxlength="5000" placeholder="Saori (asustada): ¿Qué fue eso?&#10;Gru (gritando): ¡Mi pastel!"></textarea><p class="p">Una línea por intervención. Entre paréntesis va cómo lo dice; añade «encima» para que interrumpa a la anterior.</p>
+<div class="filas"><label class="oculto" for="quienes">Añadir una línea de un personaje</label><select id="quienes" style="flex:1 1 170px;width:auto;margin:0"><option value="">Añadir línea de…</option>${M.voces.filter(v=>!v.n.includes('(')).map(v=>`<option>${esc(v.n)}</option>`).join('')}</select><button class="btn" id="grabar" data-a="grabar">Grabar guion</button></div></section>`:''}
 </div></main>
 <div class="barra"><div id="barra"></div></div>`;
  $('fb').onsubmit=e=>{e.preventDefault();con($('bb'),'Buscando…',async()=>{videos=(await api('api/buscar',{texto:$('q').value})).videos;pintaVideos();if(!videos.length)decir('No encontré canciones de menos de 15 minutos')})};
  $('ff').onsubmit=e=>{e.preventDefault();con($('bf'),'Buscando…',async()=>{fotos=(await api('api/fotos',{texto:$('qf').value})).fotos;foto='';pintaFotos();if(!fotos.length)decir('No encontré fotos con ese nombre')})};$('nom').oninput=pintaBarra;
  if($('con'))$('con').onchange=cambiarCuenta;
  $('grupo').onchange=buscarGente;$('quien').oninput=()=>{clearTimeout(tb);tb=setTimeout(buscarGente,250)};
+ $('auto').onchange=e=>api('api/auto',{si:e.target.checked}).catch(x=>{e.target.checked=!e.target.checked;decir(x.message)});
+ if($('fe'))$('fe').onsubmit=e=>{e.preventDefault();if($('guion').value.trim()&&!confirm('Se cambiará el guion que ya tienes escrito. ¿Seguir?'))return;con($('be'),'Escribiendo…',async()=>{$('guion').value=(await api('api/escena',{idea:$('idea').value})).guion;$('guion').focus();$('guion').setSelectionRange(0,0);$('guion').scrollTop=0;decir('Revisa el guion, cambia lo que quieras y grábalo')})};
+ if($('quienes'))$('quienes').onchange=e=>{const g=$('guion'),n=e.target.value;e.target.value='';if(!n)return;g.value=g.value.replace(/\s*$/,'')+(g.value.trim()?'\n':'')+n+': ';g.focus();g.setSelectionRange(g.value.length,g.value.length)};
  $('texto')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))A.hablar({},$('hablar'))});
  pintaCola();pintaBarra();buscarGente()};
 
-let oyendo='';const pr=$('previa');pr.onended=pr.onpause=()=>{oyendo='';if($('videos'))pintaVideos()};
+let oyendo='';const pr=$('previa');pr.onended=pr.onpause=()=>{oyendo='';if($('videos')){pintaVideos();pintaCola();pintaMarca()}};
 const A={
  elegir:d=>{elegida=gente[+d.i];for(const b of document.querySelectorAll('#gente button'))b.setAttribute('aria-pressed',b.dataset.i===d.i);pintaBarra()},
- oir:(d,b)=>{const v=videos[+d.i];if(oyendo===v.id)return pr.pause();pr.pause();con(b,'…',async()=>{await api('api/oir',{id:v.id});pr.src='api/previa?id='+v.id;await pr.play().catch(()=>{throw Error('Tu navegador no dejó que sonara. Toca otra vez.')});oyendo=v.id}).then(pintaVideos)},
+ oir:(d,b)=>{const v=videos[+d.i];if(oyendo===v.id)return pr.pause();pr.pause();con(b,'…',async()=>{await api('api/oir',{id:v.id});pr.dataset.src='';pr.onerror=null;tope=Infinity;pr.src='/api/previa?id='+v.id;await pr.play().catch(()=>{throw Error('Tu navegador no dejó que sonara. Toca otra vez.')});oyendo=v.id}).then(pintaVideos)},
  poner:(d,b)=>{const v=videos[+d.i];con(b,'',async()=>{await api('api/poner',{id:v.id,titulo:v.titulo});decir('Añadida a la lista')})},
+ oirPieza:(d,b)=>oyendo===d.k?pr.pause():con(b,'',()=>tocar(d.k)),ahora:(d,b)=>con(b,'',()=>api('api/ahora',{k:d.k})),
+ cortar:(d,b)=>{if(ed?.k===d.k){ed=null;return pintaCorte()}con(b,'',()=>abrirCorte(d.k)).then(()=>$('corte').scrollIntoView({block:'nearest'}))},
+ mover:d=>marca(d.p,ed[d.p]+ +d.n),aqui:d=>{if(pr.dataset.src?.includes('k='+ed.k+'&'))marca(d.p,pr.currentTime);else decir('Primero toca el dibujo para oírlo')},
+ oirMarca:(d,b)=>oyendo===ed.k?pr.pause():tocar(ed.k,ed.a,ed.b).catch(e=>decir(e.message)),dejar:(d,b)=>enviarCorte(b,false),borrarTrozo:(d,b)=>enviarCorte(b,true),
+ original:(d,b)=>con(b,'',()=>{pr.pause();return api('api/original',{k:ed.k})}),cerrarCorte:()=>{pr.pause();ed=null;pintaCorte()},
+ grabar:(d,b)=>{if(!$('guion').value.trim())return decir('Escribe el guion o pide una escena'),$('guion').focus();con(b,'Preparando…',async()=>{const r=await api('api/guion',{guion:$('guion').value});decir(r.sinVoz.length?`Grabando. No tienen voz y no salen: ${r.sinVoz.join(', ')}`:'Grabando: saldrá en la lista')})},
  quitar:(d,b)=>con(b,'',()=>api('api/quitar',{k:d.k})),
  voz:d=>{voz=d.v;for(const b of document.querySelectorAll('#voces button'))b.setAttribute('aria-pressed',b.dataset.v===voz)},
  foto:d=>{foto=foto===d.k?'':d.k;for(const b of document.querySelectorAll('#fotos button'))b.setAttribute('aria-pressed',b.dataset.k===foto);pintaBarra()},
@@ -130,7 +166,8 @@ const A={
  colgar:(d,b)=>con(b,'',()=>api('api/colgar',{})),saltar:(d,b)=>con(b,'',()=>api('api/saltar',{})),pausa:(d,b)=>con(b,'',()=>api('api/pausa',{})),
  despertar,mudo:()=>{mudo=!mudo;despertar();pintaBarra()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&Object.hasOwn(A,b.dataset.a))A[b.dataset.a](b.dataset,b)});
-document.addEventListener('input',e=>{if(e.target.id==='vol'){vol=+e.target.value;mudo=false;despertar()}});
+document.addEventListener('click',e=>{const o=e.target.closest('#onda');if(o&&ed){const r=o.getBoundingClientRect();tocar(ed.k,(e.clientX-r.left)/r.width*ed.dur).catch(x=>decir(x.message))}});
+document.addEventListener('input',e=>{if(e.target.id==='p-a'||e.target.id==='p-b'){marca(e.target.id[2],+e.target.value);return}if(e.target.id==='vol'){vol=+e.target.value;mudo=false;despertar()}});
 addEventListener('hashchange',()=>{if(location.hash.startsWith('#clave='))location.reload()});addEventListener('beforeunload',e=>{if(vivo&&E.llamada)e.preventDefault()});
 if(document.documentElement.hasAttribute('data-vivo'))(async()=>{const c=/^#clave=([0-9a-f]+)$/.exec(location.hash)?.[1];let entro=false;
  try{if(c){history.replaceState(null,'','/');try{await api('api/entrar',{clave:c},true);entro=true}catch(e){if(e.status!==401)throw e}}
