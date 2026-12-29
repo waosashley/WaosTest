@@ -191,6 +191,24 @@ test('los permisos se cambian por comando y los fijos no se tocan', async () => 
   assert.deepEqual(U.loadJSON('accesoComandos.json', {}), {}, 'lo normal no se guarda');
 });
 
+test('los avisos de !miembrosfb se eligen por grupo y las cookies no llegan a la página', async t => {
+  const FB = require('../plugins/miembrosfb');
+  const miradas = t.mock.method(FB, 'vigilar', async () => {});
+  await FB.run({ sock, msg: {}, groupJid: G1, isOwner: true, args: ['cookies', 'c_user=1;', 'xs=cookie-secreta'], reply: async () => {} });
+  const s = await sesion();
+  assert.doesNotMatch(await (await pedir(s.base, '/api/datos', s)).text(), /cookie-secreta/);
+  const r = await cambiar(s, d => { d.fb = { grupo: 'https://www.facebook.com/groups/123456/', avisos: [G2] }; });
+  assert.equal(r.status, 200, await r.clone().text());
+  const { S } = await r.json();
+  assert.deepEqual([S.fb, S.fbInfo.cookies], [{ grupo: '123456', avisos: [G2] }, 'ok']);
+  await new Promise(setImmediate);
+  assert.equal(miradas.mock.callCount(), 1);
+  assert.equal((await cambiar(s, d => { d.fb.avisos.push('ajeno@g.us'); })).status, 400);
+  assert.equal((await cambiar(s, d => { d.fb.grupo = '??'; })).status, 400);
+  await cambiar(s, d => { d.fb.avisos = []; });
+  assert.deepEqual((await leer(s)).fb.avisos, []);
+});
+
 test('da y quita roles, pero nunca a la dueña principal', async t => {
   const s = await sesion();
   assert.equal((await cambiar(s, d => { d.roles.push(['573005550144', 'vip', '24 horas'], ['573005550155', 'subbot', '']); })).status, 200);

@@ -16,6 +16,7 @@
 //   !miembrosfb                     → consulta el grupo por defecto (tras guardarlo)
 //   !miembrosfb set <enlace o ID>   → guarda el grupo por defecto (dueña)
 //   !miembrosfb cookies <texto>     → guarda las cookies de sesión de Facebook (dueña)
+//   !miembrosfb avisos on | off     → avisa en este chat al acercarse y al llegar a cada millar (dueña)
 //   !miembrosfb estado              → cómo están las cookies y el grupo por defecto (dueña)
 //
 // Cómo conseguir las cookies (dueña): entra a facebook.com en el navegador, F12 → Red,
@@ -26,10 +27,13 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const { normalizeMessageContent } = require('@whiskeysockets/baileys');
 
 const U = require('../lib/utils');
+const Metas = require('../lib/miembrosfb-metas');
 
 const ARCHIVO = 'miembrosfb.json';
 const estado = U.loadJSON(ARCHIVO, { cookies: '', grupoDefecto: '' });
 const guardar = () => U.saveJSON(ARCHIVO, estado);
+estado.avisos ||= {}; // { [chat]: { grupo, meta, cerca } }
+const VIGILAR_MS = 30 * 60e3;
 
 const UA_RASTREADOR = 'facebookexternalhit/1.1';
 const UA_NAVEGADOR = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
@@ -262,6 +266,60 @@ async function raspar(entrada) {
   return resultado;
 }
 
+// ---- Avisos al acercarse y al llegar a un número cerrado ----
+async function anunciar(sock, r) {
+  // Con una cifra aproximada o dudosa no se felicita a nadie
+  if (!r.exacto || r.avisoCoherencia) return;
+  estado.ultimo = { grupo: r.id, nombre: r.nombre || '', n: r.exacto, t: r.t };
+  guardar();
+  for (const [chat, antes] of Object.entries(estado.avisos)) {
+    const { cfg, texto } = Metas.revisar(antes, r.id, r.exacto);
+    if (cfg === antes) continue;
+    estado.avisos[chat] = cfg;
+    guardar();
+    if (texto) {
+      await sock.sendMessage(chat, { text: texto }).catch(e => {
+        console.error('[MIEMBROSFB] aviso', e.message);
+        if (estado.avisos[chat] === cfg) { estado.avisos[chat] = antes; guardar(); } // se reintenta en la próxima consulta
+      });
+    }
+  }
+}
+
+async function vigilar(sock) {
+  if (!sock?.user || !estado.grupoDefecto || !Object.keys(estado.avisos).length) return;
+  try {
+    const r = await raspar(estado.grupoDefecto);
+    delete estado.fallo;
+    await anunciar(sock, r);
+  } catch (e) {
+    console.error('[MIEMBROSFB] vigilar', e.message);
+    // Si caducan las cookies los avisos se paran: se le dice una vez a la dueña
+    if (!/cookies/.test(e.message) || /conexión/.test(e.message) || estado.fallo) return;
+    estado.fallo = true;
+    guardar();
+    const nums = U.listarPrincipal(), num = nums.find(n => n.length <= 13);
+    if (nums.length) {
+      await sock.sendMessage(num ? `${num}@s.whatsapp.net` : `${nums[0]}@lid`, { text: U.aPrefijo('⚠️ Los avisos de *!miembrosfb* están parados: caducaron las cookies de Facebook. Renuévalas con *!miembrosfb cookies*.') }).then(() => true, () => false);
+    }
+  }
+}
+
+// Para la sección de !panel. Las cookies nunca salen de aquí: la página solo sabe si están.
+const panel = {
+  leer: () => {
+    const u = estado.ultimo?.grupo === estado.grupoDefecto ? estado.ultimo : null;
+    return {
+      ajustes: { grupo: estado.grupoDefecto || '', avisos: Object.keys(estado.avisos) },
+      info: { cookies: !estado.cookies ? 'faltan' : estado.fallo ? 'caducadas' : 'ok', cerca: Metas.CERCA, ...(u && { nombre: u.nombre, n: u.n, t: u.t, meta: Metas.siguiente(u.n) }) },
+    };
+  },
+  resolver: idDeGrupo,
+  ponerGrupo: id => { estado.grupoDefecto = id; guardar(); },
+  // La meta se calcula en la siguiente consulta
+  avisar: (chat, si) => { if (si) estado.avisos[chat] ||= {}; else delete estado.avisos[chat]; guardar(); },
+};
+
 // ---- Cookies desde un mensaje citado ----
 const contentCitado = (msg) => normalizeMessageContent(normalizeMessageContent(msg.message)?.extendedTextMessage?.contextInfo?.quotedMessage);
 
@@ -299,7 +357,10 @@ async function cookiesDeEntrada(resto, msg) {
 module.exports = {
   name: 'miembrosfb',
   aliases: ['fbmiembros'],
-  run: async ({ sock, msg, groupJid, senderJids, isOwner, args, reply, abierto }) => {
+  vigilar,
+  panel,
+  empezar: getSock => setInterval(() => vigilar(getSock()), VIGILAR_MS).unref?.(),
+  run: async ({ sock, msg, groupJid, senderJids, isOwner, args, reply, abierto, subbot }) => {
     const esRealOwner =
       isOwner ||
       (U.isOwner && U.isOwner(senderJids)) ||
@@ -327,6 +388,7 @@ module.exports = {
       '▶️ *Uso diario*',
       '▸ `!miembrosfb` → consulta el grupo por defecto (exacto ✓, caché 15 min)',
       '▸ `!miembrosfb <enlace o ID>` → consulta otro grupo',
+      '▸ `!miembrosfb avisos on` / `off` → avisa aquí al acercarse y al llegar a cada millar',
       '▸ `!miembrosfb estado` → cookies y grupo por defecto',
       '▸ `!miembrosfb help` → esta ayuda',
       '',
@@ -337,8 +399,8 @@ module.exports = {
 
     if (sub === 'help' || sub === 'ayuda') return reply({ text: AYUDA });
 
-    // La sesión de Facebook y el grupo por defecto son del staff aunque el comando esté abierto a más gente
-    if (['cookies', 'set'].includes(sub) && !esRealOwner) return;
+    // La sesión de Facebook, el grupo por defecto y los avisos son del staff aunque el comando esté abierto a más gente
+    if (['cookies', 'set', 'avisos'].includes(sub) && !esRealOwner) return;
 
     if (sub === 'cookies') {
       const { crudo, origen } = await cookiesDeEntrada(resto, msg);
@@ -353,6 +415,7 @@ module.exports = {
       const norm = normalizarCookies(crudo);
       if (!norm) return reply({ text: `❌ Encontré ${origen ? 'contenido en el ' + origen : 'el contenido'} pero no pude sacar cookies válidas de ahí. Revisa que sea un cookies.txt completo o la cabecera cruda.` });
       estado.cookies = norm;
+      delete estado.fallo;
       guardar();
       const claves = ['datr', 'xs', 'c_user'].filter(k => norm.includes(k + '='));
       return reply({ text: `🍪 Cookies guardadas desde ${origen || 'inline'} (${norm.split('; ').length} cookies${claves.length ? ', detectadas: ' + claves.join(', ') : ''}). Prueba: *!miembrosfb* (o con el enlace del grupo).` });
@@ -367,11 +430,34 @@ module.exports = {
       return reply({ text: `📌 Grupo por defecto guardado: *${id}*.` });
     }
 
+    if (sub === 'avisos') {
+      const accion = resto.toLowerCase();
+      if (accion === 'off') {
+        delete estado.avisos[groupJid];
+        guardar();
+        return reply({ text: '🔕 Ya no avisaré en este chat.' });
+      }
+      if (accion !== 'on') return reply({ text: U.aPrefijo(`Avisos en este chat: *${estado.avisos[groupJid] ? 'ON' : 'OFF'}*\nUso: *!miembrosfb avisos on* o *off*`) });
+      if (subbot) return reply({ text: '⚠️ Actívalos donde esté el bot principal.' });
+      if (!estado.grupoDefecto) return reply({ text: U.aPrefijo('⚠️ Primero guarda el grupo: *!miembrosfb set <enlace>*') });
+      try {
+        const r = await raspar(estado.grupoDefecto);
+        if (!r.exacto) return reply({ text: '⚠️ Facebook solo me da una cifra aproximada de ese grupo, así que no puedo avisar bien.' });
+        estado.avisos[groupJid] = Metas.nueva(r.id, r.exacto);
+        guardar();
+        await reply({ text: `🔔 Avisos activados. *${r.nombre || 'El grupo'}* tiene *${fmt(r.exacto)}* miembros y la próxima meta son *${Metas.cerrado(estado.avisos[groupJid].meta)}*.\nLo miro cada 30 minutos: aviso cuando falten ${Metas.CERCA} o menos, y otra vez al llegar.` });
+        return anunciar(sock, r);
+      } catch (e) {
+        return reply({ text: U.aPrefijo(/sin_cookies/.test(e.message) ? '⚠️ Faltan las cookies de Facebook: *!miembrosfb cookies*' : `❌ ${e.message}`) });
+      }
+    }
+
     if (sub === 'estado') {
       return reply({ text: [
         '⚙️ *Estado de miembrosfb*',
         `▸ Cookies: ${estado.cookies ? 'guardadas (' + estado.cookies.split('; ').length + ' cookies)' : '❌ sin guardar → !miembrosfb cookies <…>'}`,
         `▸ Grupo por defecto: ${estado.grupoDefecto || '❌ sin definir → !miembrosfb set <enlace>'}`,
+        `▸ Avisos en este chat: ${estado.avisos[groupJid] ? `ON${estado.avisos[groupJid].meta ? `, próxima meta ${Metas.cerrado(estado.avisos[groupJid].meta)}` : ''}` : 'OFF → !miembrosfb avisos on'}`,
         `▸ Cache activa: ${cache.size} grupo(s)`,
       ].join('\n') });
     }
@@ -387,10 +473,13 @@ module.exports = {
 
       // Respuesta: nombre del grupo + solo el número de miembros
       const linea = `🏷️ *${r.nombre || 'Grupo ' + r.id}*
-👥 ${r.exacto ? `*${fmt(r.exacto)}* miembros` : `≈ *${fmt(r.aproximado)}* miembros`}`;
+👥 ${r.exacto ? `*${fmt(r.exacto)}* miembros` : `≈ *${fmt(r.aproximado)}* miembros`}`
+        + (r.exacto && !estado.avisos[groupJid] && Metas.casi(r.exacto) ? `\n${Metas.textoCerca(Metas.casi(r.exacto))}` : '');
 
       try { await sock.sendMessage(groupJid, { text: '', delete: pensar.key }); } catch (e) {}
-      return sock.sendMessage(groupJid, { text: linea }, { quoted: msg });
+      await sock.sendMessage(groupJid, { text: linea }, { quoted: msg });
+      if (!subbot && r.id === await idDeGrupo(estado.grupoDefecto)) await anunciar(sock, r);
+      return;
     } catch (e) {
       if (e.message === 'sin_cookies' || /sin_cookies/.test(e.message)) {
         return editar(['⚠️ Falta configurar la sesión de Facebook (una sola vez):',

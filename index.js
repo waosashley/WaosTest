@@ -670,6 +670,7 @@ Subbot.iniciar(plugins, () => socketPrincipal).catch(e => console.error('[SUBBOT
 StickerHash.sincronizar().catch(e => console.error('[STICKER-VISUAL]', e.message));
 Panel.preparar(plugins, () => socketPrincipal);
 Fish.preparar(() => socketPrincipal);
+plugins.get('miembrosfb')?.empezar(() => socketPrincipal);
 Promise.resolve(Dominio.iniciar()).then(() => { const Lienzo = require('./lib/lienzo'); Lienzo.preparar(() => socketPrincipal); return Lienzo.iniciar(); }).catch(e => console.error('[DOMINIO]', e.message));
 Administracion.preparar(plugins, () => socketPrincipal);
 EncuestaImgSitio.preparar(() => socketPrincipal);
