@@ -588,3 +588,22 @@ test('en una charla también contestan las voces de fuera del elenco que se nomb
   assert.deepEqual(entrada.principales, ['Saori', 'Kasane Teto']);
   assert.equal(dichas.length, 3);
 });
+
+test('quien vino de fuera conserva su voz aunque el siguiente mensaje no lo nombre', async () => {
+  const g = 'sigue-fuera@g.us', yo = '1@s.whatsapp.net';
+  const mezclados = [], enviados = [];
+  PClub.cambiarAudio(g, true);
+  PClub.cambiarModo(g, yo, 'unificado');
+  const pedir = (texto, salida) => PClub.responder({
+    sock, groupJid: g, senderJid: yo, texto, ia: async () => salida,
+    sintetizar: async r => { mezclados.push([r.personaje, r.invitada?.name]); return null; },
+    reply: async m => { enviados.push(m); return { key: { id: `sf${enviados.length}` } }; },
+  });
+  await pedir('Oye gru, ¿trajiste a los minions?', 'Gru: [feliz] Claro.\nMinions: [feliz] ¡Banana!\nCappie: [feliz] ¡Qué lindos!\nNatacha: [normal] Ya.');
+  assert.deepEqual(mezclados, [['Gru', 'gru'], ['Minions', 'minion'], ['Cappie', 'cappie'], ['Natacha', undefined]]);
+  // También con una nota de voz por personaje
+  PClub.cambiarModo(g, yo, 'grupo');
+  mezclados.length = 0;
+  await pedir('Oye gru', 'Gru: Claro.\nCappie: ¡Qué lindos!');
+  assert.deepEqual(mezclados, [['Gru', 'gru'], ['Cappie', 'cappie']]);
+});
