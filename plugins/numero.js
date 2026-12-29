@@ -16,8 +16,8 @@ function contextInfo(msg) {
 module.exports = {
   name: 'numero',
   aliases: ['num'],
-  run: async ({ sock, msg, senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+  run: async ({ sock, msg, senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
 
     const ctx = contextInfo(msg);
     const objetivo = ctx?.participant || ctx?.mentionedJid?.[0] || null;

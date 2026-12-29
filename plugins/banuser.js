@@ -4,8 +4,8 @@ const BotBans = require('../lib/botbans');
 module.exports = {
   name: 'banuser',
   public: true,
-  run: async ({ sock, senderJid, senderPn, getTarget, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return;
+  run: async ({ sock, senderJid, senderPn, getTarget, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return;
     const target = getTarget();
     if (!target) return reply({ text: 'Uso: !banuser @usuario' });
     const jids = await U.jidsDeUsuario(sock, target);

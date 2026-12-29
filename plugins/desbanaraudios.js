@@ -5,8 +5,8 @@ const StickerBans = require('../lib/stickerbans');
 module.exports = {
   name: 'desbanaraudios',
   public: true,
-  run: async ({ senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners.' });
+  run: async ({ senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners.' });
     const audioShas = new Set(Object.values(U.loadJSON('stickerAudio.json', {})).map(m => m?.audioSha).filter(Boolean));
     const quitados = StickerBans.desbanearAudios(audioShas);
     return reply({ text: `🔊 Baneos de audio quitados: ${quitados}.` });

@@ -26,7 +26,7 @@ const comando = require('../plugins/panel');
 const G1 = '1@g.us', G2 = '2@g.us', COM = '9@g.us';
 const h = n => String(n).repeat(64).slice(0, 64);
 const plugins = new Map();
-for (const n of ['menu', 'kick', 'ban', 'pclub', 'blockcmd']) plugins.set(n, { name: n });
+for (const n of ['menu', 'kick', 'ban', 'pclub', 'blockcmd', 'panel']) plugins.set(n, { name: n });
 plugins.set('menu', require('../plugins/menu'));
 plugins.set('expulsar', plugins.get('kick'));
 
@@ -169,6 +169,26 @@ test('si algo no es válido no se guarda nada', async () => {
     assert.equal(U.groupBannedWords[G1], undefined);
   }
   assert.equal(U.getPrefix(), '!');
+});
+
+test('los permisos se cambian por comando y los fijos no se tocan', async () => {
+  const Acceso = require('../lib/acceso');
+  const s = await sesion();
+  const { S, perms } = await (await pedir(s.base, '/api/datos', s)).json();
+  const fichas = perms.flatMap(([, l]) => l);
+  assert.equal(new Set(fichas.map(c => c.n)).size, fichas.length, 'cada comando sale una vez');
+  assert.deepEqual([S.acceso.menu, S.acceso.kick, S.acceso.panel], ['publico', 'staff', 'duena']);
+
+  const r = await cambiar(s, d => { d.acceso.kick = 'publico'; d.acceso.menu = 'duena'; });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.deepEqual([(await r.json()).S.acceso.kick, U.loadJSON('accesoComandos.json', {})], ['publico', { kick: 'publico', menu: 'duena' }]);
+  for (const cambio of [{ panel: 'publico' }, { kick: 'todos' }, { expulsar: 'publico' }, { nohay: 'publico' }]) {
+    const mal = await cambiar(s, d => { d.acceso.menu = 'staff'; Object.assign(d.acceso, cambio); });
+    assert.equal(mal.status, 400);
+    assert.equal(Acceso.nivel(plugins.get('menu')), 'duena', 'no se guarda nada');
+  }
+  assert.equal((await cambiar(s, d => { d.acceso.kick = 'staff'; d.acceso.menu = 'publico'; })).status, 200);
+  assert.deepEqual(U.loadJSON('accesoComandos.json', {}), {}, 'lo normal no se guarda');
 });
 
 test('da y quita roles, pero nunca a la dueña principal', async t => {

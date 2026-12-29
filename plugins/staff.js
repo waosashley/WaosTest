@@ -3,8 +3,8 @@ const Roles = require('../lib/roles');
 
 module.exports = {
   name: 'staff',
-  run: async ({ sock, senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) {
+  run: async ({ sock, senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) {
       return reply({ text: '🔒 Solo el staff del bot puede ver esta lista.' });
     }
     const secciones = [

@@ -388,6 +388,7 @@ module.exports = {
   aliases: ['help', 'comandos'],
   public: true,
   categorias: CATEGORIES,
+  principales: FOUNDER,
   sendMenu,
   run: async ctx => {
     const { args, reply, senderJid, senderPn } = ctx;

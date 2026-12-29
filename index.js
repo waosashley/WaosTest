@@ -4,7 +4,8 @@ const pino = require('pino');
 const fs = require('fs');
 const path = require('path');
 const U = require('./lib/utils');
-const { partesComando, permiteComando, colaPorChat } = require('./lib/ruta-comandos');
+const { partesComando, colaPorChat } = require('./lib/ruta-comandos');
+const Acceso = require('./lib/acceso');
 const Panel = require('./lib/panel');
 const Fish = require('./lib/fishaudio');
 const Dominio = require('./lib/dominio');
@@ -396,12 +397,14 @@ async function startBot() {
       if (partes) {
         const { command, args } = partes;
         const plugin = plugins.get(command);
-        if (plugin && permiteComando(plugin, { isOwner: U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt), privadoPrincipal: true })) {
+        const ids = [U.getSenderJid(msg), msg.key.remoteJidAlt];
+        const { permite, abierto } = plugin ? Acceso.mirar(plugin, { ids, args, isOwner: U.isBotOwner(...ids), isAdmin: true, privadoPrincipal: true }) : {};
+        if (permite) {
           const seg = Reaccion.seguimiento(sock, groupJid, msg.key, plugin.silencioso);
           const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
           let huboError = false;
           try {
-            await plugin.run({ sock, msg, groupJid, senderJid: U.getSenderJid(msg), senderPn: msg.key.remoteJidAlt || null, isAdmin: true, isOwner: true, args, commandText: textoComando, command, reply, plugins });
+            await plugin.run({ sock, msg, groupJid, senderJid: U.getSenderJid(msg), senderPn: msg.key.remoteJidAlt || null, isAdmin: true, isOwner: true, abierto, args, commandText: textoComando, command, reply, plugins });
           } catch (e) { huboError = true; Analiticas.anotarFallo(command, e); console.error(`[PLUGIN PRIVADO ${command}]`, e); }
           await seg.terminar(huboError);
         }
@@ -597,11 +600,16 @@ async function startBot() {
     if (pie && partesComando(pie, U.getPrefix())?.command === 'pclub') commandText = pie;
     if (!commandText) {
       const citada = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
-      if (groupJid?.endsWith('@g.us') && IA.esRespuestaIA(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt)) {
+      // Contestar a la IA o al club citando su mensaje cuenta como usar su comando
+      const puedeCitar = async nombre => {
+        const plugin = plugins.get(nombre), ids = [senderJid, msg.key.participantAlt], isOwner = U.isBotOwner(...ids);
+        return !plugin || Acceso.mirar(plugin, { ids, isOwner, isAdmin: isOwner || (groupJid.endsWith('@g.us') && await U.isSenderAdmin(sock, groupJid, senderJid)) }).permite;
+      };
+      if (groupJid?.endsWith('@g.us') && IA.esRespuestaIA(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt) && await puedeCitar('ia')) {
         const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
         try { await IA.responderCita({ sock, groupJid, senderJid, texto: text, reply, citada }); }
         catch (e) { console.error('[IA-CITA]', e.message); }
-      } else if (PClub.esRespuesta(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt) && (!U.blockedCmds[groupJid]?.includes('pclub') || U.isBotOwner(senderJid, msg.key.participantAlt))) {
+      } else if (PClub.esRespuesta(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt) && (!U.blockedCmds[groupJid]?.includes('pclub') || U.isBotOwner(senderJid, msg.key.participantAlt)) && await puedeCitar('pclub')) {
         const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
         PClub.responderCita({ sock, msg, groupJid, senderJid, senderPn: msg.key.participantAlt, texto: text, reply }).catch(e => console.error('[PCLUB-CITA]', e.message));
       }
@@ -626,13 +634,14 @@ async function startBot() {
     }
 
     const isAdmin = isOwner || await U.isSenderAdmin(sock, groupJid, senderJid);
-    if (!permiteComando(plugin, { isOwner, isAdmin })) return;
+    const { permite, abierto } = Acceso.mirar(plugin, { ids: [senderJid, msg.key.participantAlt], args, isOwner, isAdmin });
+    if (!permite) return;
 
     const seg = Reaccion.seguimiento(sock, groupJid, msg.key, plugin.silencioso);
     const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
 
     const ctx = {
-      sock, msg, groupJid, senderJid, senderPn: msg.key.participantAlt || null, isAdmin, isOwner, args, commandText, command, reply, plugins,
+      sock, msg, groupJid, senderJid, senderPn: msg.key.participantAlt || null, isAdmin: isAdmin || abierto, isOwner, abierto, args, commandText, command, reply, plugins,
       getTarget: () => {
         if (mentionOverride) return mentionOverride;
         const mentioned = U.getMentionedJid(msg);

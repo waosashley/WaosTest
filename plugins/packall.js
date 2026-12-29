@@ -13,8 +13,8 @@ const CONCURRENCIA_DESCARGAS = 8;
 module.exports = {
   name: 'packall',
   public: true,
-  run: ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => Procesos.seguir('packall', { grupo: groupJid, usuario: senderJid }, async proceso => {
-    if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
+  run: ({ sock, msg, groupJid, senderJid, senderPn, args, reply, abierto }) => Procesos.seguir('packall', { grupo: groupJid, usuario: senderJid }, async proceso => {
+    if (!abierto && !U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
 
     const idListado = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
     const listado = idListado && listados.get(idListado);

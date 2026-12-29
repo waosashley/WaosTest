@@ -3,8 +3,8 @@ const Record = require('../lib/record');
 
 module.exports = {
   name: 'record',
-  run: async ({ sock, groupJid, senderJid, senderPn, args, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+  run: async ({ sock, groupJid, senderJid, senderPn, args, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     const op = (args[0] || '').toLowerCase();
 
     if (op === 'start') {

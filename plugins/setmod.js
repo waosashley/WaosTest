@@ -3,8 +3,8 @@ const WarnLimit = require('../lib/warnlimit');
 
 module.exports = {
   name: 'setmod',
-  run: async ({ groupJid, senderJid, senderPn, args, getTarget, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
+  run: async ({ groupJid, senderJid, senderPn, args, getTarget, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     const objetivo = getTarget();
     if (args[0]?.toLowerCase() === 'off') {
       WarnLimit.quitarMod(groupJid);

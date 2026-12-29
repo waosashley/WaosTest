@@ -72,8 +72,8 @@ async function abrirMonitor(sock, groupJid) {
 module.exports = {
   name: 'procesos',
   public: true,
-  run: async ({ sock, groupJid, senderJid, senderPn, args, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden ver los procesos.' });
+  run: async ({ sock, groupJid, senderJid, senderPn, args, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo owners pueden ver los procesos.' });
 
     const accion = (args[0] || '').toLowerCase();
     if (accion === 'stop') {

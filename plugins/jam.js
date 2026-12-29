@@ -74,10 +74,10 @@ module.exports = {
   segundoPlano: true,
   descargar, // las pruebas lo cambian
   run: async ctx => {
-    const { sock, msg, groupJid, senderJid, senderPn, args, reply, subbot } = ctx;
+    const { sock, msg, groupJid, senderJid, senderPn, args, reply, subbot, abierto } = ctx;
     if (subbot) return;
     const responder = texto => reply({ text: U.aPrefijo(texto), linkPreview: null });
-    if (!U.esDuenaPrincipal(senderJid, senderPn)) return responder('🔒 *!jam* gasta saldo, así que solo lo usan la dueña y los owners.');
+    if (!abierto && !U.esDuenaPrincipal(senderJid, senderPn)) return responder('🔒 *!jam* gasta saldo, así que solo lo usan la dueña y los owners.');
     const orden = (args[0] || '').toLowerCase();
     let mio = false;
     try {

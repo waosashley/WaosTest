@@ -5,8 +5,8 @@ const U = require('../lib/utils');
 module.exports = {
   name: 'cleartmp',
   public: true,
-  run: async ({ senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return;
+  run: async ({ senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return;
     let borrados = 0;
     for (const archivo of fs.readdirSync(U.TMP_DIR)) {
       const ruta = path.join(U.TMP_DIR, archivo);

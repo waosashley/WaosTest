@@ -299,13 +299,13 @@ async function cookiesDeEntrada(resto, msg) {
 module.exports = {
   name: 'miembrosfb',
   aliases: ['fbmiembros'],
-  run: async ({ sock, msg, groupJid, senderJids, isOwner, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJids, isOwner, args, reply, abierto }) => {
     const esRealOwner =
       isOwner ||
       (U.isOwner && U.isOwner(senderJids)) ||
       (U.isFounder && U.isFounder(senderJids)) ||
       (U.OWNERS && senderJids.some(j => U.OWNERS.includes(U.userNum(j))));
-    if (!esRealOwner) return;
+    if (!esRealOwner && !abierto) return;
 
     const sub = (args[0] || '').toLowerCase();
     const resto = args.slice(1).join(' ').trim();
@@ -336,6 +336,9 @@ module.exports = {
     ].join('\n');
 
     if (sub === 'help' || sub === 'ayuda') return reply({ text: AYUDA });
+
+    // La sesión de Facebook y el grupo por defecto son del staff aunque el comando esté abierto a más gente
+    if (['cookies', 'set'].includes(sub) && !esRealOwner) return;
 
     if (sub === 'cookies') {
       const { crudo, origen } = await cookiesDeEntrada(resto, msg);

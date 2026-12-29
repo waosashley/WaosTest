@@ -27,8 +27,8 @@ module.exports = {
   name: 'instrumental',
   aliases: ['instrument'],
   public: false,
-  run: async ({ msg, groupJid, senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña del bot puede usar este comando.' });
+  run: async ({ msg, groupJid, senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña del bot puede usar este comando.' });
     const contexto = msg.message?.extendedTextMessage?.contextInfo;
     const audio = (contexto?.quotedMessage || msg.message || {}).audioMessage;
     if (!audio) return reply({ text: 'Uso: responde a un audio con *!instrumental*.' });

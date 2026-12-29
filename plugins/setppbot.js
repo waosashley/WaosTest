@@ -4,8 +4,8 @@ const U = require('../lib/utils');
 module.exports = {
   name: 'setppbot',
   public: true,
-  run: async ({ sock, msg, senderJid, senderPn, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) return;
+  run: async ({ sock, msg, senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) return;
     const contexto = msg.message?.extendedTextMessage?.contextInfo;
     const imagen = contexto?.quotedMessage?.imageMessage || msg.message?.imageMessage;
     if (!imagen) return reply({ text: 'Uso: responde a una imagen con *!setppbot*.' });

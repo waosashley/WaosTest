@@ -7,8 +7,8 @@ const NOMBRES = { free: '🆓 gratuito', auto: '🔁 automático (gratis y, si l
 module.exports = {
   name: 'fishaudio',
   privado: true,
-  run: async ({ args, senderJid, senderPn, reply }) => {
-    if (!U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
+  run: async ({ args, senderJid, senderPn, reply, abierto }) => {
+    if (!abierto && !U.esPrincipalReal(senderJid, senderPn)) return reply({ text: '🔒 Solo la dueña principal puede usar este comando.' });
     const modo = (args[0] || '').toLowerCase();
     if (Object.hasOwn(NOMBRES, modo)) {
       Fish.cambiarModo(modo);

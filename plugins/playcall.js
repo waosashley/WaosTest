@@ -26,7 +26,7 @@ module.exports = {
   name: 'playcall',
   public: true,
   segundoPlano: true,
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply, subbot }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply, subbot, abierto }) => {
     const responder = (texto, mentions) => reply({ text: U.aPrefijo(texto), ...(mentions && { mentions }) });
     const sub = args.join(' ').trim().toLowerCase();
 
@@ -44,7 +44,7 @@ module.exports = {
       actual.control.abort();
       return;
     }
-    if (!owner) return responder(subbot ? '🔒 Solo la dueña principal puede llamar con el subbot.' : '🔒 Solo los owners y VIP pueden hacer llamadas con !playcall.');
+    if (!owner && (subbot || !abierto)) return responder(subbot ? '🔒 Solo la dueña principal puede llamar con el subbot.' : '🔒 Solo los owners y VIP pueden hacer llamadas con !playcall.');
     if (!groupJid?.endsWith('@g.us')) return responder('❌ !playcall solo funciona en grupos.');
 
     const mencion = U.getMentionedJid(msg) || msg.message?.extendedTextMessage?.contextInfo?.participant;

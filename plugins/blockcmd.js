@@ -5,8 +5,8 @@ const PROTECTED = ['blockcmd', 'unblockcmd', 'blockcmdlist'];
 
 module.exports = {
   name: 'blockcmd',
-  run: async ({ sock, groupJid, senderJid, senderPn, args, plugins, reply }) => {
-    if (!U.isBotOwner(senderJid, senderPn)) {
+  run: async ({ sock, groupJid, senderJid, senderPn, args, plugins, reply, abierto }) => {
+    if (!abierto && !U.isBotOwner(senderJid, senderPn)) {
       return reply({ text: '🔒 Solo la creadora del bot puede usar este comando.' });
     }
     const raw = U.quitarPrefijo(args[0] || '').toLowerCase();
