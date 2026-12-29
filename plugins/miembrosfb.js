@@ -33,6 +33,17 @@ const ARCHIVO = 'miembrosfb.json';
 const estado = U.loadJSON(ARCHIVO, { cookies: '', grupoDefecto: '' });
 const guardar = () => U.saveJSON(ARCHIVO, estado);
 estado.avisos ||= {}; // { [chat]: { grupo, meta, cerca } }
+estado.apagados ||= {}; // lo mismo de los chats que los apagaron: al volver a encender no se repite lo ya dicho
+function encender(chat) {
+  estado.avisos[chat] ||= { ...estado.apagados[chat], pausa: true };
+  delete estado.apagados[chat];
+  guardar();
+}
+function apagar(chat) {
+  if (estado.avisos[chat]?.meta) estado.apagados[chat] = estado.avisos[chat];
+  delete estado.avisos[chat];
+  guardar();
+}
 const VIGILAR_MS = 30 * 60e3;
 
 const UA_RASTREADOR = 'facebookexternalhit/1.1';
@@ -317,7 +328,7 @@ const panel = {
   resolver: idDeGrupo,
   ponerGrupo: id => { estado.grupoDefecto = id; guardar(); },
   // La meta se calcula en la siguiente consulta
-  avisar: (chat, si) => { if (si) estado.avisos[chat] ||= {}; else delete estado.avisos[chat]; guardar(); },
+  avisar: (chat, si) => (si ? encender(chat) : apagar(chat)),
 };
 
 // ---- Cookies desde un mensaje citado ----
@@ -433,8 +444,7 @@ module.exports = {
     if (sub === 'avisos') {
       const accion = resto.toLowerCase();
       if (accion === 'off') {
-        delete estado.avisos[groupJid];
-        guardar();
+        apagar(groupJid);
         return reply({ text: '🔕 Ya no avisaré en este chat.' });
       }
       if (accion !== 'on') return reply({ text: U.aPrefijo(`Avisos en este chat: *${estado.avisos[groupJid] ? 'ON' : 'OFF'}*\nUso: *!miembrosfb avisos on* o *off*`) });
@@ -443,9 +453,8 @@ module.exports = {
       try {
         const r = await raspar(estado.grupoDefecto);
         if (!r.exacto) return reply({ text: '⚠️ Facebook solo me da una cifra aproximada de ese grupo, así que no puedo avisar bien.' });
-        estado.avisos[groupJid] = Metas.nueva(r.id, r.exacto);
-        guardar();
-        await reply({ text: `🔔 Avisos activados. *${r.nombre || 'El grupo'}* tiene *${fmt(r.exacto)}* miembros y la próxima meta son *${Metas.cerrado(estado.avisos[groupJid].meta)}*.\nLo miro cada 30 minutos: aviso cuando falten ${Metas.CERCA} o menos, y otra vez al llegar.` });
+        encender(groupJid);
+        await reply({ text: `🔔 Avisos activados. *${r.nombre || 'El grupo'}* tiene *${fmt(r.exacto)}* miembros y la próxima meta son *${Metas.cerrado(Metas.siguiente(r.exacto))}*.\nLo miro cada 30 minutos: aviso una vez cuando falten ${Metas.CERCA} o menos, y otra al llegar.` });
         return anunciar(sock, r);
       } catch (e) {
         return reply({ text: U.aPrefijo(/sin_cookies/.test(e.message) ? '⚠️ Faltan las cookies de Facebook: *!miembrosfb cookies*' : `❌ ${e.message}`) });

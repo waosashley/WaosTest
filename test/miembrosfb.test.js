@@ -32,6 +32,18 @@ test('!miembrosfb avisa una vez al acercarse y otra al llegar a cada millar', as
   assert.deepEqual([await mirar(20998), await mirar(21001)], [[], []], 'aunque baje y vuelva a subir');
   assert.deepEqual(await mirar(21950), ['📈 Nos estamos acercando a los *22.000*']);
 
+  await usar('a@g.us', 'avisos off');
+  await usar('a@g.us', 'avisos on');
+  FB.panel.avisar('a@g.us', false);
+  FB.panel.avisar('a@g.us', true);
+  await usar('a@g.us', 'avisos on');
+  assert.deepEqual(await mirar(21960), [], 'apagar y encender no repite el aviso');
+  await usar('a@g.us', 'avisos off');
+  assert.deepEqual(await mirar(22010), []);
+  FB.panel.avisar('a@g.us', true);
+  assert.deepEqual(await mirar(22020), [], 'ni felicita tarde');
+  assert.deepEqual(await mirar(22930), ['📈 Nos estamos acercando a los *23.000*'], 'pasado el millar, vuelve a avisar');
+
   login = true;
   assert.match((await mirar(1))[0], /cookies de Facebook/);
   assert.deepEqual(await mirar(1), [], 'lo de las cookies se dice una vez');
