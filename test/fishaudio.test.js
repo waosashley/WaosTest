@@ -64,8 +64,8 @@ test('!test vladimita entiende el nivel robótico y genera audio en todo el rang
   }
 });
 
-test('!loquendo usa la voz de Loquendo y, si Fish Audio falla o no hay clave, la de respaldo', async t => {
-  const { execFileSync } = require('node:child_process');
+test('!loquendo usa la voz de Loquendo y, si Fish Audio falla o no hay clave, la local y al final la de Edge', async t => {
+  const hijos = require('node:child_process'), { execFileSync, spawn } = hijos;
   const { EdgeTTS } = require('node-edge-tts');
   const { FFMPEG } = require('../lib/ffmpeg');
   if (!FFMPEG) return t.skip('sin ffmpeg');
@@ -77,17 +77,38 @@ test('!loquendo usa la voz de Loquendo y, si Fish Audio falla o no hay clave, la
   t.mock.method(console, 'error', () => {});
   t.mock.method(globalThis, 'fetch', async () => (falla ? Response.json({}, { status: 429 }) : new Response(wav)));
   const respaldo = t.mock.method(EdgeTTS.prototype, 'ttsPromise', async (_x, ruta) => require('node:fs').writeFileSync(ruta, mp3));
-  const loquendo = require('../plugins/loquendo');
+  // espeak-ng de mentira: así la prueba no depende de qué voces tenga instaladas el servidor
+  let voces = [];
+  const locales = [];
+  t.mock.method(hijos, 'spawn', (bin, args, o) => {
+    if (bin !== 'espeak-ng') return spawn(bin, args, o);
+    const voz = args[args.indexOf('-v') + 1];
+    locales.push(voz);
+    if (!voces.includes(voz)) return spawn('false', [], o);
+    require('node:fs').writeFileSync(args[args.indexOf('-w') + 1], wav);
+    return spawn('true', [], o);
+  });
+  const ruta = require.resolve('../plugins/loquendo');
+  delete require.cache[ruta]; // para que use ese espeak-ng
+  const loquendo = require(ruta);
   const usar = async texto => { let r; await loquendo.run({ args: texto.split(' '), groupJid: 'g', msg: {}, sock: { sendMessage: async (_j, m) => { r = m; } }, reply: m => { r = m; } }); return r; };
 
   assert.equal((await usar('hola a todos')).audio.subarray(0, 4).toString(), 'OggS');
   const { text, reference_id: voz } = JSON.parse(fetch.mock.calls[0].arguments[1].body);
   assert.deepEqual([text, voz, respaldo.mock.callCount()], ['hola a todos', loquendo.voz, 0]);
+  const suena = async () => assert.equal((await usar('hola')).audio.subarray(0, 4).toString(), 'OggS');
   falla = true;
-  assert.equal((await usar('hola')).audio.subarray(0, 4).toString(), 'OggS');
+  voces = ['mb/mb-es2', 'es'];
+  await suena();
+  assert.deepEqual([locales.splice(0), respaldo.mock.callCount()], [['mb/mb-es2'], 0], 'si Fish Audio falla, la voz local');
+  const pedidas = fetch.mock.callCount();
   delete process.env.FISH_API_KEY;
-  assert.equal((await usar('hola')).audio.subarray(0, 4).toString(), 'OggS');
-  assert.deepEqual([fetch.mock.callCount(), respaldo.mock.callCount()], [2, 2]);
+  voces = ['es'];
+  await suena();
+  assert.deepEqual([locales.splice(0), respaldo.mock.callCount(), fetch.mock.callCount()], [['mb/mb-es2', 'es'], 0, pedidas], 'sin clave no llama a Fish Audio');
+  voces = [];
+  await suena();
+  assert.equal(respaldo.mock.callCount(), 1, 'sin voces locales, la de Edge');
   assert.match((await usar('...')).text, /Uso/);
 });
 
