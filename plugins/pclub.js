@@ -6,6 +6,7 @@ const AYUDA = [
   '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
   '*!pclub saori <mensaje>* — te contesta solo ese personaje; también con dos: *!pclub vanny y misi <mensaje>*',
+  'Si nombras a otra voz del bot (Miku, Teto, Gru, Mita...), también se mete en la charla.',
   '*!pclub modo solo* — en tus charlas contesta solo a quien le hablas',
   '*!pclub modo grupo* — los demás personajes también se meten',
   '*!pclub modo unificado* — como grupo, pero todos en un solo audio',
