@@ -6,6 +6,7 @@ const yasuri = (id, voz) => ctx => require('../lib/voz-fish').comandoVoz({ name:
 const experimentos = new Map([
   ['fichas', { descripcion: 'Tarjetas de imagen, video y carrusel con acciones', run: require('../lib/experimentos/fichas') }],
   ['gacha', { descripcion: 'Cápsula con cartas holográficas y revelación animada', run: require('../lib/experimentos/gacha') }],
+  ['manga', { descripcion: '!buscarmanga en un carrusel con portadas: !test manga <texto>', run: ctx => require('../lib/experimentos/manga')(ctx) }],
   ['tsearch', { descripcion: 'Packs animados de Telegram más nítidos y fluidos: !test tsearch <texto>', run: ctx => require('../lib/experimentos/tsearch')(ctx) }],
   ['vladimita', { descripcion: 'Voz de Vladimita con efecto robótico de 0 a 10: !test vladimita 3.5 <texto>', run: ctx => require('../lib/experimentos/vladimita')(ctx) }],
   ['yasuri1', { descripcion: 'Voz antigua de !yasuri: !test yasuri1 <texto>', run: yasuri('yasuri1', '1ae6ce727b374f559ef71f8a9158aecd') }],
