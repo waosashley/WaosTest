@@ -75,10 +75,38 @@ def punto_de_corte(tira):
         return antes[-1]
     if cortes:
         return cortes[0]
-    # Una viñeta enorme sin huecos: por la fila con menos detalle
+    # Una viñeta enorme sin huecos: por el centro de la franja con menos detalle.
+    # Una sola fila podría caer entre dos líneas de un bocadillo.
     desde = int(ancho * 1.4)
     detalle = np.abs(np.diff(gris[desde:ideal], axis=1)).mean(axis=1)
-    return desde + int(detalle.argmin())
+    franja = min(ancho // 8, len(detalle))
+    return desde + int(np.convolve(detalle, np.ones(franja), "valid").argmin()) + franja // 2
+
+
+def es_continua(imagenes):
+    """Algunos manhwas vienen ya troceados en imágenes cortas: el dibujo sigue de una a la siguiente."""
+    def bordes(datos):
+        with Image.open(io.BytesIO(datos)) as im:
+            im = im.convert("RGB")
+            return [np.asarray(im.crop((0, y, im.width, y + 1)).resize((64, 1), Image.BOX), dtype=float)
+                    for y in (0, im.height - 1)]
+
+    siguen = cambian = 0
+    previo = None
+    for datos in imagenes[:17]:
+        try:
+            arriba, abajo = bordes(datos)
+        except Exception:
+            previo = None
+            continue
+        # Dos márgenes lisos no dicen nada
+        if previo is not None and (np.ptp(previo) >= 24 or np.ptp(arriba) >= 24):
+            if np.abs(previo - arriba).mean() < 12:
+                siguen += 1
+            else:
+                cambian += 1
+        previo = abajo
+    return siguen > cambian
 
 
 class Pdf:
@@ -127,7 +155,8 @@ def main():
     if buenas:
         ancho = int(min(ANCHO_MAX, max(ANCHO_MIN, statistics.median(w for w, _ in buenas))))
         # Manhwa: todo es una tira continua. Manga: cada imagen es su propia página.
-        es_tira = statistics.median(h / w for w, h in buenas) > TIRA
+        es_tira = (statistics.median(h / w for w, h in buenas) > TIRA
+                   or es_continua([d for d, t in zip(datos, tamanos) if t]))
         for i, tamano in enumerate(tamanos):
             if not tamano:
                 continue
