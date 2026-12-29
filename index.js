@@ -79,6 +79,7 @@ const AutoRemove = require('./lib/autoremove');
 const Recordatorios = require('./lib/recordatorios');
 const Greetings = require('./lib/greetings');
 const Hitos = require('./lib/hitos');
+const Topdf = require('./plugins/topdf');
 const LimpiarClaves = require('./lib/limpiar-claves');
 const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
@@ -138,6 +139,7 @@ async function borrarRespuestaInteractiva(sock, msg, groupJid) {
 }
 
 const passiveHandlers = [
+  Topdf.checkAnswer,
   Robarsticker.checkAnswer,
   Trivia.checkAnswer,
   Minijuegos.checkAnswer,
@@ -596,9 +598,9 @@ async function startBot() {
 
     const esRespuestaMenu = !!commandText;
     if (!commandText && U.esComando(text)) commandText = U.normalizarComando(text);
-    // Pie de foto: de momento solo lo entiende !pclub
+    // Pie de foto: solo lo entienden !pclub y !topdf
     const pie = !commandText && U.normalizarComando(msg.message.imageMessage?.caption || msg.message.ephemeralMessage?.message?.imageMessage?.caption);
-    if (pie && partesComando(pie, U.getPrefix())?.command === 'pclub') commandText = pie;
+    if (pie && ['pclub', 'topdf'].includes(partesComando(pie, U.getPrefix())?.command)) commandText = pie;
     if (!commandText) {
       const citada = msg.message?.extendedTextMessage?.contextInfo?.stanzaId;
       // Contestar a la IA o al club citando su mensaje cuenta como usar su comando
