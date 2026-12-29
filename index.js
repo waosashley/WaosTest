@@ -79,6 +79,7 @@ const AutoRemove = require('./lib/autoremove');
 const Recordatorios = require('./lib/recordatorios');
 const Greetings = require('./lib/greetings');
 const Hitos = require('./lib/hitos');
+const LimpiarClaves = require('./lib/limpiar-claves');
 const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
@@ -670,6 +671,7 @@ Subbot.iniciar(plugins, () => socketPrincipal).catch(e => console.error('[SUBBOT
 StickerHash.sincronizar().catch(e => console.error('[STICKER-VISUAL]', e.message));
 Panel.preparar(plugins, () => socketPrincipal);
 Fish.preparar(() => socketPrincipal);
+LimpiarClaves.empezar();
 plugins.get('miembrosfb')?.empezar(() => socketPrincipal);
 Promise.resolve(Dominio.iniciar()).then(() => { const Lienzo = require('./lib/lienzo'); Lienzo.preparar(() => socketPrincipal); return Lienzo.iniciar(); }).catch(e => console.error('[DOMINIO]', e.message));
 Administracion.preparar(plugins, () => socketPrincipal);
