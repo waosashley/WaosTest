@@ -2,25 +2,32 @@ require('./datos-aislados');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
 const U = require('../lib/utils');
 const Llamadas = require('../lib/llamadas');
+const P = require('../lib/playcall');
 const plugin = require('../plugins/playcall');
 
 const Estado = { Active: 'active', Ended: 'ended' };
-// Imitación de baileys-voip: guion(llamada, player) decide qué hace la otra persona
+// Imitación de baileys-voip: guion(llamada, reproductor) decide qué hace la otra persona
 function voipFalso(guion) {
   const log = [];
   class Llamada extends EventEmitter {
-    status = 'offering'; state = {};
+    status = 'offering'; state = {}; oido = new PassThrough();
+    receiver = { subscribe: () => this.oido };
     acabar(endReason) { if (this.status === 'ended') return; this.status = 'ended'; this.state = { endReason }; log.push('fin'); this.emit('ended'); }
     contestar() { this.status = 'active'; this.emit('active'); }
     async hangup() { log.push('colgar'); this.acabar({ by: 'local' }); }
-    subscribe() { log.push('suscrito'); }
+    subscribe(p) { this.conectado = p; log.push(`oye ${p.state.resource?.ruta || 'nada'}`); }
   }
   return {
     log, CallStatus: Estado, AudioPlayerStatus: { Idle: 'idle' },
     createAudioResource: ruta => ({ ruta, playbackDuration: 1000 }),
-    createAudioPlayer: () => Object.assign(new EventEmitter(), { play(r) { log.push(`suena ${r.ruta}`); setImmediate(() => guion.alSonar?.(this)); }, stop() {} }),
+    createAudioPlayer: () => Object.assign(new EventEmitter(), {
+      state: { status: 'idle' },
+      play(resource) { this.state = { status: 'playing', resource }; log.push(`suena ${resource.ruta}`); setImmediate(() => guion.alSonar?.(this)); },
+      stop() { if (this.state.status === 'idle') return; const antes = this.state; this.state = { status: 'idle' }; this.emit('idle', antes); },
+    }),
     createCallManager: () => Object.assign(new EventEmitter(), {
       async place(jid) { log.push(`llama ${jid}`); const l = new Llamada(); setImmediate(() => guion.alLlamar?.(l)); guion.llamada = l; return l; },
       destroy() { log.push('desmontado'); },
@@ -33,11 +40,11 @@ const llamar = (guion, extra = {}, opciones = {}) => {
 };
 
 test('la canción empieza solo al contestar y cuelga al terminar', async () => {
-  const guion = { alLlamar: l => { assert.ok(!guion.sono); l.contestar(); }, alSonar: p => { guion.sono = true; p.emit('idle'); } };
+  const guion = { alLlamar: l => { assert.ok(!guion.sono); l.contestar(); }, alSonar: p => { guion.sono = true; p.stop(); } };
   let avisos = 0;
   const r = await llamar(guion, { alContestar: () => avisos++ });
   assert.deepEqual([r.contesto, r.motivo, avisos], [true, 'fin', 1]);
-  assert.deepEqual(r.log, ['llama a@lid', 'suscrito', 'suena x.mp3', 'colgar', 'fin', 'desmontado']);
+  assert.deepEqual(r.log, ['llama a@lid', 'oye nada', 'suena x.mp3', 'colgar', 'fin', 'desmontado']);
 });
 
 test('distingue rechazo, falta de respuesta, colgar, cancelar y fallo, y siempre se desmonta', async () => {
@@ -57,11 +64,29 @@ test('distingue rechazo, falta de respuesta, colgar, cancelar y fallo, y siempre
   assert.equal((await llamar({ alLlamar: l => { l.contestar(); control.abort(); } }, { señal: control.signal })).motivo, 'cancelada');
 });
 
+test('una voz interrumpe la música, varias esperan turno y luego la música sigue', async () => {
+  const oido = [], acabo = [], voip = voipFalso({ alLlamar: l => { l.contestar(); l.oido.write('hola'); } });
+  let l;
+  const control = await Llamadas.marcar({ sock: {}, jid: 'a@lid', alOir: d => oido.push(String(d)), alAcabar: t => acabo.push(t), alContestar: c => { l = c; c.musica('m'); c.voz('v1'); c.voz('v2'); } }, { voip });
+  while (!oido.length) await new Promise(r => setImmediate(r));
+  assert.equal(voip.log.at(-1), 'oye v1');
+  const voz = voip.log.length;
+  l.colgar('fin');
+  assert.equal((await control.fin).motivo, 'fin');
+  assert.deepEqual([oido, voip.log.slice(voz)], [['hola'], ['colgar', 'fin', 'desmontado']], 'al colgar no se cambia de sonido');
+
+  const guion = { alLlamar: x => x.contestar(), alSonar: p => { if (/^v/.test(p.state.resource?.ruta)) p.stop(); } }, otro = voipFalso(guion);
+  const c2 = await Llamadas.marcar({ sock: {}, jid: 'a@lid', alAcabar: t => { acabo.push(t); if (acabo.length === 2) c2.colgar('fin'); }, alContestar: c => { c.musica('m'); c.voz('v1'); c.voz('v2'); } }, { voip: otro });
+  await c2.fin;
+  assert.deepEqual(acabo, ['voz', 'voz']);
+  assert.deepEqual(otro.log.filter(x => x.startsWith('oye')), ['oye nada', 'oye v1', 'oye v2', 'oye m']);
+});
+
 test('!playcall: permisos, no molestar, espera y una llamada a la vez', async t => {
   const textos = [], llamadas = [];
   let soltar;
   t.mock.method(U, 'isBotOwner', jid => jid === '1@s.whatsapp.net');
-  t.mock.method(plugin, 'descargar', async () => ({ audio: 'x.mp3', titulo: 'Canción' }));
+  t.mock.method(P, 'descargar', async () => ({ audio: 'x.mp3', titulo: 'Canción' }));
   t.mock.method(Llamadas, 'llamarConAudio', async ({ jid, alContestar }) => { llamadas.push(jid); alContestar(); await new Promise(r => { soltar = r; }); return { contesto: true, motivo: 'fin', segundos: 9 }; });
   const sock = { user: { id: '99:1@s.whatsapp.net' }, groupMetadata: async () => ({ participants: [1, 2, 3, 99].map(n => ({ id: `${n}@s.whatsapp.net` })) }) };
   const usar = (texto, de = 1, a) => plugin.run({

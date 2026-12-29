@@ -11,6 +11,7 @@ const Dominio = require('./lib/dominio');
 const Administracion = require('./lib/administracion-sitio');
 const EncuestaImgSitio = require('./lib/encuestaimg-sitio');
 const VideoSitio = require('./lib/videoweb-sitio');
+const PlaycallSitio = require('./lib/playcall-sitio');
 const Analiticas = require('./lib/panel-analiticas');
 const { crearReconexion } = require('./lib/reconexion');
 const { crearCacheGrupos } = require('./lib/cachegrupos');
@@ -272,6 +273,7 @@ async function startBot() {
       Apertura.attach(sock);
       Recordatorios.arrancar(sock);
       Stellarwa.arrancarReporteDiario(sock);
+      PlaycallSitio.alConectar();
     }
     if (connection === 'close' && socketPrincipal === sock) {
       Scheduler.detach();
@@ -662,5 +664,6 @@ Fish.preparar(() => socketPrincipal);
 Promise.resolve(Dominio.iniciar()).then(() => { const Lienzo = require('./lib/lienzo'); Lienzo.preparar(() => socketPrincipal); return Lienzo.iniciar(); }).catch(e => console.error('[DOMINIO]', e.message));
 Administracion.preparar(plugins, () => socketPrincipal);
 EncuestaImgSitio.preparar(() => socketPrincipal);
+PlaycallSitio.preparar(() => socketPrincipal);
 VideoSitio.preparar(() => socketPrincipal, Subbot.getSock);
 ImageHash.sincronizar().catch(e => console.error('[IMAGEN-VISUAL]', e.message));

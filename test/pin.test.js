@@ -114,7 +114,7 @@ test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp'
   const publicados = [];
   let unaImagen = false;
   let sinResultados = false;
-  const plugin = cargar('../plugins/pin', {
+  const locales = {
     '../lib/stellarwa': {
       esInapropiado: query => query === 'bloqueada',
       async consultar(ruta, params, { method }) {
@@ -143,7 +143,10 @@ test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp'
         return { res: Object.assign(Readable.from([url === originalA ? jpegHD : jpeg]), { statusCode: 200, headers: {} }) };
       },
     },
-  });
+  };
+  for (const m of ['stellarwa', 'http-publico']) locales[`./${m}`] = locales[`../lib/${m}`];
+  locales['../lib/pinterest'] = cargar('../lib/pinterest', locales);
+  const plugin = cargar('../plugins/pin', locales);
   const key = { id: 'album', remoteJid: 'grupo@g.us', fromMe: true };
   const ctx = { reply: async (contenido, opts) => {
     if (contenido.text) return respuestas.push(contenido.text);
