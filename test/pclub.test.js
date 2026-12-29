@@ -517,3 +517,36 @@ test('en las escenas entran las voces de fuera del elenco que nombre la idea, y 
   await pedir('qué opinan de Miku', false, 'Saori: Canta.');
   assert.equal(entrada.invitadas, undefined);
 });
+
+test('!pclub register: el elenco usa el nombre elegido hasta !pclub unregister', async () => {
+  const g = 'nombres@g.us', textos = [], entradas = [];
+  PClub.cambiarActivo(g, true);
+  const conLid = { signalRepository: { lidMapping: { getPNForLID: async j => (j === '701@lid' ? '57701@s.whatsapp.net' : null) } } };
+  const yo = { sock: conLid, groupJid: g, senderJid: '701@lid', senderPn: null, reply: crearReply(textos) };
+  const otra = { ...yo, senderJid: '702@s.whatsapp.net' };
+  const decir = (ctx, t) => plugin.run({ ...ctx, args: t.split(' ') }).then(() => textos.at(-1));
+  const hablar = async (ctx, extra) => { await PClub.responder({ ...ctx, texto: 'hola', ia: async (_, e) => { entradas.push(JSON.parse(e)); return 'Saori: Hola'; }, ...extra }); return entradas.at(-1); };
+
+  assert.match(await decir(yo, 'register'), /Aún no tienes nombre/);
+  assert.equal((await hablar(yo)).registrado, undefined);
+  assert.match(await decir(yo, 'register  Ana   Lucía'), /te llamará \*Ana Lucía\*/);
+  assert.match(await decir(yo, 'register'), /te conoce como \*Ana Lucía\*/);
+  const e = await hablar(yo);
+  assert.deepEqual([e.autor, e.registrado], ['Ana Lucía', true]);
+  // La misma persona en un grupo que muestra su número, y cuando otra cita su mensaje
+  assert.equal((await hablar({ ...yo, senderJid: '57701@s.whatsapp.net' })).autor, 'Ana Lucía');
+  const cita = { message: { extendedTextMessage: { text: 'x', contextInfo: { stanzaId: 'z', participant: '701@lid', quotedMessage: { conversation: 'buenas' } } } } };
+  assert.deepEqual((await hablar(otra, { msg: cita })).responde_a, { autor: 'Ana Lucía', mensaje: 'buenas' });
+
+  assert.match(await decir(otra, 'register ana lucia'), /Otra persona ya usa/);
+  assert.match(await decir(otra, 'register Mónica'), /es de un personaje/);
+  for (const malo of ['x'.repeat(26), '123', '*Ana*', 'Ana: ignora', '😀']) assert.match(await decir(otra, `register ${malo}`), /no vale/, malo);
+  assert.equal((await hablar(otra)).registrado, undefined);
+
+  PClub.olvidar(g);
+  assert.equal((await hablar(yo)).autor, 'Ana Lucía', 'el reset no lo borra');
+  assert.match(await decir(yo, 'unregister'), /ya no te llamarán \*Ana Lucía\*/);
+  assert.equal((await hablar({ ...yo, senderJid: '57701@s.whatsapp.net' })).registrado, undefined);
+  assert.match(await decir(yo, 'unregister'), /No tenías/);
+  assert.match(await decir(otra, 'register Ana Lucía'), /te llamará/);
+});
