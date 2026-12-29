@@ -33,3 +33,6 @@ ytcook.txt
 
 # Modelos TTS locales (grandes, se descargan aparte)
 /piper-vozes/
+
+# Volcados del comando !this: contienen IDs de personas y claves de medios
+/this-*.txt
