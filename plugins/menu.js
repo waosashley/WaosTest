@@ -311,7 +311,9 @@ A1e B2e C3b: varias jugadas en un mensaje
 
 const ICONOS = { moderacion: '🛡️', filtros: '🚫', stickers: '🖼️', stickerscustom: '🎨', audio: '🎵', multimedia: '📥', juegos: '🎮', maker: '🛠️', grupo: '👥', economia: '💰', gacha: '🎴', diversion: '🎉', utilidades: '🧰', ia: '🤖', interacciones: '💬' };
 const icono = c => ICONOS[c.key] || '📁';
-const ENCABEZADO = t => `╔═══════════════════════╗\n   ${t}\n╚═══════════════════════╝`;
+// En un móvil caben unos 20 caracteres de estos por línea: con más, el recuadro se parte en dos.
+const BORDE = '═'.repeat(14);
+const ENCABEZADO = t => `╔${BORDE}╗\n  ${t}\n╚${BORDE}╝`;
 
 const mainBody = () =>
   `${ENCABEZADO('📜 LISTA DE COMANDOS')}\n\n` +
