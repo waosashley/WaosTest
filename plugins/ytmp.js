@@ -1,13 +1,11 @@
-const { mkdtemp, rm, stat } = require('node:fs/promises');
+const { mkdtemp, rm } = require('node:fs/promises');
 const path = require('node:path');
 const { consultar } = require('../lib/stellarwa');
 const { validarUrl } = require('../lib/http-publico');
-const { ytdlpYouTube, entradaYouTube, BLOQUEO } = require('../lib/youtube');
+const { bajarAudioYouTube, entradaYouTube, BLOQUEO } = require('../lib/youtube');
 const U = require('../lib/utils');
 
 const API = '/dl/youtubeplay';
-const TIMEOUT_AUDIO = 120_000;
-const MAX_BYTES = 50 * 1024 * 1024;
 let reservas = 0;
 
 async function reproducirAudio({ args, reply }) {
@@ -35,17 +33,8 @@ async function reproducirAudio({ args, reply }) {
   let dir;
   try {
     dir = await mkdtemp(path.join(U.TMP_DIR, 'playaudio-'));
-    const stdout = await ytdlpYouTube([
-      '--match-filter', 'duration <= 2700 & !is_live', '--max-filesize', '50M',
-      '-f', 'bestaudio', '-x', '--audio-format', 'mp3', '--audio-quality', '160K',
-      '--no-simulate', '--print', 'after_move:%(title)s',
-      '-o', path.join(dir, 'audio.%(ext)s'), '--', entrada,
-    ], { timeout: TIMEOUT_AUDIO, etiqueta: 'PLAYAUDIO' });
-    const audio = path.join(dir, 'audio.mp3');
-    const { size } = await stat(audio);
-    if (!size || size > MAX_BYTES) throw new Error('Audio fuera del tamaño admitido.');
-    const titulo = stdout.trim().split(/\r?\n/)[0].replace(/[/\\\x00-\x1f\x7f]/g, '_').slice(0, 100);
-    await reply({ audio: { url: audio }, mimetype: 'audio/mpeg', fileName: `${titulo || 'audio'}.mp3` });
+    const { audio, titulo } = await bajarAudioYouTube(entrada, dir, { etiqueta: 'PLAYAUDIO' });
+    await reply({ audio: { url: audio }, mimetype: 'audio/mpeg', fileName: `${titulo}.mp3` });
   } catch (e) {
     console.error('[PLAYAUDIO]', e.message);
     if (BLOQUEO.test(e.message)) {
