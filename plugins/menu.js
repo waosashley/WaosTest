@@ -73,6 +73,8 @@ const CATEGORIES = [
     ['!delcmd', 'Elimina un sticker-comando (responde al sticker)'],
     ['!listcmd', 'Lista los sticker-comandos'],
     ['!tomp3', 'Extrae el audio de un sticker con sonido y lo envía como MP3 (responde al sticker)'],
+    ['!topdf <nombre>', 'Convierte una imagen en PDF con el nombre que escribas, sin poner .pdf (responde a la imagen)'],
+    ['!topdf multi <nombre>', 'Junta varias imágenes en un PDF: responde a cada una con su número (1, 2, 3…) y escribe «listo» para recibirlo'],
     ['!tovideo', 'Convierte un sticker en vídeo MP4; si tiene sonido, lo incluye completo (responde al sticker)'],
     ['!tomp4', 'Igual que !tovideo: envía el sticker como vídeo MP4 y con su audio si lo tiene (responde al sticker)'],
     ['!s', 'Convierte una imagen, vídeo/GIF (máx. 10 s) o sticker en sticker (responde al archivo)'],
