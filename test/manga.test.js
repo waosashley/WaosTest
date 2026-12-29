@@ -62,6 +62,20 @@ test('una viñeta partida entre dos imágenes queda entera en una página', { sk
   assert.equal(y, 3000);
 });
 
+test('un manhwa ya troceado en imágenes cortas se vuelve a unir', { skip }, async t => {
+  const vinetas = [[100, 1000], [1050, 2250], [2300, 3400], [3450, 4700]];
+  // Columnas de colores: en un dibujo de verdad, una fila se parece a la siguiente
+  const colores = await sharp(Buffer.from(Array.from({ length: 48 }, (_, i) => (i * 97) % 256)), { raw: { width: 16, height: 1, channels: 3 } }).png().toBuffer();
+  const entera = await sharp({ create: { width: 800, height: 4800, channels: 3, background: '#fff' } }).composite(await Promise.all(vinetas.map(async ([a, b]) => ({
+    input: await sharp(colores).resize({ width: 800, height: b - a, fit: 'fill' }).png().toBuffer(), top: a, left: 0,
+  })))).png().toBuffer();
+  const trozos = await Promise.all([0, 1, 2, 3].map(i => sharp(entera).extract({ left: 0, top: i * 1200, width: 800, height: 1200 }).png().toBuffer()));
+  const { paginas } = await crear(t, trozos);
+  let y = 0;
+  for (const [, alto] of paginas) { y += alto; assert.ok(!vinetas.some(([a, b]) => y > a && y < b), `corta una viñeta en ${y}`); }
+  assert.equal(y, 4800);
+});
+
 test('en un manga cada imagen es una página, y las que fallan se cuentan', { skip }, async t => {
   const pagina = await tira(800, 1200, [[20, 1180]]);
   const { info, paginas } = await crear(t, [pagina, null, pagina]);
