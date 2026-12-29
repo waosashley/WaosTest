@@ -136,6 +136,94 @@ test('!playcallweb: elegir, preparar, llamar disfrazado, oír, hablar y dejar to
   ws.terminate();
 });
 
+test('escenas y guiones: se escriben, se graban, se oyen, se recortan y suenan cuando se elige', async t => {
+  const { execFileSync } = require('node:child_process');
+  const { FFMPEG } = require('../lib/ffmpeg');
+  if (!FFMPEG) return t.skip('sin ffmpeg');
+  const PClub = require('../lib/pclub');
+  require('../plugins/monika');
+  let servidor;
+  t.mock.method(U, 'isBotOwner', () => true);
+  t.mock.method(Dominio, 'activo', () => true);
+  t.mock.method(Dominio, 'direccion', () => servidor.url);
+  t.mock.method(Dominio, 'servir', (sub, fn, vivo) => { servidor.fn = fn; servidor.on('upgrade', vivo); return { url: servidor.url, cerrar() {} }; });
+  servidor = http.createServer((q, r) => servidor.fn(q, r));
+  await new Promise(r => servidor.listen(0, '127.0.0.1', r));
+  servidor.url = `http://127.0.0.1:${servidor.address().port}/`;
+  t.after(() => { Sitio.cerrar(); servidor.closeAllConnections(); servidor.close(); });
+  t.mock.method(Fish, 'hayClave', () => true);
+  t.mock.method(console, 'error', () => {});
+  const ogg = execFileSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=4', '-c:a', 'libopus', '-f', 'ogg', 'pipe:1']);
+  let grabadas;
+  t.mock.method(PClub, 'grabar', async r => { grabadas = r; return { audio: ogg, faltan: 0 }; });
+  t.mock.method(PClub, 'escribirEscena', async idea => `🎬 ${idea}\nSaori (asustada): ¿Qué fue eso?`);
+  const sock = { user: { id: '99@s.whatsapp.net', name: 'Bot' }, ev: new EventEmitter(), groupFetchAllParticipating: async () => ({ a: { id: 'a@g.us', subject: 'A', participants: [{ id: YO }, { id: '44@lid' }] } }) };
+  Sitio.preparar(() => sock, () => null);
+  const clave = (await Sitio.enlace([YO], 'Bea')).split('clave=')[1];
+  let cookie = '';
+  const pedir = async (ruta, cuerpo) => {
+    const r = await fetch(servidor.url + ruta, { headers: { cookie, ...(cuerpo && { 'x-panel': '1' }) }, ...(cuerpo && { method: 'POST', body: JSON.stringify(cuerpo) }) });
+    cookie = r.headers.get('set-cookie')?.split(';')[0] || cookie;
+    return r.headers.get('content-type')?.includes('json') ? { codigo: r.status, ...await r.json() } : { codigo: r.status, tipo: r.headers.get('content-type') };
+  };
+  await pedir('api/entrar', { clave });
+  const lista = async () => (await pedir('api/inicio')).cola;
+  const lista1 = async () => { let x; await hasta(async () => { [x] = (await lista()).slice(-1); return x?.estado === 'lista'; }, 'lista'); return x; };
+
+  const { guion } = await pedir('api/escena', { idea: 'un ruido' });
+  assert.match(guion, /Saori \(asustada\)/);
+  assert.match((await pedir('api/guion', { guion: 'Kiosquera (feliz): hola' })).error, /tiene voz: Kiosquera/);
+  assert.deepEqual((await pedir('api/guion', { guion: `${guion}\nMonika (enojada, encima): ¡Fui yo!\nKiosquera (feliz): Hola` })).sinVoz, ['Kiosquera']);
+  assert.deepEqual(grabadas.map(r => [r.personaje, r.emocion, r.union, r.texto]), [['Saori', 'asustada', undefined, '¿Qué fue eso?'], ['Monika', 'enojada', 'encima', '¡Fui yo!']]);
+  let x = await lista1();
+  assert.deepEqual([x.t, x.tipo, x.cortada], ['un ruido', 'escena', false]);
+  assert.equal((await pedir(`api/pieza?k=${x.k}`)).tipo, 'audio/ogg');
+
+  const dura = async () => (await pedir(`api/onda?k=${x.k}`)).dur;
+  const casi = async (n, que) => { const d = await dura(); assert.ok(Math.abs(d - n) < 0.08, `${que}: ${d}`); };
+  const corta = async (ini, fin, quitar) => { const r = await pedir('api/cortar', { k: x.k, ini, fin, quitar, version: x.version }); if (r.ok) x = await lista1(); return r; };
+  await casi(4, 'entera');
+  assert.match((await corta(0, 4)).error, /marcado entero/);
+  assert.match((await corta(0, 4, true)).error, /no quedaría nada/);
+  assert.match((await corta(2, 2.05)).error, /más largo/);
+  await corta(1, 3.5);
+  await casi(2.5, 'deja solo lo marcado');
+  await corta(0.5, 1.5, true);
+  await casi(1.5, 'quita lo marcado');
+  await corta(0, 0.5, true);
+  await casi(1, 'quita el principio');
+  assert.match((await pedir('api/cortar', { k: x.k, ini: 0, fin: 1, version: 0 })).error, /cambió/);
+  assert.equal(x.cortada, true);
+  await pedir('api/original', { k: x.k });
+  x = await lista1();
+  await casi(4, 'original');
+
+  // Con «que suene sola» apagado, en la llamada solo suena lo elegido
+  const pasos = [];
+  let datos, acabar;
+  t.mock.method(Llamadas, 'marcar', async d => { datos = d; d.señal.addEventListener('abort', () => acabar({ motivo: 'cancelada', segundos: 1 })); return { fin: new Promise(r => { acabar = r; }) }; });
+  const ws = new WebSocket(`${servidor.url.replace('http', 'ws')}vivo`, { headers: { cookie }, origin: servidor.url.slice(0, -1) });
+  t.after(() => ws.terminate());
+  await new Promise(r => ws.on('open', r));
+  assert.match((await pedir('api/ahora', { k: x.k })).error, /nadie/);
+  await pedir('api/auto', { si: false });
+  assert.equal((await pedir('api/llamar', { grupo: 'a@g.us', persona: '44@lid' })).ok, true);
+  await hasta(() => datos, 'marcar');
+  datos.alContestar({ musica: r => pasos.push(r), voz() {}, saltar: () => datos.alAcabar('musica') });
+  assert.deepEqual(pasos, []);
+  await pedir('api/guion', { guion: 'Saori (feliz): otra' });
+  const otra = await lista1();
+  await pedir('api/ahora', { k: x.k });
+  assert.equal(pasos.length, 1);
+  assert.deepEqual((await lista()).map(y => y.k), [otra.k]);
+  await pedir('api/ahora', { k: otra.k });
+  assert.equal(pasos.length, 2);
+  assert.equal(fs.existsSync(pasos[0]), false, 'lo que ya sonó no ocupa sitio');
+  datos.alAcabar('musica');
+  await pedir('api/colgar', {});
+  await hasta(() => !P.enCurso(), 'cuelga');
+});
+
 test('si el bot se apaga disfrazado, al volver recupera lo de verdad aunque el primer intento falle', async () => {
   const pasos = [];
   let falla = true;
