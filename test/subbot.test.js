@@ -58,7 +58,8 @@ function cargar({ espejo = false, silencios = [] } = {}) {
     '../lib/utils': U, '../lib/bmutes': bmutes, '../lib/mutes': mutes,
   });
   const sub = modulo('../plugins/sub', { '../lib/utils': U, '../lib/subusuarios': usuarios });
-  const lib = modulo('../lib/subbot', { './acceso': modulo('../lib/acceso', { './utils': U, './ruta-comandos': require('../lib/ruta-comandos') }),
+  const topdf = modulo('../plugins/topdf', { '../lib/utils': U, '../lib/ruta-comandos': Ruta }, { setTimeout, clearTimeout });
+  const lib = modulo('../lib/subbot', { '../plugins/topdf': topdf, './acceso': modulo('../lib/acceso', { './utils': U, './ruta-comandos': require('../lib/ruta-comandos') }),
     fs: { readFileSync: () => '{"registered":true}' },
     pino: () => ({}),
     '@whiskeysockets/baileys': {
@@ -110,7 +111,7 @@ function cargar({ espejo = false, silencios = [] } = {}) {
     });
     return { qc, nombres, webp };
   }
-  return { sock, enviados, perfiles, usuarios, sub, subbot, lib, cargarQc, bmutes, bmute, registros, reenvios,
+  return { topdf, sock, enviados, perfiles, usuarios, sub, subbot, lib, cargarQc, bmutes, bmute, registros, reenvios,
     recargarBMutes, avanzar: ms => { ahora += ms; } };
 }
 
@@ -172,6 +173,29 @@ test('la dueña y los owners usan !pclub y las voces en el subbot sin estar en s
   assert.deepEqual(await ejecutar('!saori hola', '200@s.whatsapp.net'), ['audio saori'], 'en las voces solo sale el audio');
   assert.deepEqual(await ejecutar('!otro', '200@s.whatsapp.net'), [], 'los demás comandos siguen pidiendo la lista');
   assert.deepEqual(await ejecutar('!pclub hola', '300@s.whatsapp.net'), []);
+});
+
+test('!topdf multi en el subbot: números, «listo» y pie de foto, en grupos y en privado', async () => {
+  const { sock, enviados, lib, topdf, usuarios } = cargar();
+  usuarios.agregar(['300']);
+  await lib.iniciar(new Map([['topdf', topdf]]));
+  const [procesar] = sock.ev.listeners('messages.upsert');
+  const manda = async (chat, quien, message) => {
+    enviados.length = 0;
+    const key = quien ? { remoteJid: chat, participant: quien } : { remoteJid: chat, fromMe: true };
+    await procesar({ type: 'notify', messages: [{ key, message }] });
+    return enviados.map(e => e.mensaje.text || Object.keys(e.mensaje)[0]);
+  };
+  for (const [chat, quien] of [['grupo@g.us', '300@lid'], ['500@s.whatsapp.net', null]]) {
+    assert.deepEqual(await manda(chat, quien, { conversation: 'listo' }), [], 'sin sesión no contesta');
+    assert.match((await manda(chat, quien, { conversation: '!topdf multi fotos' }))[0], /fotos\.pdf/);
+    assert.match((await manda(chat, quien, { conversation: 'listo' }))[0], /Aún no hay imágenes/);
+    const citada = { imageMessage: { fileLength: 99e6 } };
+    assert.match((await manda(chat, quien, { extendedTextMessage: { text: '1', contextInfo: { quotedMessage: citada } } }))[0], /pesa demasiado/);
+    assert.match((await manda(chat, quien, { imageMessage: { ...citada.imageMessage, caption: '!topdf otra' } }))[0], /pesa demasiado/, 'el pie de foto cuenta');
+    assert.match((await manda(chat, quien, { conversation: '!topdf cancelar' }))[0], /cancelado/);
+  }
+  assert.deepEqual(await manda('grupo@g.us', '999@lid', { conversation: '!topdf multi x' }), [], 'quien no está en la lista, no');
 });
 
 test('qc de audio respeta la mención de un usuario autorizado solo en el subbot', async () => {
