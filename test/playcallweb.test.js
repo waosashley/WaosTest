@@ -28,7 +28,6 @@ test('!playcallweb: elegir, preparar, llamar disfrazado, oír, hablar y dejar to
   let owner = true, servidor;
   const pasos = [];
   t.mock.method(U, 'isBotOwner', (...j) => owner && j.includes(YO));
-  t.mock.method(U, 'relayPrivadoEnGrupo', async (s, g, j, c) => { pasos.push(`aviso ${j}`); assert.match(c.extendedTextMessage.text, /Bea.*podrá oírte/s); });
   t.mock.method(Dominio, 'activo', () => true);
   t.mock.method(Dominio, 'direccion', () => servidor.url);
   t.mock.method(Dominio, 'servir', (sub, fn, vivo) => { servidor.fn = fn; servidor.on('upgrade', vivo); return { url: servidor.url, cerrar() {} }; });
@@ -98,20 +97,20 @@ test('!playcallweb: elegir, preparar, llamar disfrazado, oír, hablar y dejar to
   assert.match((await pedir('api/llamar', { ...llamada, persona: '7@lid' })).error, /ya no está/);
   assert.equal((await pedir('api/llamar', llamada)).ok, true);
   await hasta(() => datos, 'marcar');
-  assert.deepEqual(pasos, ['foto monika', 'nombre Monika', `aviso ${ANA}`, `marca ${ANA}`], 'el disfraz y el aviso van antes de que suene');
+  assert.deepEqual(pasos, ['foto monika', 'nombre Monika', `marca ${ANA}`], 'el disfraz va antes de que suene');
   assert.match((await pedir('api/llamar', llamada)).error, /otra llamada/);
 
   datos.contestar();
   datos.alOir(Buffer.from('hola'));
   await hasta(() => oido.length && estado.sonando === 'Corta', 'suena y se oye');
   assert.equal((await pedir('api/voz', { voz: 'mita', texto: 'Hola', emocion: 'feliz' })).ya, true);
-  assert.deepEqual(pasos.splice(4), ['suena api.mp3', 'dice voz.ogg']);
+  assert.deepEqual(pasos.splice(3), ['suena api.mp3', 'dice voz.ogg']);
   datos.alAcabar('voz'); datos.alAcabar('musica');
   await hasta(() => !estado.sonando && !estado.hablando, 'acaba');
 
   await pedir('api/colgar', {});
-  await hasta(() => pasos.length === 6, 'vuelve el perfil');
-  assert.deepEqual(pasos.slice(4), ['nombre Bot', `foto ${original}`]);
+  await hasta(() => pasos.length === 5, 'vuelve el perfil');
+  assert.deepEqual(pasos.slice(3), ['nombre Bot', `foto ${original}`]);
   assert.deepEqual(Disfraz.pendiente(sock), {});
   assert.equal(P.enCurso(), null);
   assert.match((await pedir('api/llamar', llamada)).error, /hace poco/);
@@ -130,7 +129,7 @@ test('!playcallweb: elegir, preparar, llamar disfrazado, oír, hablar y dejar to
   await pedir('api/colgar', {});
   await hasta(() => pasosSub.length === 2, 'vuelve el perfil del subbot');
   assert.deepEqual(pasosSub, ['Yuri', 'Subbot']);
-  assert.deepEqual(pasos.slice(antes), ['aviso 33@lid', 'marca 33@lid'], 'el perfil del bot principal no se toca');
+  assert.deepEqual(pasos.slice(antes), [`marca 33@lid`], 'el perfil del bot principal no se toca');
 
   owner = false;
   assert.equal((await pedir('api/inicio')).codigo, 401, 'sin permiso se cierra');
