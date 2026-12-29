@@ -4,6 +4,8 @@
 //   3) el usuario RESPONDE ese mensaje citándolo con el número del capítulo → llega el PDF
 // También funciona escribiendo !mangacaps <id> y !mangapdf <slug> directamente.
 const fs = require('fs');
+const path = require('path');
+const { randomUUID } = require('crypto');
 const M = require('../lib/manga');
 const U = require('../lib/utils');
 const { sendMenu } = require('./menu');
@@ -190,26 +192,26 @@ module.exports = [
 // ══════════════ descarga + envío del PDF ══════════════
 async function enviarPdf({ reply, sock, groupJid, msg }, slug) {
   await reply({ text: '📥 Descargando capítulo…' });
+  const salida = path.join(U.TMP_DIR, `manga_${randomUUID()}.pdf`);
   try {
     const { imgs, nombre, cap } = await M.imagenesCap(slug);
     if (!imgs.length) return reply({ text: '⚠️ Ese capítulo no tiene imágenes.' });
 
     const tituloPdf = `${nombre} — Cap ${cap}`;
-    const crypto = require('crypto');
-    const salida = require('path').join(U.TMP_DIR, `manga_${crypto.randomBytes(5).toString('hex')}.pdf`);
     const info = await M.generarPdf(imgs.slice(0, M.MAX_IMAGENES_POR_PDF), salida, tituloPdf);
 
-    const pdf = await fs.promises.readFile(salida).catch(() => null);
-    if (!pdf) throw new Error('el PDF no se generó');
+    if (!info.pages) return reply({ text: '⚠️ Las imágenes de ese capítulo ya no están disponibles en la web. Prueba con otro.' });
+    const pdf = await fs.promises.readFile(salida);
     await sock.sendMessage(groupJid, {
       document: pdf,
       mimetype: 'application/pdf',
       fileName: `${tituloPdf.replace(/[^\w\s—.-]/g, '_').slice(0, 60)}.pdf`,
-      caption: `📗 *${tituloPdf}*\n${imgs.length} páginas${info.errores ? ` · ${info.errores} sin cargar` : ''}`,
+      caption: `📗 *${tituloPdf}*\n${info.pages} páginas${info.errores ? ` · ${info.errores} imágenes sin cargar` : ''}`,
     }, { quoted: msg });
-    fs.rmSync(salida, { force: true });
   } catch (e) {
     console.error('[MANGAPDF]', e.message);
     return reply({ text: `❌ Falló la descarga: ${String(e.message || e).slice(0, 140)}` });
+  } finally {
+    fs.rmSync(salida, { force: true });
   }
 }
