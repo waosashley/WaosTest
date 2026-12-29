@@ -126,6 +126,7 @@ const CATEGORIES = [
     ['!ttmp3', 'Descarga el audio de un video de TikTok en MP3: !ttmp3 <enlace>'],
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
     ['!ytmp4', 'Descarga video de YouTube: !ytmp4 <nombre o enlace>'],
+    ['!playcall @usuario <canción>', 'Llama a esa persona por WhatsApp y le pone la canción en cuanto contesta (solo owners y VIP; !playcall stop cuelga y !playcall off evita que te llamen)'],
     ['!ytmp3', 'Descarga audio de YouTube: !ytmp3 <nombre o enlace> (alias !playaudio, !ytplay)'],
     ['!pinvideo', 'Video aleatorio de Pinterest para una búsqueda: !pinvideo <texto>'],
     ['!pin <texto>', 'Busca imágenes de Pinterest y las envía en un álbum'],
