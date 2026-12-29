@@ -3,11 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const sharp = require('sharp');
 const { proto } = require('@whiskeysockets/baileys');
-const laboratorio = require('../plugins/test');
 const manga = require('../plugins/buscarmanga');
 const { partesComando } = require('../lib/ruta-comandos');
 
-test('!test manga enseña las portadas en un carrusel y «Elegir» abre los capítulos', async t => {
+test('!buscarmanga enseña las portadas en un carrusel y «Elegir» abre los capítulos', async t => {
   t.mock.method(console, 'error', () => {});
   const webp = await sharp({ create: { width: 300, height: 450, channels: 3, background: '#e01010' } }).webp().toBuffer();
   const pedidas = [];
@@ -29,7 +28,7 @@ test('!test manga enseña las portadas en un carrusel y «Elegir» abre los cap�
     relayMessage: async (_, m) => mensajes.push(proto.Message.decode(proto.Message.encode(m).finish()).interactiveMessage),
   };
   const reply = async m => { textos.push(m.text); return { key: { id: 'x' } }; };
-  const correr = texto => laboratorio.run({ sock, groupJid: G, args: ['manga', ...texto.split(' ').filter(Boolean)], reply });
+  const correr = texto => manga[0].run({ sock, groupJid: G, args: texto.split(' ').filter(Boolean), reply });
 
   await correr('');
   assert.match(textos.pop(), /Uso/);
@@ -40,7 +39,7 @@ test('!test manga enseña las portadas en un carrusel y «Elegir» abre los cap�
   assert.equal(cards.length, 10);
   assert.ok(cards.every(c => c.header.imageMessage.directPath === '/i' && c.header.imageMessage.width === 800 && c.nativeFlowMessage.buttons.length === 1));
   assert.match(cards[0].body.text, /Obra 1/);
-  assert.match(mensajes[0].footer.text, /!test manga solo \|pag 2/);
+  assert.match(mensajes[0].footer.text, /!buscarmanga solo \|pag 2/);
   assert.ok(!pedidas.includes('https://img.test/2.webp'), 'la portada de un título +18 no se usa');
 
   const { command, args } = partesComando(JSON.parse(cards[0].nativeFlowMessage.buttons[0].buttonParamsJson).id, '!');
@@ -51,4 +50,8 @@ test('!test manga enseña las portadas en un carrusel y «Elegir» abre los cap�
   ({ cards } = mensajes[1].carouselMessage);
   assert.deepEqual(cards.map(c => c.body.text), ['*Obra 11*', '*Obra 12*']);
   assert.doesNotMatch(mensajes[1].footer.text, /pag/);
+
+  sock.waUploadToServer = async () => { throw new Error('corte'); };
+  await correr('solo');
+  assert.equal(mensajes[2].nativeFlowMessage.buttons[0].name, 'single_select', 'sin carrusel, sale la lista');
 });

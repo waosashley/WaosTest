@@ -1,5 +1,5 @@
 // !buscarmanga — busca en ManhwaWeb:
-//   1) !buscarmanga <texto>  → menú interactivo con los títulos
+//   1) !buscarmanga <texto>  → carrusel con las portadas (si no se puede enviar, menú de lista)
 //   2) al elegir título      → mensaje "¿Qué capítulo quieres descargar?" con los disponibles
 //   3) el usuario RESPONDE ese mensaje citándolo con el número del capítulo → llega el PDF
 // También funciona escribiendo !mangacaps <id> y !mangapdf <slug> directamente.
@@ -9,10 +9,12 @@ const { randomUUID } = require('crypto');
 const M = require('../lib/manga');
 const U = require('../lib/utils');
 const { sendMenu } = require('./menu');
+const { enviarCarrusel, POR_PAGINA } = require('../lib/manga-carrusel');
 
 const TTL_CACHE = 10 * 60 * 1000;
 const TTL_PENDIENTE = 15 * 60 * 1000;   // tiempo para responder con el número de capítulo
 const MAX_LISTAS = 40;
+const POR_BUSQUEDA = 30; // resultados que da la web en cada página
 
 // cachés
 const busquedas = new Map();   // query -> resultados
@@ -30,11 +32,12 @@ function secciones(titulo, filas) {
   return out;
 }
 
-async function buscarCache(query) {
-  const c = busquedas.get(query);
+async function buscarCache(query, page = 0) {
+  const clave = `${page}:${query}`;
+  const c = busquedas.get(clave);
   if (c && Date.now() - c.ts < TTL_CACHE) return c.res;
-  const res = await M.buscar(query);
-  busquedas.set(query, { ts: Date.now(), res });
+  const res = await M.buscar(query, page);
+  busquedas.set(clave, { ts: Date.now(), res });
   if (busquedas.size > MAX_LISTAS) busquedas.delete(busquedas.keys().next().value);
   return res;
 }
@@ -62,16 +65,26 @@ module.exports = [
   name: 'buscarmanga',
   aliases: ['mangabusc', 'buscarmanhwa'],
   public: true,
-  run: async ({ args, reply, sock, groupJid }) => {
+  run: async ({ args, reply, sock, groupJid, subbot }) => {
     const texto = args.join(' ').trim();
-    const pagMatch = texto.match(/^(.*?)\s*\|pag\s+(\d+)$/i);
+    const pagMatch = texto.match(/^(.*?)\s*\|\s*pag\s+(\d{1,3})$/i);
     const query = (pagMatch ? pagMatch[1] : texto).trim();
-    const pagina = pagMatch ? Number(pagMatch[2]) : 0;
+    const pagina = pagMatch ? Math.max(1, Number(pagMatch[2])) : 1;
     if (!query) return reply({ text: 'Uso: *!buscarmanga <texto>*\nEj: `!buscarmanga solo leveling`' });
     try {
       await reply({ text: `🔎 Buscando *${query}* en ManhwaWeb…` });
-      const res = await buscarCache(query);
-      if (!res.length) return reply({ text: `🤷 Sin resultados para *${query}*.` });
+      const desde = (pagina - 1) * POR_PAGINA;
+      const inicio = desde % POR_BUSQUEDA;
+      const res = await buscarCache(query, Math.floor(desde / POR_BUSQUEDA));
+      const lista = res.slice(inicio, inicio + POR_PAGINA);
+      if (!lista.length) return reply({ text: pagina > 1 ? '🤷 No hay más resultados.' : `🤷 Sin resultados para *${query}*.` });
+      const hayMas = res.length > inicio + POR_PAGINA || res.length === POR_BUSQUEDA;
+
+      // El subbot sigue con la lista
+      if (!subbot) {
+        try { return await enviarCarrusel(sock, groupJid, { query, pagina, lista, mas: hayMas && `!buscarmanga ${query} |pag ${pagina + 1}` }); }
+        catch (e) { console.error('[BUSCARMANGA] carrusel:', e.message); }
+      }
 
       const filas = res.slice(0, 30).map(m => ({
         title: recortar(m.nombre, 30),
