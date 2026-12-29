@@ -550,7 +550,7 @@ test('!pclub register: el elenco usa el nombre elegido hasta !pclub unregister',
 });
 
 test('en una charla también contestan las voces de fuera del elenco que se nombren', async () => {
-  for (const c of ['miku', 'teto', 'gru', 'mita', 'cappie', 'sayori', 'monika', 'natsuki', 'yuri', 'loquendo']) assert.ok(require(`../plugins/${c}`).contexto, c);
+  for (const c of ['miku', 'teto', 'gru', 'minion', 'mita', 'cappie', 'sayori', 'monika', 'natsuki', 'yuri', 'loquendo']) assert.ok(require(`../plugins/${c}`).contexto, c);
   const g = 'charla-fuera@g.us', dichas = [];
   PClub.cambiarAudio(g, true);
   let entrada, ids;
