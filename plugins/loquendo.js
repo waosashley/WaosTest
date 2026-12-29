@@ -96,6 +96,7 @@ module.exports = registrar({
   name: 'loquendo',
   nombre: 'Loquendo',
   origen: 'la voz robótica de los videos viejos de YouTube',
+  contexto: 'No es una persona, sino la voz de sintetizador de los videos en español de YouTube de alrededor de 2009. Habla seco, literal y sin emoción, lo que hace graciosas sus quejas y sarcasmos. Nostálgico de esa época.',
   voz: VOZ,
   public: true,
   run: async ({ sock, groupJid, msg, args, reply }) => {

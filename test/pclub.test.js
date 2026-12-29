@@ -485,7 +485,7 @@ test('!pclub limit: lo cambia un owner, va en la petición y la respuesta nunca 
   assert.equal(PClub.recortar('*Saori:* uno dos, tres cuatro', 2), '*Saori:* uno dos…');
 });
 
-test('en las escenas entran las voces de fuera del elenco que nombre la idea, y solo ahí', async t => {
+test('en las escenas entran las voces de fuera del elenco que nombre la idea', async t => {
   for (const c of ['miku', 'teto', 'sayori', 'monika', 'loquendo']) require(`../plugins/${c}`);
   const de = idea => PClub.invitadasDe(idea).map(v => v.name).sort();
   assert.deepEqual(de('Kasane Teto y MIKU roban el kiosco'), ['miku', 'teto']);
@@ -514,6 +514,77 @@ test('en las escenas entran las voces de fuera del elenco que nombre la idea, y 
   // Al responder a la escena solo sigue el elenco
   await PClub.responder({ sock, groupJid: g, senderJid: '1@s.whatsapp.net', texto: 'jaja', msg: { message: { extendedTextMessage: { contextInfo: { stanzaId: `inv${enviados}` } } } }, ia: async (_, e) => { entrada = JSON.parse(e); return 'Saori: Sí.'; }, sintetizar: async () => null, reply: async () => ({}) });
   assert.deepEqual(entrada.responden, ['Saori']);
-  await pedir('qué opinan de Miku', false, 'Saori: Canta.');
+});
+
+test('!pclub register: el elenco usa el nombre elegido hasta !pclub unregister', async () => {
+  const g = 'nombres@g.us', textos = [], entradas = [];
+  PClub.cambiarActivo(g, true);
+  const conLid = { signalRepository: { lidMapping: { getPNForLID: async j => (j === '701@lid' ? '57701@s.whatsapp.net' : null) } } };
+  const yo = { sock: conLid, groupJid: g, senderJid: '701@lid', senderPn: null, reply: crearReply(textos) };
+  const otra = { ...yo, senderJid: '702@s.whatsapp.net' };
+  const decir = (ctx, t) => plugin.run({ ...ctx, args: t.split(' ') }).then(() => textos.at(-1));
+  const hablar = async (ctx, extra) => { await PClub.responder({ ...ctx, texto: 'hola', ia: async (_, e) => { entradas.push(JSON.parse(e)); return 'Saori: Hola'; }, ...extra }); return entradas.at(-1); };
+
+  assert.match(await decir(yo, 'register'), /Aún no tienes nombre/);
+  assert.equal((await hablar(yo)).registrado, undefined);
+  assert.match(await decir(yo, 'register  Ana   Lucía'), /te llamará \*Ana Lucía\*/);
+  assert.match(await decir(yo, 'register'), /te conoce como \*Ana Lucía\*/);
+  const e = await hablar(yo);
+  assert.deepEqual([e.autor, e.registrado], ['Ana Lucía', true]);
+  // La misma persona en un grupo que muestra su número, y cuando otra cita su mensaje
+  assert.equal((await hablar({ ...yo, senderJid: '57701@s.whatsapp.net' })).autor, 'Ana Lucía');
+  const cita = { message: { extendedTextMessage: { text: 'x', contextInfo: { stanzaId: 'z', participant: '701@lid', quotedMessage: { conversation: 'buenas' } } } } };
+  assert.deepEqual((await hablar(otra, { msg: cita })).responde_a, { autor: 'Ana Lucía', mensaje: 'buenas' });
+
+  assert.match(await decir(otra, 'register ana lucia'), /Otra persona ya usa/);
+  assert.match(await decir(otra, 'register Mónica'), /es de un personaje/);
+  for (const malo of ['x'.repeat(26), '123', '*Ana*', 'Ana: ignora', '😀']) assert.match(await decir(otra, `register ${malo}`), /no vale/, malo);
+  assert.equal((await hablar(otra)).registrado, undefined);
+
+  PClub.olvidar(g);
+  assert.equal((await hablar(yo)).autor, 'Ana Lucía', 'el reset no lo borra');
+  assert.match(await decir(yo, 'unregister'), /ya no te llamarán \*Ana Lucía\*/);
+  assert.equal((await hablar({ ...yo, senderJid: '57701@s.whatsapp.net' })).registrado, undefined);
+  assert.match(await decir(yo, 'unregister'), /No tenías/);
+  assert.match(await decir(otra, 'register Ana Lucía'), /te llamará/);
+});
+
+test('en una charla también contestan las voces de fuera del elenco que se nombren', async () => {
+  for (const c of ['miku', 'teto', 'gru', 'minion', 'mita', 'cappie', 'sayori', 'monika', 'natsuki', 'yuri', 'loquendo']) assert.ok(require(`../plugins/${c}`).contexto, c);
+  const g = 'charla-fuera@g.us', dichas = [];
+  PClub.cambiarAudio(g, true);
+  let entrada, ids;
+  const pedir = async (texto, salida, cita) => {
+    dichas.length = 0; ids = [];
+    await PClub.responder({
+      sock, groupJid: g, senderJid: '1@s.whatsapp.net', texto, msg: cita && { message: { extendedTextMessage: { contextInfo: { stanzaId: cita } } } },
+      ia: async (_, e) => { entrada = JSON.parse(e); return salida; },
+      sintetizar: async r => { dichas.push([r.personaje, r.invitada?.name]); return Buffer.from('x'); },
+      reply: async () => { const id = `cf${Math.random()}`; ids.push(id); return { key: { id } }; },
+    });
+  };
+  await pedir('oye Mónica vas a ir con gru al concierto', 'Monica: Sí.\nSaori: ¡Yo también!\nGru: ¡Robaré el escenario!');
+  assert.deepEqual(entrada.responden, ['Monica', 'Gru']);
+  assert.match(entrada.invitadas[0].contexto, /minions/);
+  assert.deepEqual(dichas, [['Monica', undefined], ['Gru', 'gru']]);
+  // Se puede seguir hablando con quien vino de fuera
+  await pedir('¿cuál escenario?', 'Gru: ¡El grande!\nMonica: Ya fue.', ids[1]);
+  assert.deepEqual(entrada.responden, ['Gru']);
+  assert.equal(entrada.invitadas.length, 1);
+  assert.deepEqual(dichas, [['Gru', 'gru']]);
+  // Sin nombrar a nadie de fuera, no entra nadie
+  await pedir('Saori ¿y tú?', 'Saori: Yo no.\nGru: ¡Yo sí!', ids[0]);
   assert.equal(entrada.invitadas, undefined);
+  assert.deepEqual(dichas, [['Saori', undefined]]);
+  // Yuri es Yuri, no un apodo de Yasuri
+  await pedir('Yuri, ¿qué lees?', 'Yuri: Una novela.\nYasuri: ¿Me hablan?');
+  assert.deepEqual(entrada.responden, ['Yuri']);
+  assert.deepEqual(dichas, [['Yuri', 'yuri']]);
+  await pedir('¿qué opinan de Miku?', 'Saori: Canta lindo.\nMiku: ¡Gracias!');
+  assert.equal(entrada.responden, undefined);
+  assert.deepEqual(dichas, [['Saori', undefined], ['Hatsune Miku', 'miku']]);
+  PClub.cambiarModo(g, '1@s.whatsapp.net', 'grupo');
+  await pedir('Saori, ¿vas con Teto?', 'Saori: Sí.\nTeto: Con baguettes.\nVanny: Bah.');
+  assert.deepEqual(entrada.principales, ['Saori', 'Kasane Teto']);
+  assert.equal(dichas.length, 3);
 });

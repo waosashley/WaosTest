@@ -6,11 +6,13 @@ const AYUDA = [
   '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
   '*!pclub saori <mensaje>* — te contesta solo ese personaje; también con dos: *!pclub vanny y misi <mensaje>*',
+  'Si nombras a otra voz del bot (Miku, Teto, Gru, Mita...), también se mete en la charla.',
   '*!pclub modo solo* — en tus charlas contesta solo a quien le hablas',
   '*!pclub modo grupo* — los demás personajes también se meten',
   '*!pclub modo unificado* — como grupo, pero todos en un solo audio',
   '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz. Si nombras a Miku, Teto u otra voz del bot, también actúa',
   '*!pclub guion <diálogos>* — interpretan con voz tu guion tal como lo escribas, o el del mensaje al que respondas. Pon quién habla y cómo: *[NATSUKI — Gritando]* o *Saori: hola*. Con *!pclub escena* también se detecta solo.',
+  '*!pclub register <nombre>* — te llamarán por ese nombre en todos los grupos; *!pclub unregister* lo quita',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
   'Responde a uno de sus mensajes para seguir la conversación, o al de otra persona con *!pclub <mensaje>* para que lo tengan en cuenta.',
   'También ven fotos: responde a una con *!pclub <mensaje>* o envíala con el comando en el pie de foto.',
@@ -95,6 +97,22 @@ module.exports = {
       const actual = PClub.modoDe(groupJid, senderJid);
       const sinAudio = actual === 'unificado' && !siempre && !PClub.conAudio(groupJid) ? '\n⚠️ El audio está apagado en este grupo, así que de momento contestan por escrito.' : '';
       return responder(`${MODOS[actual]}${sinAudio}\n\nCámbialo con ${PClub.MODOS.filter(m => m !== actual).map(m => `*!pclub modo ${m}*`).join(' o ')}`);
+    }
+    // Cada persona elige su propio nombre, así que puede usarlo cualquiera
+    const registro = texto.match(/^(?:register|registrar)(?:\s+(.+))?$/is);
+    if (registro) {
+      const actual = PClub.nombreRegistrado(senderJid, senderPn);
+      if (!registro[1]) return responder(`${actual ? `📝 The P-Club te conoce como *${actual}*. Para cambiarlo` : '📝 Aún no tienes nombre en The P-Club. Para ponerlo'}, usa *!pclub register <nombre>*.`);
+      const { nombre, error } = await PClub.registrarNombre({ sock, senderJid, senderPn, nombre: registro[1] });
+      return responder({
+        formato: `⚠️ Ese nombre no vale: usa letras o números, sin emojis ni símbolos (máx. ${PClub.MAX_NOMBRE} caracteres).`,
+        personaje: '⚠️ Ese nombre es de un personaje de The P-Club. Elige otro.',
+        ocupado: '⚠️ Otra persona ya usa ese nombre. Elige otro.',
+      }[error] || `📝 ¡Listo! The P-Club te llamará *${nombre}*. Para quitarlo: *!pclub unregister*`);
+    }
+    if (/^(?:unregister|desregistrar)$/.test(sub)) {
+      const antes = await PClub.quitarNombre({ sock, senderJid, senderPn });
+      return responder(antes ? `✅ Listo, ya no te llamarán *${antes}*. Volverán a ver el nombre de tu perfil de WhatsApp.` : '📝 No tenías ningún nombre registrado.');
     }
     if (sub === 'reset') {
       if (!isAdmin) return responder('❌ Solo los admins pueden usar !pclub reset.');
