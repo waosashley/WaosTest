@@ -10,6 +10,7 @@ process.env.CLAVE_DEL_BOT = 'secreta';
 fs.writeFileSync(process.env.GLM_BIN, '#!/bin/sh\necho "LISTO $1 clave=[$CLAVE_DEL_BOT]"\nwhile read -r l; do [ "$l" = salir ] && exit 0; echo "ECO<$l> $(stty size)"; done\n', { mode: 0o755 });
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const leer = require('./leer-mensaje');
 const { EventEmitter } = require('node:events');
 const WebSocket = require('ws');
 const Tunel = require('../lib/tunel');
@@ -112,14 +113,14 @@ test('!glm: todo por susurro y sin reacciones, tambiÃ©n los errores; nunca en pÃ
   t.mock.method(U, 'esPrincipalVerdadera', () => duena);
   t.mock.method(U, 'esPrincipalReal', () => duena);
   t.mock.method(console, 'error', () => {});
-  t.mock.method(U, 'relayPrivadoEnGrupo', async (_s, g, j, m) => { if (falla) throw new Error('x'); susurros.push([g, j, m.extendedTextMessage.text]); });
+  t.mock.method(U, 'relayPrivadoEnGrupo', async (_s, g, j, m) => { if (falla) throw new Error('x'); susurros.push([g, j, leer(m)]); });
   const enlace = t.mock.method(Glm, 'enlace', async () => { if (!abre) throw new Error('/ruta/interna'); return 'https://x/#clave=1'; });
   t.mock.method(Glm, 'rapido', () => true);
   t.mock.method(Glm, 'detener', async () => true);
   const echar = t.mock.method(Glm, 'echar', () => true);
   const usar = async (args = [], extra = {}) => {
     susurros.length = publicos.length = 0;
-    await plugin.run({ sock: { sendMessage: async (...a) => publicos.push(a) }, groupJid: 'g@g.us', senderJid: 'yo@lid', args, reply: async m => { publicos.push(m.text); }, ...extra });
+    await plugin.run({ sock: { sendMessage: async (...a) => publicos.push(a), relayMessage: async (j, m) => publicos.push(leer(m)) }, groupJid: 'g@g.us', senderJid: 'yo@lid', args, reply: async m => { publicos.push(m.text); }, ...extra });
     return susurros.map(s => s[2]).join('\n');
   };
   assert.match(await usar(), /https:\/\/x\/#clave=1/);

@@ -1,4 +1,5 @@
 const U = require('../lib/utils');
+const { enviarEnlace } = require('../lib/boton-enlace');
 const Panel = require('../lib/panel');
 
 // Panel web de configuración. Solo la dueña principal: ni testers ni owners.
@@ -25,9 +26,9 @@ module.exports = {
       return reply({ text: '❌ No se pudo abrir el panel. Prueba otra vez en un momento.' });
     }
     try {
-      await sock.sendMessage(privado, { text: U.aPrefijo(
+      await enviarEnlace(sock, privado, { url, boton: '🎀 Abrir panel', texto:
         `🎀 *Panel del bot*\n${url}\n\n⏱️ El enlace sirve una sola vez y caduca en 10 minutos. El panel se cierra tras 30 minutos sin usarlo, o antes con !panel stop.\n⚠️ No lo reenvíes: quien lo abra puede cambiar los ajustes del bot.`,
-      ), linkPreview: null });
+      });
     } catch (e) {
       Panel.cerrar();
       console.error('[PANEL] envío', e.message);

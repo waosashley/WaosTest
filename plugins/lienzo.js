@@ -1,4 +1,5 @@
 const U = require('../lib/utils');
+const { enviarEnlace } = require('../lib/boton-enlace');
 const Lienzo = require('../lib/lienzo');
 
 const hace = ms => { const m = Math.floor(ms / 60e3), de = (n, uno, varios) => `hace ${n} ${n === 1 ? uno : varios}`; return m < 1 ? 'hace un momento' : m < 60 ? de(m, 'minuto', 'minutos') : m < 1440 ? de(Math.floor(m / 60), 'hora', 'horas') : de(Math.floor(m / 1440), 'día', 'días'); };
@@ -17,7 +18,7 @@ module.exports = {
   aliases: ['mural'],
   public: true,
   segundoPlano: true,
-  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, senderPn, args, reply, subbot }) => {
     const responder = texto => reply({ text: U.aPrefijo(texto), linkPreview: null });
     const enGrupo = groupJid.endsWith('@g.us');
     try {
@@ -28,8 +29,8 @@ module.exports = {
       if (!r) return responder('⚠️ El lienzo necesita una dirección fija y ahora no está disponible. La dueña puede revisarla con !dominio.');
       if (r.vetado) return responder('⛔ Ya no puedes entrar al lienzo.');
       const texto = `🎨 *Lienzo de la comunidad*\n${r.url}\n\nEs un dibujo gigante que nunca se borra. Todo el mundo pinta a la vez y ves los trazos en vivo.\n\n⏱️ Este enlace sirve una sola vez y caduca en 10 minutos. Después, ese aparato te recuerda: guarda la página y entra cuando quieras.\n⚠️ No lo reenvíes: quien lo abra pintaría con tu nombre. Cada quien pide el suyo con !lienzo.${enGrupo ? '\n\n🤫 Este mensaje solo lo puedes ver tú' : ''}`;
-      if (enGrupo) await U.relayPrivadoEnGrupo(sock, groupJid, senderJid, { extendedTextMessage: { text: U.aPrefijo(texto) } });
-      else await responder(texto);
+      if (subbot && !enGrupo) await responder(texto); // en los privados del subbot puede estar leyendo otra persona
+      else await enviarEnlace(sock, groupJid, { solo: enGrupo && senderJid, texto, url: r.url, boton: '🎨 Abrir lienzo' });
     } catch (e) {
       console.error('[LIENZO]', e.message);
       return responder('❌ No se pudo abrir el lienzo. Prueba otra vez en un momento.');

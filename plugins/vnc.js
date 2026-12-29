@@ -1,4 +1,5 @@
 const U = require('../lib/utils');
+const { enviarEnlace } = require('../lib/boton-enlace');
 const Vnc = require('../lib/vnc');
 const Mutes = require('../lib/mutes');
 
@@ -30,9 +31,9 @@ module.exports = {
       return reply({ text: `❌ No se pudo abrir el VNC: ${String(e.message).slice(0, 150)}` });
     }
     try {
-      await sock.sendMessage(privado, { text: U.aPrefijo(
+      await enviarEnlace(sock, privado, { url: datos.url, boton: '🖥️ Abrir escritorio', texto:
         `🖥️ *Escritorio del servidor*\n${datos.url}\n\n⏱️ Se cierra solo en ${Mutes.formatoRestante(datos.restanteMs)}, o antes con !vnc stop.\n⚠️ No reenvíes el enlace: quien lo tenga controla el servidor.`,
-      ), linkPreview: null });
+      });
     } catch (e) {
       Vnc.detener();
       console.error('[VNC] envío', e.message);

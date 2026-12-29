@@ -1,6 +1,7 @@
 require('./datos-aislados');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const leer = require('./leer-mensaje');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -116,7 +117,7 @@ test('con el enlace cada quien ve solo lo suyo, y el resultado solo va a su grup
   const sock = { user: { id: '9@s.whatsapp.net' }, groupMetadata: async () => meta, sendMessage: async (j, c) => { enviados.push([j, c]); } };
   Sitio.preparar(() => sock, () => null);
   const relay = U.relayPrivadoEnGrupo, bajar = U.downloadMediaTo, mensajes = [];
-  U.relayPrivadoEnGrupo = async (s, g, j, c) => { mensajes.push([g, j, c.extendedTextMessage.text]); };
+  U.relayPrivadoEnGrupo = async (s, g, j, c) => { mensajes.push([g, j, leer(c)]); };
   U.downloadMediaTo = async (media, tipo, f) => fs.copyFileSync(VIDEO, f);
   try {
     const entrar = async quien => {

@@ -1,4 +1,5 @@
 const U = require('../lib/utils');
+const { enviarEnlace } = require('../lib/boton-enlace');
 const Sitio = require('../lib/administracion-sitio');
 
 const RESPUESTAS = {
@@ -50,7 +51,7 @@ module.exports = {
         mio.comunidades.length && `${plural(mio.comunidades.length, 'comunidad', 'comunidades')} con ${plural(mio.comunidades.reduce((n, c) => n + c.grupos.length, 0), 'grupo', 'grupos')}`,
         mio.grupos.length && plural(mio.grupos.length, mio.comunidades.length ? 'grupo suelto' : 'grupo', mio.comunidades.length ? 'grupos sueltos' : 'grupos'),
       ].filter(Boolean).join(' y ');
-      await enPrivado(`🛡️ *Tu administración*\nEres admin de ${detectado}.\n${url}\n\n1️⃣ Abre el enlace: verás un código de 6 cifras.\n2️⃣ Escríbelo aquí así: *!administracion 123456* (con tu código)\n\n⏱️ El enlace caduca en 10 minutos y deja de servir al confirmarlo. Si no te carga, ábrelo en Chrome o Safari.\n⚠️ Escribe solo el código que veas en tu propia pantalla, nunca uno que te mande otra persona. Nadie del bot te lo va a pedir.`);
+      await enviarEnlace(sock, groupJid, { solo: senderJid, url, boton: '🛡️ Abrir administración', texto: `🛡️ *Tu administración*\nEres admin de ${detectado}.\n${url}\n\n1️⃣ Abre el enlace: verás un código de 6 cifras.\n2️⃣ Escríbelo aquí así: *!administracion 123456* (con tu código)\n\n⏱️ El enlace caduca en 10 minutos y deja de servir al confirmarlo. Si no te carga, ábrelo en Chrome o Safari.\n⚠️ Escribe solo el código que veas en tu propia pantalla, nunca uno que te mande otra persona. Nadie del bot te lo va a pedir.\n\n🤫 Este mensaje solo lo puedes ver tú` });
     } catch (e) {
       console.error('[ADMINISTRACION]', e.message);
       return responder('❌ No se pudo abrir la página. Prueba otra vez en un momento.');
