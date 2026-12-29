@@ -222,3 +222,14 @@ test('bannedstickers divide los stickers en su destino y conserva el audio y el 
   assert.deepEqual(enviados.map(x => x.pack.stickers.length), [60, 58, 3]);
   assert.deepEqual(enviados.flatMap(x => Array.from(x.pack.stickers, s => s.audio)), hashes);
 });
+
+test('el recuadro del título cabe en una línea en el móvil', async () => {
+  const { menu } = cargar();
+  const textos = [];
+  const sock = { async relayMessage(_, m) { textos.push(m.interactiveMessage.body.text); } };
+  for (const args of [[], ...menu.categorias.map(c => [c.key])]) await menu.run({ args, sock, groupJid: 'g@g.us', reply: m => textos.push(m.text) });
+  await menu.run({ args: ['texto'], sock, groupJid: 'g@g.us', reply: m => textos.push(m.text) });
+  const bordes = textos.flatMap(t => t.split('\n')).filter(l => l.includes('═'));
+  assert.ok(bordes.length >= 2 * menu.categorias.length);
+  for (const b of bordes) assert.ok(b.length <= 18, b);
+});
