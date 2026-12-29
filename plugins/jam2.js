@@ -26,7 +26,8 @@ const AYUDA = [
   'Igual que !jam, pero usa tu plan ilimitado de la web en vez del API de pago.',
   'Si la web falla, intenta por el API de pago (avisará que gasta saldo).',
   '',
-  'El tono se ajusta a mano: *!jam2 saori +12* sube una octava, *-12* la baja (de -24 a +24). Sin tono, la voz sale tal cual.',
+  'El tono va a mano con *+N/-N* (ej. *!jam2 miku +5*, de -24 a +24).',
+  'O automático con el género del cantante original: *!jam2 saori hombre* (canta un hombre → sube la octava si la voz es de mujer) o *mujer* (al revés). Si no conozco el género de la voz, sale tal cual.',
   '',
   '*!jam2 login* configura la sesión (se hace una sola vez, solo dueña)',
   '*!jam2 estado* · *!jam2 logout* (solo dueña)',
@@ -124,8 +125,9 @@ module.exports = {
     enCurso++;
 
     const resto = [...args];
-    const tono = resto.length > 1 && /^[+-]\d{1,2}$/.test(resto.at(-1)) ? Number(resto.pop()) : 0;
+    let tono = resto.length > 1 && /^[+-]\d{1,2}$/.test(resto.at(-1)) ? Number(resto.pop()) : 0;
     if (Math.abs(tono) > 24) return responder('⚠️ El tono va de -24 a +24.');
+    const canta = resto.length > 1 && /^(mujer|hombre)$/i.test(resto.at(-1)) ? resto.pop().toLowerCase() : null; // quién canta la original
     const nombre = resto.join(' ');
     const esNota = citado.media.ptt;
     try {
@@ -137,6 +139,10 @@ module.exports = {
         await responder(`🕸️ Buscando la voz de *${nombre}* en la web de Jammable…`);
         const voz = await Cliente.resolverVoz(nombre);
         if (!voz) return responder(`🔎 No encontré la voz "${nombre}". Prueba con un alias de !jam list (${Cliente.nombresFijos()}), o con el código de *!jam voces <nombre>*.`);
+        if (canta) {
+          const octava = JamApi.octava(voz, canta);
+          if (octava) tono = Math.max(-24, Math.min(24, octava + tono)); // si el género de la voz es desconocido, no toca nada
+        }
         const parteTonos = tono ? ` Ajusto el tono ${tono > 0 ? '+' : ''}${tono} semitonos${Math.abs(tono) === 12 ? ' (una octava)' : ''}.` : '';
         await responder(`🎤 Cover con *${voz.nombre}* (via web, no gasta saldo). Suele tardar 1–3 min…${parteTonos}`);
         const audio = await Cliente.convertir(mp3, voz, { nombre: `Cover ${voz.nombre} (bot)`, tono });
@@ -150,6 +156,10 @@ module.exports = {
       await responder('💳 Tu plan web no cubre este cover; uso el *API de pago* (~$0.05/min) como respaldo…');
       const vozApi = await JamApi.elegirVoz(nombre);
       if (!vozApi) return responder(`🔎 Tampoco encontré la voz "${nombre}" en el API.`);
+      if (canta) {
+        const octava = JamApi.octava(vozApi, canta);
+        if (octava) tono = Math.max(-24, Math.min(24, octava + tono));
+      }
       const hecho = await JamApi.convertir(mp3, vozApi, { tono });
       const contenido = esNota
         ? { audio: await require('../lib/voz-fish').aOgg([], stdin => stdin.end(hecho)), mimetype: 'audio/ogg; codecs=opus', ptt: true }
