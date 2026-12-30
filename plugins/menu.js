@@ -126,6 +126,7 @@ const CATEGORIES = [
   { key: 'multimedia', title: 'Multimedia y descargas', items: [
     ['!download', 'Descarga de Facebook, TikTok, X/Twitter o Instagram y la envía (alias !tt !fb !ig !x). No se guarda; !download save <enlace> lo guarda'],
     ['!ttmp3', 'Descarga el audio de un video de TikTok en MP3: !ttmp3 <enlace>'],
+    ['!drama', 'Dramas de Dailymotion en español: !drama <texto o enlace>. Eliges 1 (📁 archivo completo) o 2 (🎞️ en partes). Prioriza versiones en español y ofrece cambio a español (A) si el enlace está en inglés'],
     ['!mp4', 'Descarga video: !mp4 <nombre o link>'],
     ['!ytmp4', 'Descarga video de YouTube: !ytmp4 <nombre o enlace>'],
     ['!playcall @usuario <canción>', 'Llama a esa persona por WhatsApp y le pone la canción en cuanto contesta (solo owners y VIP; !playcall stop cuelga y !playcall off evita que te llamen)'],
