@@ -1,9 +1,9 @@
 // !buscarmanga — busca en ManhwaWeb, InManga y YupManga (todas en español):
 //   1) !buscarmanga <texto>  → menú interactivo con los títulos de las 3 fuentes
-//   2) al elegir título (MW/IM) → mensaje "¿Qué capítulo quieres descargar?"
+//   2) al elegir título      → mensaje "¿Qué capítulo quieres descargar?"
 //   3) el usuario RESPONDE ese mensaje citándolo con el nº del capítulo → llega el PDF
-// Los títulos de YupManga llevan enlace de lectura online (su lector usa un
-// desafío anti-bot que impide bajar las páginas).
+// YupManga descarga igual que las demás (flujo con token/cookies como la
+// extensión oficial de Mihon; el desafío anti-bot lo resuelve chrome headless).
 // También funciona escribiendo !mangacaps <id> y !mangapdf <slug> directamente.
 const fs = require('fs');
 const path = require('path');
@@ -61,8 +61,8 @@ function pendienteVigente(clave, mid) {
 const SELLO = { ManhwaWeb: 'MW', InManga: 'IM', YupManga: 'YM' };
 
 function filaDescripcion(m) {
-  if (m.enlace) return 'YM · lee online (su web no permite PDF)';
   let d = `${SELLO[m.fuente] || m.fuente} · ${m.caps} caps`;
+  if (m.enlace) d = `${SELLO.YupManga} · lee online`;   // aún sin capítulos listados
   if (m.estado) d += ` · ${m.estado}`;
   if (m.rating) d += ` · ⭐${Number(m.rating).toFixed(1)}`;
   if (m.adulto) d += ' · 🔞';
@@ -219,12 +219,15 @@ module.exports = [
 async function enviarPdf({ reply, sock, groupJid, msg }, slug) {
   await reply({ text: '📥 Descargando capítulo…' });
   const salida = path.join(U.TMP_DIR, `manga_${randomUUID()}.pdf`);
+  let limpieza = null;
   try {
-    const { imgs, nombre, cap } = await M.imagenesCap(slug);
+    const r = await M.imagenesCap(slug);
+    const { imgs, nombre, cap, extra } = r;
+    limpieza = typeof r.limpieza === 'function' ? r.limpieza : null;
     if (!imgs.length) return reply({ text: '⚠️ Ese capítulo no tiene imágenes.' });
 
     const tituloPdf = `${nombre} — Cap ${cap}`;
-    const info = await M.generarPdf(imgs.slice(0, M.MAX_IMAGENES_POR_PDF), salida, tituloPdf);
+    const info = await M.generarPdf(imgs, salida, tituloPdf, extra || null);
 
     if (!info.pages) return reply({ text: '⚠️ Las imágenes de ese capítulo ya no están disponibles en la web. Prueba con otro.' });
     const pdf = await fs.promises.readFile(salida);
@@ -238,6 +241,7 @@ async function enviarPdf({ reply, sock, groupJid, msg }, slug) {
     console.error('[MANGAPDF]', e.message);
     return reply({ text: `❌ Falló la descarga: ${String(e.message || e).slice(0, 140)}` });
   } finally {
+    if (limpieza) try { limpieza(); } catch (_) {}
     fs.rmSync(salida, { force: true });
   }
 }

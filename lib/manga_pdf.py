@@ -1,6 +1,8 @@
 """Convierte las imágenes de un capítulo en un PDF cómodo de leer en el móvil.
 
-Uso: python3 manga_pdf.py <salida.pdf> <título>   (por stdin, un JSON con la lista de URLs)
+Uso: python3 manga_pdf.py <salida.pdf> <título> [cabeceras.json]   (por stdin, un JSON con la lista de URLs)
+cabeceras.json, si se pasa, contiene cabeceras HTTP extra para bajar las imágenes
+(p. ej. {"cookie": "..."} para los proxys que exigen sesión).
 Imprime {"pages": n, "errores": n}. Si no cargó ninguna imagen, pages es 0 y no crea el PDF.
 
 Los manhwas vienen en tiras de hasta 28000 px de alto. Encogerlas para que quepan las vuelve ilegibles,
@@ -8,8 +10,12 @@ así que se unen en una sola tira y se corta en páginas del mismo ancho, por lo
 """
 import io
 import json
+import os
 import statistics
 import sys
+import threading
+import time
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -18,6 +24,15 @@ import pymupdf
 from PIL import Image
 
 HDRS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)", "Referer": "https://manhwaweb.com/"}
+PAUSA = float(os.environ.get("MANGA_PDF_PAUSA", "0"))   # segundos entre descargas (sitios delicados)
+if len(sys.argv) > 3:
+    try:
+        with open(sys.argv[3], encoding="utf-8") as fh:
+            extras = json.load(fh)
+        if isinstance(extras, dict):
+            HDRS.update({k: v for k, v in extras.items() if isinstance(k, str) and isinstance(v, str)})
+    except Exception:
+        pass
 ANCHO_MIN, ANCHO_MAX = 600, 900
 ANCHO_PDF = 360.0  # puntos: todas las páginas miden lo mismo de ancho y el zoom no salta
 CALIDAD = 80
@@ -29,14 +44,27 @@ TOLERANCIA = 12       # variación de gris que se admite en una fila lisa (ruido
 
 
 def bajar(url):
-    if not str(url).startswith(("https://", "http://")):
-        return b""
+    # file:// o ruta local: el nodo ya bajó la imagen (pacing anti-bloqueo hecho allí)
+    if url.startswith("file://"):
+        try:
+            with open(urllib.request.url2pathname(urllib.parse.urlparse(url).path), "rb") as f:
+                return f.read()
+        except Exception:
+            return b""
+    if not url.startswith(("https://", "http://")):
+        try:
+            with open(url, "rb") as f:
+                return f.read()
+        except Exception:
+            return b""
     for _ in range(2):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=HDRS), timeout=25) as r:
                 return r.read()
         except Exception:
             pass
+        if PAUSA:
+            time.sleep(PAUSA * 3)   # bloqueo probable: esperar y reintentar
     return b""
 
 
@@ -146,8 +174,15 @@ class Pdf:
 def main():
     salida, titulo = sys.argv[1], sys.argv[2]
     urls = json.load(sys.stdin)
+    # pausa global entre peticiones (limita también la concurrencia efectiva)
+    tumba = threading.Lock()
+    def conPausa(url):
+        if PAUSA:
+            with tumba:
+                time.sleep(PAUSA)
+        return bajar(url)
     with ThreadPoolExecutor(6) as hilos:
-        datos = list(hilos.map(bajar, urls))
+        datos = list(hilos.map(conPausa, urls))
     tamanos = [medidas(d) for d in datos]
     buenas = [t for t in tamanos if t]
     errores = len(datos) - len(buenas)
