@@ -1,7 +1,9 @@
-// !buscarmanga — busca en ManhwaWeb:
-//   1) !buscarmanga <texto>  → menú interactivo con los títulos
-//   2) al elegir título      → mensaje "¿Qué capítulo quieres descargar?" con los disponibles
-//   3) el usuario RESPONDE ese mensaje citándolo con el número del capítulo → llega el PDF
+// !buscarmanga — busca en ManhwaWeb, InManga y YupManga (todas en español):
+//   1) !buscarmanga <texto>  → menú interactivo con los títulos de las 3 fuentes
+//   2) al elegir título (MW/IM) → mensaje "¿Qué capítulo quieres descargar?"
+//   3) el usuario RESPONDE ese mensaje citándolo con el nº del capítulo → llega el PDF
+// Los títulos de YupManga llevan enlace de lectura online (su lector usa un
+// desafío anti-bot que impide bajar las páginas).
 // También funciona escribiendo !mangacaps <id> y !mangapdf <slug> directamente.
 const fs = require('fs');
 const path = require('path');
@@ -33,7 +35,7 @@ function secciones(titulo, filas) {
 async function buscarCache(query) {
   const c = busquedas.get(query);
   if (c && Date.now() - c.ts < TTL_CACHE) return c.res;
-  const res = await M.buscar(query);
+  const res = await M.buscarTodas(query);
   busquedas.set(query, { ts: Date.now(), res });
   if (busquedas.size > MAX_LISTAS) busquedas.delete(busquedas.keys().next().value);
   return res;
@@ -56,6 +58,22 @@ function pendienteVigente(clave, mid) {
   return p;
 }
 
+const SELLO = { ManhwaWeb: 'MW', InManga: 'IM', YupManga: 'YM' };
+
+function filaDescripcion(m) {
+  if (m.enlace) return 'YM · lee online (su web no permite PDF)';
+  let d = `${SELLO[m.fuente] || m.fuente} · ${m.caps} caps`;
+  if (m.estado) d += ` · ${m.estado}`;
+  if (m.rating) d += ` · ⭐${Number(m.rating).toFixed(1)}`;
+  if (m.adulto) d += ' · 🔞';
+  return d;
+}
+
+// el nombre viaja en el id para las fuentes que no lo repiten en su detalle
+function idMenu(m) {
+  return m.id.includes(':') ? `${m.id}:${encodeURIComponent(m.nombre)}` : m.id;
+}
+
 // ══════════════ 1) COMANDO PRINCIPAL: menú de títulos ══════════════
 module.exports = [
 {
@@ -69,19 +87,24 @@ module.exports = [
     const pagina = pagMatch ? Number(pagMatch[2]) : 0;
     if (!query) return reply({ text: 'Uso: *!buscarmanga <texto>*\nEj: `!buscarmanga solo leveling`' });
     try {
-      await reply({ text: `🔎 Buscando *${query}* en ManhwaWeb…` });
+      await reply({ text: `🔎 Buscando *${query}* en ManhwaWeb, InManga y YupManga…` });
       const res = await buscarCache(query);
-      if (!res.length) return reply({ text: `🤷 Sin resultados para *${query}*.` });
+      if (!res.length) return reply({ text: `🤷 Sin resultados para *${query}* en ninguna fuente.` });
 
-      const filas = res.slice(0, 30).map(m => ({
+      const desde = pagina * 30;
+      const paginaRes = res.slice(desde, desde + 30);
+      if (!paginaRes.length) return reply({ text: `🤷 Ya no hay más resultados para *${query}*.` });
+
+      const filas = paginaRes.map(m => ({
         title: recortar(m.nombre, 30),
-        description: recortar(`${m.tipo} · ${m.caps} caps${m.rating ? ` · ⭐${Number(m.rating).toFixed(1)}` : ''}`, 60),
-        id: `!mangacaps ${m.id}`,
+        description: recortar(filaDescripcion(m), 60),
+        id: `!mangacaps ${idMenu(m)}`,
       }));
 
       await sendMenu({
         sock, groupJid,
-        body: `📖 Resultados de *${query}* (${res.length}). Toca un título para ver sus capítulos.`,
+        body: `📖 Resultados de *${query}* (${paginaRes.length} de ${res.length}). Toca un título para sus capítulos.` +
+          (res.length > 30 ? `\n▶️ Más resultados: \`${query} |pag ${pagina + 1}\`` : ''),
         buttonTitle: '📚 Ver capítulos',
         sections: secciones('Títulos', filas),
       });
@@ -101,6 +124,9 @@ module.exports = [
     if (!id) return reply({ text: '⚠️ Usa primero *!buscarmanga <texto>* y elige un título.' });
     try {
       const d = await detalleCache(id);
+      if (d.enlace && !d.caps.length) {
+        return reply({ text: `🌐 *${d.nombre}* está en *${d.fuente}*, cuya web no permite descargar PDF.\nLéelo online aquí:\n${d.enlace}` });
+      }
       if (!d.caps.length) return reply({ text: '⚠️ Ese título no tiene capítulos publicados.' });
 
       const numeros = d.caps.map(c => c.numero);
@@ -109,7 +135,7 @@ module.exports = [
 
       const enviado = await reply({
         text:
-`📕 *${d.nombre}*
+`📕 *${d.nombre}* (${d.fuente})
 
 ❓ *¿Qué capítulo quieres descargar?*
 
