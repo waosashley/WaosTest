@@ -1,3 +1,4 @@
+require('./datos-aislados');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
@@ -181,7 +182,7 @@ test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp'
   unaImagen = true;
   publicados.length = 0;
   await plugin.run({ ...ctx, args: ['flores', 'azules'] });
-  assert.deepEqual(respuestas, []);
+  assert.match(respuestas.pop(), /Ya salieron todas/);
   assert.equal(publicados.length, 1);
   assert.ok(publicados[0].imageMessage);
   assert.ok(!publicados[0].messageContextInfo?.messageAssociation);
@@ -191,4 +192,55 @@ test('pin busca y descarga imágenes HD, agrupándolas en un álbum de WhatsApp'
   await plugin.run({ ...ctx, args: ['flores', 'azules'] });
   assert.equal(publicados.length, 0);
   assert.match(respuestas.pop(), /^❌.*No encontré imágenes/);
+});
+
+test('pin no repite imágenes en el mismo chat, ni con dos pedidos a la vez', async () => {
+  const pedidas = [], enviadas = [];
+  const foto = (q, n) => ({ fotos: [`https://i.pinimg.com/736x/${q}-${n}.jpg`] });
+  const { clavesDe } = require('../lib/pinterest');
+  const plugin = cargar('../plugins/pin', {
+    '../lib/stellarwa': { esInapropiado: () => false },
+    '../lib/utils': { aPrefijo: t => t },
+    '../lib/pinterest': {
+      clavesDe,
+      buscar: async q => { pedidas.push(q); return Array.from({ length: 20 }, (_, n) => foto(q.replace(/ /g, '_'), n)); },
+      preparar: async r => (/Monica-3\./.test(r.fotos[0]) ? null : r.fotos[0]),
+    },
+  });
+  const pedir = groupJid => plugin.run({ args: ['Monica'], groupJid, reply: async c => { if (c.image) enviadas.push(c.image); return { key: { id: 'x' } }; } });
+  await Promise.all([pedir('a@g.us'), pedir('a@g.us')]);
+  for (let i = 0; i < 4; i++) await pedir('a@g.us');
+  assert.equal(enviadas.length, 36);
+  assert.equal(new Set(enviadas).size, 36);
+  assert.ok(pedidas.some(q => q !== 'Monica'), 'al agotarse busca algo parecido');
+  // Otro chat empieza de cero y lo enviado se guarda en disco
+  enviadas.length = 0;
+  await pedir('b@g.us');
+  assert.ok(enviadas[0].endsWith('/Monica-0.jpg'));
+  const guardado = JSON.parse(readFileSync(join(require('../lib/datos').DATA_DIR, 'pinVistos.json')));
+  assert.equal(guardado['pin|a@g.us'].length, 36);
+});
+
+test('pinvideo elige cada vez uno distinto y repite solo cuando no queda ninguno', async () => {
+  const { elegir, marcar } = require('../lib/pin-vistos');
+  const videos = ['1', '2', '3'].map(id => ({ id }));
+  const clavesDe = v => [v.id], salieron = [];
+  const pedir = async () => {
+    const r = await elegir({ chat: 'v', query: 'Monica', cuantos: 1, buscar: async () => videos, clavesDe });
+    marcar('v', clavesDe(r.resultados[0]));
+    salieron.push(r.resultados[0].id);
+    return r.repetidos;
+  };
+  for (let i = 0; i < 3; i++) assert.equal(await pedir(), false);
+  assert.equal(new Set(salieron).size, 3);
+  assert.equal(await pedir(), true);
+  assert.equal(salieron[3], salieron[0], 'vuelve el más antiguo');
+});
+
+test('la búsqueda ignora las fotos de perfil y junta los tamaños de una misma imagen', async () => {
+  const cdn = 'https://i.pinimg.com', pin = n => ({ id: `e1_${n}`, profile_user: `${cdn}/140x140_RS/aa/p${n}.jpg`, hd: `${cdn}/originals/bb/${n}.png`, mini: `${cdn}/236x/bb/${n}.jpg` });
+  const { buscar, clavesDe } = cargar('../lib/pinterest', { './http-publico': {}, './stellarwa': { consultar: async () => ({ json: { data: [pin(1), pin(2), pin(3)] } }) } });
+  const r = await buscar('Monica', 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(r)), [1, 2].map(n => ({ fotos: [pin(n).hd, pin(n).mini] })));
+  assert.deepEqual([...clavesDe(r[0])], ['/bb/1']);
 });
