@@ -264,6 +264,8 @@ test('pide evitar los chistes gastados, salvo que se pregunte por ellos', () => 
   assert.deepEqual(PClub.gastados([turno('No hay presupuesto.')], 'hola', permitir), [plata]);
   assert.deepEqual(PClub.gastados([turno('No hay presupuesto.')], '¿y el presupuesto?', permitir), []);
   assert.deepEqual(PClub.gastados([turno('No hay plata.'), ...Array(6).fill(turno('Bien.'))], 'hola', permitir), []);
+  assert.deepEqual(PClub.gastados([turno('Gru: ¡Robaré la luna!')], 'hola', permitir), ['la luna y robarla']);
+  assert.deepEqual(PClub.gastados([turno('Gru: ¡Robaré la luna!')], 'Gru, ¿y la luna?', permitir), []);
   const siempre = PClub.gastados([], 'Monica, ¿por qué votar por ti?', () => 0.9);
   assert.deepEqual(siempre, [plata, 'los mangos', 'la rotoscopia']);
 });
@@ -561,7 +563,7 @@ test('!pclub register: el elenco usa el nombre elegido hasta !pclub unregister',
 });
 
 test('en una charla también contestan las voces de fuera del elenco que se nombren', async () => {
-  for (const c of ['miku', 'teto', 'gru', 'minion', 'mita', 'cappie', 'sayori', 'monika', 'natsuki', 'yuri', 'loquendo']) assert.ok(require(`../plugins/${c}`).contexto, c);
+  for (const c of ['miku', 'teto', 'gru', 'minion', 'ladybug', 'mita', 'cappie', 'sayori', 'monika', 'natsuki', 'yuri', 'loquendo']) assert.ok(require(`../plugins/${c}`).contexto, c);
   const g = 'charla-fuera@g.us', dichas = [];
   PClub.cambiarAudio(g, true);
   PClub.cambiarModo(g, 'solo');
@@ -595,6 +597,11 @@ test('en una charla también contestan las voces de fuera del elenco que se nomb
   await pedir('¿qué opinan de Miku?', 'Saori: Canta lindo.\nMiku: ¡Gracias!');
   assert.equal(entrada.responden, undefined);
   assert.deepEqual(dichas, [['Saori', undefined], ['Hatsune Miku', 'miku']]);
+  for (const n of ['Ladybug', 'Marinette']) {
+    await pedir(`${n}, ¿nos salvas?`, `${n}: ¡Claro!`);
+    assert.deepEqual(entrada.responden, ['Ladybug']);
+    assert.deepEqual(dichas, [['Ladybug', 'ladybug']]);
+  }
   PClub.cambiarModo(g, 'grupo');
   await pedir('Saori, ¿vas con Teto?', 'Saori: Sí.\nTeto: Con baguettes.\nVanny: Bah.');
   assert.deepEqual(entrada.principales, ['Saori', 'Kasane Teto']);
