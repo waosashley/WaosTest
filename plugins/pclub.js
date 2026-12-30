@@ -7,7 +7,7 @@ const AYUDA = [
   '*!pclub <mensaje>* — habla con el elenco o pregunta por la serie',
   '*!pclub saori <mensaje>* — te contesta solo ese personaje; también con dos: *!pclub vanny y misi <mensaje>*',
   'Si nombras a otra voz del bot (Miku, Teto, Gru, Mita...), también se mete en la charla.',
-  '*!pclub modo solo* — en tus charlas contesta solo a quien le hablas',
+  '*!pclub modo solo* — en el grupo contesta solo el personaje al que le hablan (los modos los ponen los admins)',
   '*!pclub modo grupo* — los demás personajes también se meten',
   '*!pclub modo unificado* — como grupo, pero todos en un solo audio',
   '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz. Si nombras a Miku, Teto u otra voz del bot, también actúa',
@@ -24,9 +24,9 @@ const AYUDA = [
 ].join('\n');
 
 const MODOS = {
-  solo: '👤 Tu modo: *solo*. Contesta únicamente el personaje al que le hables.',
-  grupo: '👥 Tu modo: *grupo*. Los demás personajes pueden meterse en tus charlas.',
-  unificado: '🎧 Tu modo: *unificado*. Los demás también se meten, y hablan todos en un solo audio.',
+  solo: '👤 Modo del grupo: *solo*. Contesta únicamente el personaje al que le hablen.',
+  grupo: '👥 Modo del grupo: *grupo*. Los demás personajes pueden meterse en las charlas.',
+  unificado: '🎧 Modo del grupo: *unificado*. Los demás también se meten, y hablan todos en un solo audio.',
 };
 
 function elenco(groupJid) {
@@ -89,12 +89,13 @@ module.exports = {
       PClub.cambiarLimite(groupJid, n);
       return responder(n ? `📏 Listo: cada respuesta de The P-Club tendrá como máximo *${n}* palabras en este grupo, y lo mismo los textos de !saori, !vanny y las demás voces del elenco. Las escenas no cambian, y a la dueña y los owners no les afecta.` : '✅ Límite quitado: vuelven a contestar como siempre.');
     }
-    // Cada persona elige cómo son sus charlas, así que puede cambiarlo cualquiera
+    // Vale para todo el grupo: verlo puede cualquiera, cambiarlo solo los admins
     const modo = sub.match(/^(?:modo(?: (solo|grupo|unificado))?|(solo|grupo|unificado))$/);
     if (modo) {
       const elegido = modo[1] || modo[2];
-      if (elegido) PClub.cambiarModo(groupJid, senderJid, elegido);
-      const actual = PClub.modoDe(groupJid, senderJid);
+      if (elegido && !isAdmin && !siempre) return responder('❌ Solo los admins pueden cambiar el modo de The P-Club en el grupo.');
+      if (elegido) PClub.cambiarModo(groupJid, elegido);
+      const actual = PClub.modoDe(groupJid);
       const sinAudio = actual === 'unificado' && !siempre && !PClub.conAudio(groupJid) ? '\n⚠️ El audio está apagado en este grupo, así que de momento contestan por escrito.' : '';
       return responder(`${MODOS[actual]}${sinAudio}\n\nCámbialo con ${PClub.MODOS.filter(m => m !== actual).map(m => `*!pclub modo ${m}*`).join(' o ')}`);
     }

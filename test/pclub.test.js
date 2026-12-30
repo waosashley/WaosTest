@@ -42,6 +42,7 @@ test('empieza apagada y solo un owner la activa', async t => {
 
 test('recuerda la conversación por grupo, sigue las citas y se puede reiniciar', async () => {
   PClub.cambiarActivo(grupo, true);
+  PClub.cambiarModo(grupo, 'solo');
   const textos = [];
   const entradas = [];
   const ia = async (sistema, entrada) => {
@@ -87,6 +88,7 @@ test('la espera es por persona', () => {
 test('en modo audio manda una nota de voz por personaje y escribe lo que no tiene voz', async () => {
   const g = 'audio@g.us';
   PClub.cambiarActivo(g, true);
+  PClub.cambiarModo(g, 'solo');
   PClub.cambiarAudio(g, true);
   for (const { voz } of Object.values(PClub.VOCES)) assert.match(voz, /^[0-9a-f]{32}$/);
   const enviados = [];
@@ -187,6 +189,7 @@ test('distingue a quién se le habla de quién es el tema', () => {
 test('solo contesta a quien se le habla, y las escenas no se filtran', async () => {
   const g = 'quien@g.us';
   PClub.cambiarActivo(g, true);
+  PClub.cambiarModo(g, 'solo');
   const textos = [];
   let entrada;
   let salida = 'Saori: Me cae bien.\nVanny: ¡Mentira!\nSaori: Bueno, casi.';
@@ -268,6 +271,7 @@ test('pide evitar los chistes gastados, salvo que se pregunte por ellos', () => 
 test('al responder a un mensaje del elenco sigue hablando quien lo dijo', async () => {
   const g = 'citas@g.us';
   PClub.cambiarActivo(g, true);
+  PClub.cambiarModo(g, 'solo');
   PClub.cambiarAudio(g, true);
   let n = 0;
   let entrada;
@@ -316,7 +320,7 @@ test('cada día a las 3:00 de Bogotá olvida todos los grupos, sin perder quién
     ia: async (_, e) => { entrada = JSON.parse(e); return 'Misi: Sí.'; }, reply: async () => ({ key: { id } }),
   });
   PClub.reinicioDiario(hora('2030-01-10T12:00'));
-  for (const g of ['r1@g.us', 'r2@g.us']) { PClub.cambiarActivo(g, true); await pedir(g, 'hola', `${g}-a`); }
+  for (const g of ['r1@g.us', 'r2@g.us']) { PClub.cambiarActivo(g, true); PClub.cambiarModo(g, 'solo'); await pedir(g, 'hola', `${g}-a`); }
 
   assert.equal(PClub.reinicioDiario(hora('2030-01-11T02:59')), false);
   await pedir('r1@g.us', 'hola', 'r-b');
@@ -333,12 +337,13 @@ test('cada día a las 3:00 de Bogotá olvida todos los grupos, sin perder quién
   assert.equal(PClub.reinicioDiario(hora('2030-01-14T10:00')), true); // estuvo apagado varios días
 });
 
-test('cada persona elige si los demás personajes se meten en su charla', async () => {
+test('los admins eligen para todo el grupo si los demás personajes se meten en la charla', async () => {
   const plugin = require('../plugins/pclub');
   const g = 'modos@g.us';
   PClub.cambiarActivo(g, true);
+  PClub.cambiarModo(g, 'solo');
   const textos = [];
-  const comando = (args, senderJid) => plugin.run({ sock, groupJid: g, senderJid, args: args.split(' '), reply: async m => { textos.push(m.text); } });
+  const comando = (args, senderJid) => plugin.run({ sock, groupJid: g, senderJid, isAdmin: senderJid === ana, args: args.split(' '), reply: async m => { textos.push(m.text); } });
   let entrada;
   const pedir = async (senderJid, texto) => {
     let salida;
@@ -352,18 +357,22 @@ test('cada persona elige si los demás personajes se meten en su charla', async 
   assert.doesNotMatch(await pedir(ana, 'Vanny hola'), /Misi:/);
   assert.deepEqual([entrada.responden, entrada.charla], [['Vanny'], undefined]);
 
+  await comando('modo grupo', eva);
+  assert.match(textos.at(-1), /Solo los admins/);
+  assert.equal(PClub.modoDe(g), 'solo');
   await comando('modo grupo', ana);
   assert.match(textos.at(-1), /grupo/);
   assert.match(await pedir(ana, 'Vanny hola'), /\*Misi:\*/);
   assert.deepEqual([entrada.responden, entrada.charla, entrada.principales], [undefined, 'grupo', ['Vanny']]);
-  assert.doesNotMatch(await pedir(eva, 'Vanny hola'), /Misi:/);
+  assert.match(await pedir(eva, 'Vanny hola'), /\*Misi:\*/, 'vale también para los demás');
+  assert.equal(PClub.modoDe('otro@g.us'), 'unificado');
 
   PClub.olvidar(g);
-  assert.equal(PClub.modoDe(g, ana), 'grupo');
-  await comando('modo', ana);
-  assert.match(textos.at(-1), /Tu modo: \*grupo/);
+  assert.equal(PClub.modoDe(g), 'grupo');
+  await comando('modo', eva);
+  assert.match(textos.at(-1), /Modo del grupo: \*grupo/);
   await comando('solo', ana);
-  assert.equal(PClub.modoDe(g, ana), 'solo');
+  assert.equal(PClub.modoDe(g), 'solo');
   await comando('modo unificado', ana);
   assert.match(textos.at(-1), /unificado[^]*audio está apagado/);
 });
@@ -376,7 +385,7 @@ test('el modo unificado contesta en un solo audio', async () => {
 
   const g = 'unida@g.us';
   PClub.cambiarActivo(g, true);
-  PClub.cambiarModo(g, '1@s.whatsapp.net', 'unificado');
+  PClub.cambiarModo(g, 'unificado');
   let entrada;
   const pedir = async () => {
     const enviados = [];
@@ -413,6 +422,7 @@ test('la dueña y los owners siempre lo usan y con audio, aunque esté apagado e
     reply: async m => { enviados.push(m.text || String(m.audio)); return { key: { id: `siempre${enviados.length}` } }; },
   };
   const owner = { ...ctx, senderJid: '7@lid', senderPn: '77@s.whatsapp.net' };
+  PClub.cambiarModo(g, 'solo');
   await PClub.responder(owner);
   await PClub.responderCita(owner);
   assert.deepEqual(enviados, ['¡Mango!', '¡Mango!']);
@@ -509,6 +519,7 @@ test('en las escenas entran las voces de fuera del elenco que nombre la idea', a
   assert.deepEqual(entrada.invitadas.map(v => v.nombre).sort(), ['Hatsune Miku', 'Kasane Teto']);
   assert.match(textos.at(-1), /\*Hatsune Miku:\* ¡A cantar!/, 'también por escrito');
   PClub.cambiarAudio(g, true);
+  PClub.cambiarModo(g, 'solo');
   await pedir('Miku y Teto cantan con Saori', true, guion);
   assert.deepEqual(dichas.map(r => [r.personaje, r.invitada?.name]), [['Hatsune Miku', 'miku'], ['Saori', undefined], ['Kasane Teto', 'teto']]);
   // Al responder a la escena solo sigue el elenco
@@ -553,6 +564,7 @@ test('en una charla también contestan las voces de fuera del elenco que se nomb
   for (const c of ['miku', 'teto', 'gru', 'minion', 'mita', 'cappie', 'sayori', 'monika', 'natsuki', 'yuri', 'loquendo']) assert.ok(require(`../plugins/${c}`).contexto, c);
   const g = 'charla-fuera@g.us', dichas = [];
   PClub.cambiarAudio(g, true);
+  PClub.cambiarModo(g, 'solo');
   let entrada, ids;
   const pedir = async (texto, salida, cita) => {
     dichas.length = 0; ids = [];
@@ -583,7 +595,7 @@ test('en una charla también contestan las voces de fuera del elenco que se nomb
   await pedir('¿qué opinan de Miku?', 'Saori: Canta lindo.\nMiku: ¡Gracias!');
   assert.equal(entrada.responden, undefined);
   assert.deepEqual(dichas, [['Saori', undefined], ['Hatsune Miku', 'miku']]);
-  PClub.cambiarModo(g, '1@s.whatsapp.net', 'grupo');
+  PClub.cambiarModo(g, 'grupo');
   await pedir('Saori, ¿vas con Teto?', 'Saori: Sí.\nTeto: Con baguettes.\nVanny: Bah.');
   assert.deepEqual(entrada.principales, ['Saori', 'Kasane Teto']);
   assert.equal(dichas.length, 3);
@@ -593,7 +605,7 @@ test('quien vino de fuera conserva su voz aunque el siguiente mensaje no lo nomb
   const g = 'sigue-fuera@g.us', yo = '1@s.whatsapp.net';
   const mezclados = [], enviados = [];
   PClub.cambiarAudio(g, true);
-  PClub.cambiarModo(g, yo, 'unificado');
+  PClub.cambiarModo(g, 'unificado');
   const pedir = (texto, salida) => PClub.responder({
     sock, groupJid: g, senderJid: yo, texto, ia: async () => salida,
     sintetizar: async r => { mezclados.push([r.personaje, r.invitada?.name]); return null; },
@@ -602,7 +614,7 @@ test('quien vino de fuera conserva su voz aunque el siguiente mensaje no lo nomb
   await pedir('Oye gru, ¿trajiste a los minions?', 'Gru: [feliz] Claro.\nMinions: [feliz] ¡Banana!\nCappie: [feliz] ¡Qué lindos!\nNatacha: [normal] Ya.');
   assert.deepEqual(mezclados, [['Gru', 'gru'], ['Minions', 'minion'], ['Cappie', 'cappie'], ['Natacha', undefined]]);
   // También con una nota de voz por personaje
-  PClub.cambiarModo(g, yo, 'grupo');
+  PClub.cambiarModo(g, 'grupo');
   mezclados.length = 0;
   await pedir('Oye gru', 'Gru: Claro.\nCappie: ¡Qué lindos!');
   assert.deepEqual(mezclados, [['Gru', 'gru'], ['Cappie', 'cappie']]);
