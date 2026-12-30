@@ -122,7 +122,6 @@ module.exports = {
     if (!sirve) return responder('🕸️ Responde a un audio o video con *!jam2 <voz>*.');
     if (!ff.FFMPEG) return responder('❌ ffmpeg no está instalado en el servidor.');
     if (enCurso >= A_LA_VEZ) return responder(`⏳ Ya hay ${A_LA_VEZ} covers en marcha. Espera a que termine alguno.`);
-    enCurso++;
 
     const resto = [...args];
     let tono = resto.length > 1 && /^[+-]\d{1,2}$/.test(resto.at(-1)) ? Number(resto.pop()) : 0;
@@ -130,6 +129,7 @@ module.exports = {
     const canta = resto.length > 1 && /^(mujer|hombre)$/i.test(resto.at(-1)) ? resto.pop().toLowerCase() : null; // quién canta la original
     const nombre = resto.join(' ');
     const esNota = citado.media.ptt;
+    enCurso++; // pegado al try: cualquier salida posterior libera el turno
     try {
       const usuario = await Cliente.estadoSesion();
       const usaWeb = Cliente.planCubre(usuario);

@@ -125,7 +125,7 @@ test('!jam list enseña cada voz fija una vez, separadas por grupo', async () =>
   const [club, otros] = texto.split('Otros personajes');
   assert.equal((texto.match(/^• /gm) || []).length, Jam.fijas().length);
   for (const n of ['saori', 'luis miguela', 'pena', 'adefesia']) assert.ok(club.includes(`*!jam ${n}*`), n);
-  for (const n of ['calamardo', 'goku', 'gru']) assert.ok(otros.includes(`*!jam ${n}*`), n);
+  for (const n of ['calamardo', 'goku', 'gru', 'ladybug']) assert.ok(otros.includes(`*!jam ${n}*`), n);
   assert.equal((await escribir('voces')).textos[0], texto);
 });
 
@@ -149,5 +149,18 @@ test('perdona errores de dedo en nombres largos, y explica si el buscador falla'
   for (const n of ['luis miguel', 'sayori', 'monika']) assert.equal(await Jam.elegirVoz(n), null, n);
   const antes = global.fetch;
   global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
-  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, ladybug, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
+});
+
+test('!jam2: un tono fuera de rango no deja el turno ocupado', async () => {
+  const Cliente = require('../lib/jamweb/cliente');
+  const antes = Cliente.haySesion;
+  Cliente.haySesion = () => true;
+  try {
+    const jam2 = require('../plugins/jam2'), textos = [];
+    const msg = { message: { extendedTextMessage: { contextInfo: { quotedMessage: { audioMessage: {} } } } } };
+    for (let i = 0; i < 4; i++) await jam2.run({ sock: { sendMessage: async (j, c) => textos.push(c.text) }, msg, groupJid: GRUPO, senderJid: DUENA, senderPn: DUENA, args: ['ladybug', '+50'], reply: async c => textos.push(c.text) });
+    assert.equal(textos.length, 4);
+    for (const t of textos) assert.match(t, /de -24 a \+24/);
+  } finally { Cliente.haySesion = antes; }
 });
