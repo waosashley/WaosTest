@@ -1,10 +1,9 @@
-// !buscarmanga — busca en ManhwaWeb, InManga y YupManga (todas en español):
-//   1) !buscarmanga <texto>  → menú interactivo con los títulos de las 3 fuentes
-//   2) al elegir título      → mensaje "¿Qué capítulo quieres descargar?"
-//   3) el usuario RESPONDE ese mensaje citándolo con el nº del capítulo → llega el PDF
-// YupManga descarga igual que las demás (flujo con token/cookies como la
-// extensión oficial de Mihon; el desafío anti-bot lo resuelve chrome headless).
-// También funciona escribiendo !mangacaps <id> y !mangapdf <slug> directamente.
+// !buscarmanga — busca en ManhwaWeb, InManga, YupManga y las webs de Suwayomi (todas en español):
+//   1) !buscarmanga <texto>  → menú con los títulos; el mismo título de varias webs sale una vez
+//   2) al elegir título      → mensaje "¿Qué capítulo quieres descargar?" (!mangacaps <id>)
+//   3) el usuario RESPONDE ese mensaje citándolo con el número (5, 5.2) o un rango (5-8) → llega el PDF
+//   4) bajo el PDF, un botón para el capítulo siguiente (!mangapdf <id> <número>)
+// Si una web falla o no tiene el capítulo, se prueba con las otras que tienen el título.
 const fs = require('fs');
 const path = require('path');
 const { randomUUID } = require('crypto');
@@ -13,16 +12,50 @@ const U = require('../lib/utils');
 const { sendMenu } = require('./menu');
 
 const TTL_CACHE = 10 * 60 * 1000;
-const TTL_PENDIENTE = 15 * 60 * 1000;   // tiempo para responder con el número de capítulo
+const TTL_INCOMPLETA = 60 * 1000;            // búsqueda en la que alguna fuente no respondió
+const TTL_PENDIENTE = 6 * 60 * 60 * 1000;    // tiempo para responder al listado
 const MAX_LISTAS = 40;
+const POR_PAGINA = 29;                       // más la fila de «Más resultados»: 30
+const MAX_RANGO = 5;                         // capítulos por petición
+const MAX_WEBS = 4;                          // webs que se consultan de un mismo título
+const LIMITE_DETALLE = 20 * 1000;
+const MAX_DESCARGAS = 2;                     // a la vez, entre todos los chats
+const MAX_COLA = 10;
+const LIMITE_CAPITULO = 10 * 60 * 1000;      // YupManga va despacio a propósito
+const AVISO_LENTO = 60 * 1000;               // si tarda más, se dice que sigue en ello
+const PREGUNTA = '¿Qué capítulo quieres descargar?';
 
-// cachés
-const busquedas = new Map();   // query -> resultados
-const detalles = new Map();    // id -> detalle
-// pendientes de respuesta: clave `${groupJid}:${senderJid}` -> { idManga, midMensaje, ts }
-const pendientes = new Map();
+const busquedas = new Map();   // consulta -> { ts, res }
+const detalles = new Map();    // id -> { ts, d }
+const alternativas = new Map(); // id principal -> ids del mismo título en cada web
+const pendientes = new Map();  // `${groupJid}:${id del listado}` -> { idManga, senderJid, ts }
 
 const recortar = (t, max) => (t.length > max ? t.slice(0, max - 1) + '…' : t);
+// Una descarga puede durar más que la conexión: tras una reconexión se responde por la nueva
+let socketActual = () => null;
+function duradero(ctx) {
+  const principal = ctx.sock === socketActual();
+  const sock = () => (principal && socketActual()) || ctx.sock;
+  const enviar = async contenido => {
+    for (let i = 0; ; i++) {
+      try { return await sock().sendMessage(ctx.groupJid, contenido, { quoted: ctx.msg }); }
+      catch (e) {
+        if (i >= REINTENTOS.length) throw e;
+        await U.sleep(REINTENTOS[i]);
+      }
+    }
+  };
+  return { ...ctx, sockVivo: sock, reply: enviar };
+}
+const REINTENTOS = [3000, 10000, 20000];
+
+const corto = e => String(e?.message || e).slice(0, 140);
+
+function guardar(mapa, clave, valor, max = MAX_LISTAS) {
+  mapa.delete(clave);
+  mapa.set(clave, valor);
+  if (mapa.size > max) mapa.delete(mapa.keys().next().value);
+}
 
 function secciones(titulo, filas) {
   const out = [];
@@ -33,36 +66,44 @@ function secciones(titulo, filas) {
 }
 
 async function buscarCache(query) {
-  const c = busquedas.get(query);
-  if (c && Date.now() - c.ts < TTL_CACHE) return c.res;
-  const res = await M.buscarTodas(query);
-  busquedas.set(query, { ts: Date.now(), res });
-  if (busquedas.size > MAX_LISTAS) busquedas.delete(busquedas.keys().next().value);
+  const clave = query.toLowerCase();
+  const c = busquedas.get(clave);
+  if (c && Date.now() - c.ts < (c.res.fallidas ? TTL_INCOMPLETA : TTL_CACHE)) return c.res;
+  const crudos = await M.buscarTodas(query);
+  const res = M.agrupar(crudos)
+    .sort((a, b) => a.puntuacion - b.puntuacion || b.fuentes.length - a.fuentes.length || b.caps - a.caps);
+  res.fallidas = crudos.fallidas;
+  guardar(busquedas, clave, { ts: Date.now(), res });
   return res;
 }
 
 async function detalleCache(id) {
   const c = detalles.get(id);
   if (c && Date.now() - c.ts < TTL_CACHE) return c.d;
-  const d = await M.detalle(id);
-  detalles.set(id, { ts: Date.now(), d });
-  if (detalles.size > MAX_LISTAS) detalles.delete(detalles.keys().next().value);
+  const d = await M.conLimite(M.detalle(id), LIMITE_DETALLE, 'La web');
+  if (d.caps.length) guardar(detalles, id, { ts: Date.now(), d }, 200);
   return d;
 }
 
-function pendienteVigente(clave, mid) {
-  const p = pendientes.get(clave);
-  if (!p || Date.now() - p.ts > TTL_PENDIENTE) { pendientes.delete(clave); return null; }
-  // si citan otro mensaje (no el listado de este manga), no lo tomamos
-  if (mid && p.midMensaje && p.midMensaje !== mid) return null;
-  return p;
+/** El título en cada web que lo tiene: primero la preferida entre las que están (casi) completas. */
+async function detallesDe(id) {
+  const ids = (alternativas.get(id) || [id]).slice(0, MAX_WEBS);
+  const r = await Promise.allSettled(ids.map(detalleCache));
+  const vivos = r.filter(x => x.status === 'fulfilled').map(x => x.value);
+  if (!vivos.length) throw r[0].reason;
+  const conCaps = vivos.filter(d => d.caps.length);
+  const maximo = Math.max(0, ...conCaps.map(d => d.caps.length));
+  const completa = d => d.caps.length >= maximo * 0.9;
+  return [...conCaps.filter(completa), ...conCaps.filter(d => !completa(d)).sort((a, b) => b.caps.length - a.caps.length)];
 }
 
 const SELLO = { ManhwaWeb: 'MW', InManga: 'IM', YupManga: 'YM' };
 
 function filaDescripcion(m) {
-  let d = `${SELLO[m.fuente] || m.fuente} · ${m.caps} caps`;
-  if (m.enlace) d = `${SELLO.YupManga} · lee online`;   // aún sin capítulos listados
+  const otras = new Set(m.fuentes.map(f => f.fuente)).size - 1;
+  let d = SELLO[m.fuente] || m.fuente;
+  if (otras) d += ` +${otras} web${otras > 1 ? 's' : ''}`;
+  if (m.caps) d += ` · ${m.caps} caps`;
   if (m.estado) d += ` · ${m.estado}`;
   if (m.rating) d += ` · ⭐${Number(m.rating).toFixed(1)}`;
   if (m.adulto) d += ' · 🔞';
@@ -70,47 +111,83 @@ function filaDescripcion(m) {
 }
 
 // el nombre viaja en el id para las fuentes que no lo repiten en su detalle
-function idMenu(m) {
-  return m.id.includes(':') ? `${m.id}:${encodeURIComponent(m.nombre)}` : m.id;
+const idMenu = m => (m.id.includes(':') ? `${m.id}:${encodeURIComponent(m.nombre)}` : m.id);
+
+/** "5", "5.2", "5,2", "cap 5", "capítulo 5" o "5-8" → { desde, hasta }; null si no es un capítulo */
+function leerCapitulo(texto) {
+  const limpio = String(texto || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/,/g, '.');
+  const m = limpio.match(/^(?:cap(?:itulo)?s?\.?)?\s*(\d+(?:\.\d+)?)(?:\s*(?:-|–|a|al)\s*(\d+(?:\.\d+)?))?$/);
+  if (!m) return null;
+  const a = Number(m[1]), b = m[2] === undefined ? a : Number(m[2]);
+  return { desde: Math.min(a, b), hasta: Math.max(a, b) };
 }
 
-// ══════════════ 1) COMANDO PRINCIPAL: menú de títulos ══════════════
+// ══════════════ cola de descargas: pocas a la vez y una por persona ══════════════
+const ocupados = new Set();
+const cola = [];
+let activas = 0;
+
+function despachar() {
+  while (activas < MAX_DESCARGAS && cola.length) {
+    const { tarea, fin } = cola.shift();
+    activas++;
+    Promise.resolve().then(tarea).catch(e => console.error('[MANGAPDF]', e.message))
+      .finally(() => { activas--; fin(); despachar(); });
+  }
+}
+
+/** Encola la descarga y vuelve enseguida: el chat se atiende en orden y no puede esperar minutos. */
+async function encolar(ctx, trabajo) {
+  const { senderJid, reply } = ctx;
+  const tarea = () => trabajo(duradero(ctx));
+  if (ocupados.has(senderJid)) return reply({ text: '⏳ Ya tienes una descarga en curso. Espera a que termine.' });
+  if (cola.length >= MAX_COLA) return reply({ text: '⏳ Hay muchas descargas en cola. Prueba en unos minutos.' });
+  ocupados.add(senderJid);
+  const espera = activas >= MAX_DESCARGAS;
+  cola.push({ tarea, fin: () => ocupados.delete(senderJid) });
+  despachar();
+  await reply({ text: espera ? `🕒 En cola (puesto ${cola.length}). Te lo mando en cuanto toque.` : '📥 Descargando…' });
+}
+
 module.exports = [
+// ══════════════ 1) COMANDO PRINCIPAL: menú de títulos ══════════════
 {
   name: 'buscarmanga',
   aliases: ['mangabusc', 'buscarmanhwa'],
   public: true,
   run: async ({ args, reply, sock, groupJid }) => {
-    const texto = args.join(' ').trim();
-    const pagMatch = texto.match(/^(.*?)\s*\|pag\s+(\d+)$/i);
-    const query = (pagMatch ? pagMatch[1] : texto).trim();
-    const pagina = pagMatch ? Number(pagMatch[2]) : 0;
-    if (!query) return reply({ text: 'Uso: *!buscarmanga <texto>*\nEj: `!buscarmanga solo leveling`' });
+    const [, query, num] = args.join(' ').trim().match(/^(.*?)(?:\s*\|\s*pag\s+(\d{1,3}))?$/i);
+    const pagina = Math.max(1, Number(num) || 1);
+    if (!query) return reply({ text: U.aPrefijo('Uso: *!buscarmanga <texto>*\nEj.: !buscarmanga solo leveling') });
     try {
-      await reply({ text: `🔎 Buscando *${query}* en ManhwaWeb, InManga y YupManga…` });
+      await reply({ text: `🔎 Buscando *${query}*…` });
       const res = await buscarCache(query);
-      if (!res.length) return reply({ text: `🤷 Sin resultados para *${query}* en ninguna fuente.` });
+      const aviso = res.fallidas ? '\n⚠️ Alguna web no respondió; puede haber más resultados en un rato.' : '';
+      if (!res.length) return reply({ text: `🤷 Sin resultados para *${query}*.${aviso}` });
 
-      const desde = pagina * 30;
-      const paginaRes = res.slice(desde, desde + 30);
-      if (!paginaRes.length) return reply({ text: `🤷 Ya no hay más resultados para *${query}*.` });
+      const desde = (pagina - 1) * POR_PAGINA;
+      const lista = res.slice(desde, desde + POR_PAGINA);
+      if (!lista.length) return reply({ text: `🤷 Ya no hay más resultados para *${query}*.` });
 
-      const filas = paginaRes.map(m => ({
-        title: recortar(m.nombre, 30),
-        description: recortar(filaDescripcion(m), 60),
-        id: `!mangacaps ${idMenu(m)}`,
-      }));
+      const filas = lista.map(m => {
+        const id = idMenu(m);
+        guardar(alternativas, id, m.fuentes.map(idMenu), 2000);
+        return { title: recortar(m.nombre, 30), description: recortar(filaDescripcion(m), 60), id: `!mangacaps ${id}` };
+      });
+      const hayMas = res.length > desde + POR_PAGINA;
+      const siguiente = `!buscarmanga ${query} |pag ${pagina + 1}`;
+      if (hayMas) filas.push({ title: '▶️ Más resultados', description: `Página ${pagina + 1}`, id: siguiente });
 
       await sendMenu({
         sock, groupJid,
-        body: `📖 Resultados de *${query}* (${paginaRes.length} de ${res.length}). Toca un título para sus capítulos.` +
-          (res.length > 30 ? `\n▶️ Más resultados: \`${query} |pag ${pagina + 1}\`` : ''),
-        buttonTitle: '📚 Ver capítulos',
+        body: `📖 Resultados de *${query}* (${desde + 1}-${desde + lista.length} de ${res.length}). Toca un título para sus capítulos.` +
+          (hayMas ? `\n▶️ Más resultados: ${siguiente}` : '') + aviso,
+        buttonTitle: '📚 Ver títulos',
         sections: secciones('Títulos', filas),
       });
     } catch (e) {
       console.error('[BUSCARMANGA]', e.message);
-      return reply({ text: `❌ Falló la búsqueda: ${String(e.message || e).slice(0, 150)}` });
+      return reply({ text: `❌ Falló la búsqueda: ${corto(e)}` });
     }
   },
 },
@@ -119,129 +196,201 @@ module.exports = [
 {
   name: 'mangacaps',
   public: true,
-  run: async ({ sock, msg, groupJid, senderJid, args, reply }) => {
+  run: async ({ groupJid, senderJid, args, reply }) => {
     const id = args.join(' ').trim();
-    if (!id) return reply({ text: '⚠️ Usa primero *!buscarmanga <texto>* y elige un título.' });
+    if (!id) return reply({ text: U.aPrefijo('⚠️ Usa primero *!buscarmanga <texto>* y elige un título.') });
     try {
-      const d = await detalleCache(id);
-      if (d.enlace && !d.caps.length) {
-        return reply({ text: `🌐 *${d.nombre}* está en *${d.fuente}*, cuya web no permite descargar PDF.\nLéelo online aquí:\n${d.enlace}` });
-      }
-      if (!d.caps.length) return reply({ text: '⚠️ Ese título no tiene capítulos publicados.' });
+      const [d] = await detallesDe(id);
+      if (!d) return reply({ text: '⚠️ Ese título no tiene capítulos publicados.' });
 
       const numeros = d.caps.map(c => c.numero);
-      const listaNumeros = numeros.slice(0, 25).map(String).join(', ');
-      const sufijo = numeros.length > 25 ? `, … (${numeros.length} en total)` : '';
-
+      const total = numeros.length;
       const enviado = await reply({
         text:
 `📕 *${d.nombre}* (${d.fuente})
 
-❓ *¿Qué capítulo quieres descargar?*
+❓ *${PREGUNTA}*
 
-📅 Capítulos disponibles: *${numeros.length}*
-🔢 Números: ${listaNumeros}${sufijo}
+📅 Capítulos disponibles: *${total}*${total > 1 ? ` (del ${numeros[total - 1]} al ${numeros[0]})` : ''}
+🔢 ${total > 25 ? 'Últimos' : 'Números'}: ${numeros.slice(0, 25).join(', ')}${total > 25 ? '…' : ''}
 
-✍️ *Responde a este mensaje* escribiendo el número del capítulo (ej: \`5\` o \`5.2\`).
+✍️ *Responde a este mensaje* con el número (ej.: 5 o 5.2) o un rango de hasta ${MAX_RANGO} (ej.: 5-8).
 🚫 Escribe \`cancelar\` para salir.`,
       });
-
-      const clave = `${groupJid}:${senderJid}`;
-      pendientes.set(clave, {
-        idManga: id,
-        midMensaje: enviado?.key?.id || null,
-        ts: Date.now(),
-      });
-      if (pendientes.size > MAX_LISTAS) pendientes.delete(pendientes.keys().next().value);
+      const mid = enviado?.key?.id;
+      if (mid) guardar(pendientes, `${groupJid}:${mid}`, { idManga: id, senderJid, ts: Date.now() }, 200);
     } catch (e) {
       console.error('[MANGACAPS]', e.message);
-      return reply({ text: `❌ No pude listar capítulos: ${String(e.message || e).slice(0, 140)}` });
+      return reply({ text: `❌ No pude listar capítulos: ${corto(e)}` });
     }
   },
 },
 
-// ══════════════ 3) HANDLER PASIVO: respuesta citada con el nº de capítulo ══════════════
+// ══════════════ 3) PDF: respuesta citada al listado, o !mangapdf <id> <número> (botón «siguiente») ══════════════
 {
-  name: 'mangacheck',
+  name: 'mangapdf',
+  aliases: ['mangacheck'],
+  public: true,
   silencioso: true,   // sin reacciones ⏳/✅ (es una conversación)
+  // Solo cuenta si se CITA el listado: un número suelto puede ser de un juego u otra charla
   checkAnswer: async (sock, groupJid, senderJid, msg, text) => {
-    const clave = `${groupJid}:${senderJid}`;
-
-    // Solo procesamos: mensajes que CITAN nuestro listado, o bien un número suelto
-    // cuando hay un pendiente reciente del mismo usuario.
-    const ctxInfo = msg.message?.extendedTextMessage?.contextInfo;
-    const citadoId = ctxInfo?.stanzaId || null;
-    const p = pendienteVigente(clave, citadoId);
-    if (!p) return false;
-
-    const limpio = (text || '').trim().toLowerCase();
-    if (!limpio) return false;
-
+    const m = msg.message?.ephemeralMessage?.message || msg.message;
+    const citado = m?.extendedTextMessage?.contextInfo?.stanzaId;
+    if (!citado) return false;
+    const clave = `${groupJid}:${citado}`;
+    const p = pendientes.get(clave);
     const ctx = { sock, msg, groupJid, senderJid, reply: c => sock.sendMessage(groupJid, c, { quoted: msg }) };
-
-    if (['cancelar', 'cancels', 'salir'].includes(limpio)) {
+    if (!p || Date.now() - p.ts > TTL_PENDIENTE) {
+      pendientes.delete(clave);
+      // Un listado viejo, o de antes de reiniciar el bot: se reconoce por su texto
+      const q = m.extendedTextMessage.contextInfo.quotedMessage;
+      const textoCitado = q?.extendedTextMessage?.text || q?.conversation || '';
+      if (!p && !textoCitado.includes(PREGUNTA)) return false;
+      if (!leerCapitulo(text)) return false;
+      await ctx.reply({ text: U.aPrefijo('⌛ Ese listado ya caducó. Vuelve a buscarlo con *!buscarmanga <texto>*.') });
+      return true;
+    }
+    if (p.senderJid !== senderJid) {
+      if (!leerCapitulo(text)) return false;
+      await ctx.reply({ text: U.aPrefijo('🙋 Ese listado lo pidió otra persona. Abre el tuyo con *!buscarmanga <texto>*.') });
+      return true;
+    }
+    if (['cancelar', 'salir'].includes((text || '').trim().toLowerCase())) {
       pendientes.delete(clave);
       await ctx.reply({ text: '🚫 Cancelado.' });
       return true;
     }
-
-    // acepta "5", "5.2", "cap 5", "capitulo 5.2"
-    const mNum = limpio.match(/^(?:cap(?:itulo)?)?\s*(\d+(?:\.\d+)?)$/);
-    if (!mNum) return false; // no es un número: dejamos pasar el texto como mensaje normal
-
-    const d = await detalleCache(p.idManga).catch(() => null);
-    if (!d) { pendientes.delete(clave); return false; }
-
-    const objetivo = Number(mNum[1]);
-    const capObj = d.caps.find(c => Number(c.numero) === objetivo);
-    pendientes.delete(clave);
-    if (!capObj) {
-      const cerquita = d.caps.map(c => c.numero).filter(n => Math.abs(n - objetivo) <= 2).slice(0, 8);
-      await ctx.reply({ text: `🤔 No encuentro el capítulo *${objetivo}*.` + (cerquita.length ? `\n¿Quizás: ${cerquita.join(', ')}?` : '') });
+    const rango = leerCapitulo(text);
+    if (!rango) {
+      if (!/\d/.test(text || '')) return false;   // charla normal
+      await ctx.reply({ text: '🤔 No entendí el capítulo. Escribe solo el número (5 o 5.2) o un rango (5-8).' });
       return true;
     }
-
-    // delegamos en el mismo flujo de descarga que usa !mangapdf
-    await enviarPdf(ctx, capObj.slug);
+    // el listado sigue valiendo: se puede volver a citar para pedir otro capítulo
+    await pedir(ctx, p.idManga, rango);
     return true;
   },
 
-  // ══════════════ 3b) !mangapdf directo (por si alguien cita/usa el comando) ══════════════
-  run: async ({ args, reply, sock, groupJid, msg }) => {
-    const slug = args.join(' ').trim();
-    if (!slug) return reply({ text: '⚠️ Elige un capítulo desde el menú de *!buscarmanga*.' });
-    return enviarPdf({ reply, sock, groupJid, msg }, slug);
+  run: async ctx => {
+    const { args, reply } = ctx;
+    if (!args.length) return reply({ text: U.aPrefijo('⚠️ Elige un capítulo desde el menú de *!buscarmanga*.') });
+    if (args.length === 1) {
+      return encolar(ctx, async vivo => {
+        try { await mandarPdf(vivo, args[0]); }
+        catch (e) { await fallo(vivo, e); }
+      });
+    }
+    const rango = leerCapitulo(args.slice(1).join(' '));
+    if (!rango) return reply({ text: '⚠️ No entiendo ese número de capítulo.' });
+    return pedir(ctx, args[0], rango);
   },
 },
 ];
+module.exports.preparar = obtener => { socketActual = obtener; };
 
-// ══════════════ descarga + envío del PDF ══════════════
-async function enviarPdf({ reply, sock, groupJid, msg }, slug) {
-  await reply({ text: '📥 Descargando capítulo…' });
+async function fallo({ reply }, e, cap) {
+  console.error('[MANGAPDF]', e.message);
+  await reply({ text: `❌ Falló la descarga${cap === undefined ? '' : ` del capítulo ${cap}`}: ${corto(e)}` });
+}
+
+/** Busca los capítulos pedidos y encola su descarga. */
+async function pedir(ctx, idManga, { desde, hasta }) {
+  let webs;
+  try { webs = await detallesDe(idManga); }
+  catch (e) { return fallo(ctx, e); }
+  const todos = [...new Set(webs.flatMap(d => d.caps.map(c => Number(c.numero))))].sort((a, b) => a - b);
+  const pedidos = todos.filter(n => n >= desde && n <= hasta);
+  if (!pedidos.length) {
+    const cerca = todos.filter(n => n >= desde - 2 && n <= hasta + 2).slice(0, 8);
+    const cual = desde === hasta ? `el capítulo *${desde}*` : `capítulos del *${desde}* al *${hasta}*`;
+    return ctx.reply({ text: `🤔 No encuentro ${cual}.` + (cerca.length ? `\n¿Quizás ${cerca.join(', ')}?` : '') });
+  }
+  const lista = pedidos.slice(0, MAX_RANGO);
+  if (pedidos.length > MAX_RANGO) {
+    await ctx.reply({ text: `ℹ️ Son ${pedidos.length} capítulos; mando los ${MAX_RANGO} primeros (${lista.join(', ')}).` });
+  }
+  return encolar(ctx, async vivo => {
+    let enviados = 0;
+    for (const n of lista) {
+      try { await mandarCapitulo(vivo, webs, n); enviados++; }
+      catch (e) { await fallo(vivo, e, n); }
+    }
+    const ultimo = lista[lista.length - 1];
+    const proximo = todos.find(n => n > ultimo);
+    if (enviados && proximo !== undefined) await botonSiguiente(vivo, idManga, webs[0].nombre, proximo);
+  });
+}
+
+/** Prueba el capítulo en cada web que lo tiene hasta que una lo entregue. */
+async function mandarCapitulo(ctx, webs, numero) {
+  let error;
+  for (const d of webs) {
+    const cap = d.caps.find(c => Number(c.numero) === numero);
+    if (!cap) continue;
+    if (error) await ctx.reply({ text: `🔁 La web anterior falló con el capítulo ${numero}. Pruebo en *${d.fuente}*…` }).catch(() => {});
+    try { return await mandarPdf(ctx, cap.slug, `${d.nombre} — Cap ${numero}`); }
+    catch (e) {
+      if (e.alEnviar) throw e;   // el PDF estaba bien: otra web no lo arregla
+      console.error('[MANGAPDF]', d.fuente, e.message);
+      error = e;
+    }
+  }
+  throw error || new Error('ninguna web lo tiene');
+}
+
+/** Baja un capítulo y manda el PDF. Lanza si no se pudo. */
+async function mandarPdf({ reply }, slug, titulo) {
   const salida = path.join(U.TMP_DIR, `manga_${randomUUID()}.pdf`);
-  let limpieza = null;
+  let limpieza;
+  const lento = setTimeout(() => {
+    reply({ text: `⏳ Sigo con ${titulo ? `*${titulo}*` : 'el capítulo'}; esta web va lenta.` }).catch(() => {});
+  }, AVISO_LENTO);
   try {
-    const r = await M.imagenesCap(slug);
-    const { imgs, nombre, cap, extra } = r;
-    limpieza = typeof r.limpieza === 'function' ? r.limpieza : null;
-    if (!imgs.length) return reply({ text: '⚠️ Ese capítulo no tiene imágenes.' });
+    const bajada = M.imagenesCap(slug);
+    const r = await M.conLimite(bajada, LIMITE_CAPITULO, 'La descarga').catch(e => {
+      bajada.then(x => x.limpieza?.(), () => {});   // si acaba tarde, que no deje temporales
+      throw e;
+    });
+    limpieza = r.limpieza;
+    if (!r.imgs.length) throw new Error('la web no entregó ninguna imagen');
+    const tituloPdf = titulo || `${r.nombre || 'Manga'} — Cap ${r.cap}`;
+    const info = await M.generarPdf(r.imgs, salida, tituloPdf);
+    if (!info.pages) throw new Error('las imágenes ya no están disponibles');
 
-    const tituloPdf = `${nombre} — Cap ${cap}`;
-    const info = await M.generarPdf(imgs, salida, tituloPdf, extra || null);
-
-    if (!info.pages) return reply({ text: '⚠️ Las imágenes de ese capítulo ya no están disponibles en la web. Prueba con otro.' });
+    const faltan = info.errores + Math.max(0, (r.total || 0) - r.imgs.length);
     const pdf = await fs.promises.readFile(salida);
-    await sock.sendMessage(groupJid, {
+    clearTimeout(lento);
+    await reply({
       document: pdf,
       mimetype: 'application/pdf',
-      fileName: `${tituloPdf.replace(/[^\w\s—.-]/g, '_').slice(0, 60)}.pdf`,
-      caption: `📗 *${tituloPdf}*\n${info.pages} páginas${info.errores ? ` · ${info.errores} imágenes sin cargar` : ''}`,
-    }, { quoted: msg });
-  } catch (e) {
-    console.error('[MANGAPDF]', e.message);
-    return reply({ text: `❌ Falló la descarga: ${String(e.message || e).slice(0, 140)}` });
+      fileName: `${tituloPdf.replace(/[^\p{L}\p{N}\s—.-]/gu, '_').slice(0, 90)}.pdf`,
+      caption: `📗 *${tituloPdf}*\n${info.pages} páginas${faltan ? `\n⚠️ Incompleto: faltan ${faltan} imágenes que la web no entregó` : ''}`,
+    }).catch(e => { throw Object.assign(e, { alEnviar: true }); });
   } finally {
-    if (limpieza) try { limpieza(); } catch (_) {}
+    clearTimeout(lento);
+    try { limpieza?.(); } catch (_) {}
     fs.rmSync(salida, { force: true });
+  }
+}
+
+async function botonSiguiente({ sockVivo, groupJid, reply }, idManga, nombre, numero) {
+  try {
+    await sockVivo().relayMessage(groupJid, {
+      interactiveMessage: {
+        body: { text: `📖 *${nombre}*\n¿Seguimos con el capítulo ${numero}?` },
+        nativeFlowMessage: { buttons: [{
+          name: 'quick_reply',
+          buttonParamsJson: JSON.stringify({ display_text: `▶️ Capítulo ${numero}`, id: U.aPrefijo(`!mangapdf ${idManga} ${numero}`) }),
+        }] },
+      },
+    }, {
+      additionalNodes: [{ tag: 'biz', attrs: {}, content: [{
+        tag: 'interactive', attrs: { type: 'native_flow', v: '1' },
+        content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+      }] }],
+    });
+  } catch (e) {
+    console.error('[MANGA-SIGUIENTE]', e.message);
+    await reply({ text: U.aPrefijo(`📖 Para seguir, escribe: !mangapdf ${idManga} ${numero}`) }).catch(() => {});
   }
 }

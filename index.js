@@ -406,12 +406,12 @@ async function startBot() {
         const ids = [U.getSenderJid(msg), msg.key.remoteJidAlt];
         const { permite, abierto } = plugin ? Acceso.mirar(plugin, { ids, args, isOwner: U.isBotOwner(...ids), isAdmin: true, privadoPrincipal: true }) : {};
         if (permite) {
-          const seg = Reaccion.seguimiento(sock, groupJid, msg.key, plugin.silencioso);
+          const seg = Reaccion.seguimiento(sock, groupJid, msg.key, plugin.silencioso, msg);
           const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
           let huboError = false;
           try {
             await plugin.run({ sock, msg, groupJid, senderJid: U.getSenderJid(msg), senderPn: msg.key.remoteJidAlt || null, isAdmin: true, isOwner: true, abierto, args, commandText: textoComando, command, reply, plugins });
-          } catch (e) { huboError = true; Analiticas.anotarFallo(command, e); console.error(`[PLUGIN PRIVADO ${command}]`, e); }
+          } catch (e) { huboError = true; Analiticas.anotarFallo(command, e); console.error(`[PLUGIN PRIVADO ${command}]`, e); await seg.avisar(command); }
           await seg.terminar(huboError);
         }
       }
@@ -643,7 +643,7 @@ async function startBot() {
     const { permite, abierto } = Acceso.mirar(plugin, { ids: [senderJid, msg.key.participantAlt], args, isOwner, isAdmin });
     if (!permite) return;
 
-    const seg = Reaccion.seguimiento(sock, groupJid, msg.key, plugin.silencioso);
+    const seg = Reaccion.seguimiento(sock, groupJid, msg.key, plugin.silencioso, msg);
     const reply = (content, opts = {}) => { seg.marcarFallo(content?.text); return sock.sendMessage(groupJid, content, { quoted: msg, ...opts }); };
 
     const ctx = {
@@ -660,7 +660,7 @@ async function startBot() {
     const ejecutar = async () => {
       let huboError = false;
       try { await plugin.run(ctx); }
-      catch (e) { huboError = true; Analiticas.anotarFallo(command, e); console.error(`[PLUGIN ${command}]`, e); }
+      catch (e) { huboError = true; Analiticas.anotarFallo(command, e); console.error(`[PLUGIN ${command}]`, e); await seg.avisar(command); }
       await seg.terminar(huboError);
       if (msg.message.listResponseMessage || msg.message.interactiveResponseMessage || msg.message.templateButtonReplyMessage) {
         await borrarRespuestaInteractiva(sock, msg, groupJid);
@@ -676,6 +676,7 @@ Subbot.iniciar(plugins, () => socketPrincipal).catch(e => console.error('[SUBBOT
 StickerHash.sincronizar().catch(e => console.error('[STICKER-VISUAL]', e.message));
 Panel.preparar(plugins, () => socketPrincipal);
 Fish.preparar(() => socketPrincipal);
+Manga.preparar(() => socketPrincipal);
 LimpiarClaves.empezar();
 plugins.get('miembrosfb')?.empezar(() => socketPrincipal);
 Promise.resolve(Dominio.iniciar()).then(() => { const Lienzo = require('./lib/lienzo'); Lienzo.preparar(() => socketPrincipal); return Lienzo.iniciar(); }).catch(e => console.error('[DOMINIO]', e.message));
