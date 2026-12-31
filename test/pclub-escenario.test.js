@@ -127,7 +127,7 @@ test('la página monta, presenta y termina el escenario, solo donde se puede', a
   const grupo = (id, subject, admin) => ({ id, subject, participants: [{ id: YO, admin }, { id: ASH, phoneNumber: '5215500001234@s.whatsapp.net' }] });
   const grupos = { a: grupo('a@g.us', 'Con club', 'admin'), b: grupo('b@g.us', 'Apagado', 'admin'), c: grupo('c@g.us', 'Ajeno', null) };
   const enviados = [];
-  const sock = { user: { id: '99@s.whatsapp.net' }, groupFetchAllParticipating: async () => grupos, groupMetadata: async id => Object.values(grupos).find(g => g.id === id), sendMessage: async (j, m) => { enviados.push([j, m]); return { key: { id: 'z' } }; } };
+  const sock = { user: { id: '99@s.whatsapp.net' }, groupFetchAllParticipating: async () => { throw new Error('rate-overlimit'); }, groupMetadata: async id => Object.values(grupos).find(g => g.id === id) || Promise.reject(new Error('rate-overlimit')), sendMessage: async (j, m) => { enviados.push([j, m]); return { key: { id: 'z' } }; } };
   Sitio.preparar(() => sock);
   Nombres.registrar([ASH], 'Ashley 🌸');
   PClub.cambiarActivo('a@g.us', true);
