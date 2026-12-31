@@ -1,6 +1,8 @@
 const U = require('../lib/utils');
 const PClub = require('../lib/pclub');
 const { hayClave } = require('../lib/fishaudio');
+const { enviarEnlace } = require('../lib/boton-enlace');
+const Sitio = require('../lib/pclub-sitio');
 
 const AYUDA = [
   '🎬 *IA de The P-Club* (hecha por fans, no oficial)',
@@ -11,6 +13,7 @@ const AYUDA = [
   '*!pclub modo grupo* — los demás personajes también se meten',
   '*!pclub modo unificado* — como grupo, pero todos en un solo audio',
   '*!pclub escena <idea>* — improvisan un mini episodio; con el audio activado, en una sola nota de voz. Si nombras a Miku, Teto u otra voz del bot, también actúa',
+  '*!pclub web* — abre una página para montar un escenario: qué pasa, qué personajes hay y qué papel hace cada uno. Se adaptan a lo que se diga en el grupo. *!pclub web off* lo termina (admins)',
   '*!pclub guion <diálogos>* — interpretan con voz tu guion tal como lo escribas, o el del mensaje al que respondas. Pon quién habla y cómo: *[NATSUKI — Gritando]* o *Saori: hola*. Con *!pclub escena* también se detecta solo.',
   '*!pclub register <nombre>* — te llamarán por ese nombre en todos los grupos; *!pclub unregister* lo quita',
   '*!pclub elenco* — muestra los personajes y cuáles tienen voz',
@@ -48,6 +51,24 @@ function elenco(groupJid) {
   ].join('\n');
 }
 
+async function web({ sock, msg, groupJid, senderJid, senderPn, subbot, reply, responder, puede, apagar }) {
+  if (subbot) return responder('⚠️ Los escenarios solo funcionan en grupos donde está el bot principal.');
+  if (!puede) return responder('🔒 Los escenarios de The P-Club los montan los admins del grupo.');
+  if (apagar) return responder(PClub.Escenario.terminar(groupJid) ? '🎬 Escenario terminado. The P-Club vuelve a ser como siempre.' : 'ℹ️ No hay ningún escenario en marcha en este grupo.');
+  try {
+    const ids = await Sitio.identificar([senderJid, senderPn], sock);
+    const grupos = ids.length ? await Sitio.destinos(ids) : [];
+    if (!grupos.length) return responder('🎬 La IA de The P-Club está apagada en tus grupos. Un owner puede activarla con *!pclub on*.');
+    if (!Sitio.rapido()) await responder('⏳ Preparando tu página, puede tardar un minuto…');
+    const url = await Sitio.enlace(ids, msg.pushName, groupJid, senderJid, senderPn);
+    // Sale en el grupo, pero solo lo ve quien lo pidió
+    await enviarEnlace(sock, groupJid, { solo: senderJid, url, boton: '🎬 Montar escenario', texto: `🎬 *Escenario de The P-Club*\nElige qué pasa, quién sale y qué papel hace cada uno:\n${url}\n\n⏱️ El enlace caduca en 10 minutos y sirve una sola vez. No lo reenvíes: quien lo abra podría montar escenarios en tu nombre.\n\n🤫 Este mensaje solo lo puedes ver tú` });
+  } catch (e) {
+    console.error('[PCLUB-WEB]', e.message);
+    return responder('❌ No se pudo abrir la página. Prueba otra vez en un momento.');
+  }
+}
+
 module.exports = {
   name: 'pclub',
   public: true,
@@ -61,6 +82,9 @@ module.exports = {
     const sub = texto.toLowerCase();
     if (!sub || sub === 'help') return responder(AYUDA);
     if (sub === 'elenco') return responder(elenco(groupJid));
+
+    const pagina = sub.match(/^(?:web|escenario)(?: (off|fin|stop))?$/);
+    if (pagina) return web({ sock, msg, groupJid, senderJid, senderPn, subbot, reply, responder, puede: isAdmin || siempre, apagar: !!pagina[1] });
 
     if (sub === 'on' || sub === 'off') {
       // Cada respuesta gasta saldo de DeepSeek, así que decide un owner en qué grupos se usa

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Escenario de The P-Club</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffe9ea,#1d0910);--card:light-dark(#fff,#2f121c);--soft:light-dark(#fff3f3,#3d1a26);--ink:light-dark(#43101f,#ffe8eb);--mut:light-dark(#85505d,#d3a0ab);
+--line:light-dark(#fbdadd,#4b2230);--side:light-dark(#b3203f,#3a0c1a);--sideOn:light-dark(#fff,#ff8a94);--sideOnInk:light-dark(#b3203f,#36060f);
+--hero:light-dark(#ff9aa0,#7a1b33);--main:light-dark(#c7294a,#ff8a94);--mainInk:light-dark(#fff,#36060f);--sky:light-dark(#0b6d99,#7fd6f7);--skyBg:light-dark(#d5f1fc,#123c4d)}
+@supports not (color:light-dark(#fff,#000)){:root{
+--bg:#ffe9ea;--card:#fff;--soft:#fff3f3;--ink:#43101f;--mut:#85505d;
+--line:#fbdadd;--side:#b3203f;--sideOn:#fff;--sideOnInk:#b3203f;
+--hero:#ff9aa0;--main:#c7294a;--mainInk:#fff;--sky:#0b6d99;--skyBg:#d5f1fc}.sw{background:#d9b4bb}.bar{background:#43101f;color:#fff}.chat{background:#efe3d8}.chat div{background:#fff}}
+@keyframes tarde{to{opacity:1}}.tarde{opacity:0;animation:tarde .3s 7s forwards}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,Quicksand,ui-rounded,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;font-weight:700;line-height:1.15;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-size:clamp(26px,4vw,40px)}h2{font-size:21px}h3{font-size:18px}p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}[hidden]{display:none!important}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cara{display:block;flex:none}.cara svg{display:block;width:100%}.con-cara .cara{aspect-ratio:1;border-radius:50%;background:#fff var(--cara) center/cover;box-shadow:0 0 0 3px #f0445c}.con-cara .cara svg{display:none}
+.logo{display:flex;align-items:center;gap:10px;font:700 19px Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;padding:0 8px 14px;color:inherit}.logo .cara{width:42px}
+main{padding:22px clamp(14px,3vw,36px) 130px;max-width:1180px;width:100%}
+.head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}.head p{color:var(--mut);font-weight:600;margin-top:4px}
+.card{background:var(--card);border-radius:22px;padding:20px 22px;margin-bottom:18px;break-inside:avoid}.card>h2+p{color:var(--mut);margin-top:5px;font-size:15px}
+.cols{columns:2 320px;column-gap:18px;margin-top:18px}
+.row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.card h2~.row:first-of-type{margin-top:14px}
+.row>div:first-child{flex:1}.row b{display:block;font-weight:800;overflow-wrap:anywhere}.row small{color:var(--mut);font-size:14px;display:block;line-height:1.35}
+.sw{appearance:none;flex:none;width:54px;height:32px;margin:6px 0;border-radius:32px;background:light-dark(#d9b4bb,#6b3a49);position:relative;cursor:pointer;transition:background .18s}
+.sw::before{content:"";position:absolute;inset:4px auto 4px 4px;width:24px;border-radius:50%;background:#fff;transition:translate .18s}.sw:checked{background:var(--main)}.sw:checked::before{translate:22px}.sw:disabled{opacity:.5}
+.f{display:block;margin-top:14px;font-weight:800}.f small{display:block;color:var(--mut);font-weight:600;font-size:14px}
+input.t,select,textarea{width:100%;background:var(--soft);border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:46px;font-size:16px;font-weight:600}textarea{min-height:92px;resize:vertical;display:block}.f .t,.f textarea,.f select{margin-top:6px}.row select{width:auto;max-width:200px}
+.btn{background:var(--main);color:var(--mainInk);font-weight:800;border-radius:14px;min-height:46px;padding:0 18px;white-space:nowrap}.btn.b{background:var(--soft);color:var(--ink)}.btn:hover{filter:brightness(1.07)}.btn:disabled{opacity:.5;cursor:default}
+.add{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.add>input,.add>select{flex:1 1 130px;width:auto}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:700 18px Fredoka,Quicksand,ui-rounded,system-ui,sans-serif;color:#3a0b19;flex:none}.side .av{width:30px;height:30px;font-size:14px}
+.x{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--mut);flex:none}.x:hover{color:var(--main)}
+.tag{border-radius:9px;padding:2px 9px;font-size:13px;font-weight:800;background:var(--skyBg);color:var(--sky);white-space:nowrap}.tag.o{background:var(--soft);color:var(--mut)}.tag.r{background:var(--main);color:var(--mainInk)}
+.note{background:var(--skyBg);color:var(--sky);border-radius:14px;padding:10px 16px;font-weight:700;margin-top:14px}.none{color:var(--mut);padding:16px 0 4px;font-weight:600}
+.chat{background:light-dark(#efe3d8,#2a1a17);border-radius:16px;padding:14px;margin-top:12px}.chat div{background:light-dark(#fff,#4a2b2b);border-radius:4px 14px 14px;padding:9px 13px;width:fit-content;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.bar{position:fixed;left:50%;bottom:16px;translate:-50% 0;background:light-dark(#43101f,#ffe8eb);color:light-dark(#fff,#43101f);border-radius:20px;padding:9px 9px 9px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:800;box-shadow:0 12px 36px #43101f59;z-index:8;width:max-content;max-width:calc(100% - 20px)}.bar .btn{background:#ff8a94;color:#36060f}.bar .btn.b{background:none;color:inherit;padding:0 12px}#aviso{padding:12px 20px;z-index:12;bottom:auto;top:14px}
+dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);padding:22px;width:min(460px,calc(100% - 24px));max-height:88vh;box-shadow:0 20px 70px #43101f80}dialog::backdrop{background:#43101f80}dialog h2{padding-right:44px}dialog .x{position:absolute;right:10px;top:10px}dialog p{margin-top:8px;font-weight:600}.acts{display:grid;gap:9px;margin-top:16px}.acts.d{grid-template-columns:1fr 1fr}
+.fin{min-height:100vh;display:grid;place-items:center;padding:20px;text-align:center}.fin .card{max-width:460px;padding:30px;margin:0}.fin .cara{margin:0 auto 14px;width:120px}.fin p{margin-top:12px;font-weight:600}.pasos{text-align:start;font-weight:700;margin:16px 0 0;padding-left:26px;display:grid;gap:8px}
+.fs{border:0;margin:18px 0 0;padding:0}.fs legend{font-weight:800;padding:0}
+.ch{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.ch button{background:var(--soft);border:2px solid var(--line);border-radius:14px;padding:6px 14px;min-height:44px;font-weight:700}.ch button[aria-pressed=true]{background:var(--main);color:var(--mainInk);border-color:var(--main)}.ch button:disabled{opacity:.5;cursor:default}
+.pa{display:grid;grid-template-columns:1fr 44px;gap:2px 8px;align-items:center;background:var(--soft);border-radius:16px;padding:10px 8px 12px 14px;margin-top:12px}.pa b{font-weight:800;overflow-wrap:anywhere}.pa b small{color:var(--mut);font-weight:600;margin-left:6px}.pa .t,.pa select{background:var(--card)}.pa .dos{grid-column:1/-1;padding-right:6px;display:grid;gap:8px}
+.op{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;align-items:flex-start}.op input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--main);flex:none}.op b{display:block;font-weight:800}.op small{color:var(--mut);display:block;font-size:14px;line-height:1.35}.op:first-of-type{border-top:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+main{margin:0 auto}
+</style>
+</head>
+<body>
+<div id="todo"><div class="fin"><section class="card"><h1>Abriendo…</h1><p class="tarde">Si sigue así, tu navegador no puede con esta página. Copia el enlace y ábrelo en Chrome o Safari actualizado.</p></section></div></div>
+<dialog id="dlg"></dialog>
+<div class="bar" id="aviso" role="status" hidden></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0445c"/><stop offset="1" stop-color="#c91f43"/></linearGradient>
+<g id="bow"><path fill="#a9143a" d="M188 170C172 220 132 262 100 288l54-6 16 20c22-40 36-84 40-126ZM212 170c16 50 56 92 88 118l-54-6-16 20c-22-40-36-84-40-126Z"/>
+<path fill="url(#g1)" d="M200 140C160 66 66 14 28 56 0 92 4 196 36 222c40 28 122-16 164-62ZM200 140c40-74 134-126 172-84 28 36 24 140-8 166-40 28-122-16-164-62Z"/>
+<path fill="#a9143a" d="M196 142C150 118 108 104 74 108c36 8 74 22 104 42-32 4-66 18-92 40 44-6 84-20 110-38ZM204 142c46-24 88-38 122-34-36 8-74 22-104 42 32 4 66 18 92 40-44-6-84-20-110-38Z"/>
+<path fill="#ff8f98" d="M44 72c20-24 66-8 98 16C104 74 70 70 44 72ZM356 72c-20-24-66-8-98 16 38-14 72-18 98-16Z"/>
+<rect x="166" y="108" width="68" height="84" rx="26" fill="#e2314f"/><path fill="#ff8f98" d="M180 126c6-10 22-12 34-8-14 2-24 8-28 20Z"/></g></defs></svg>
+<script>
+const cara=(()=>{let hecho=-1;return async nivel=>{if(nivel<=hecho)return;hecho=nivel;const r=await fetch('logo',{headers:{'X-Auto':'1'}}).catch(()=>null);if(!r?.ok)return;const h=document.documentElement;h.style.setProperty('--cara',`url(${URL.createObjectURL(await r.blob())})`);h.classList.add('con-cara')}})();
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),copy=x=>JSON.parse(JSON.stringify(x)),igual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const num=n=>Number(n).toLocaleString('es',{useGrouping:'always'}),cu=(n,a,b)=>`${num(n)} ${n===1?a:b}`;
+const ic=()=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+let M,vivo=false,ocupado=false,reloj;
+let tv;const decir=t=>{if(!t)return;clearTimeout(tv);$('aviso').textContent=t;$('aviso').hidden=false;tv=setTimeout(()=>$('aviso').hidden=true,Math.max(3200,t.length*70))};
+const fin=(t,m)=>{cara(0);vivo=false;clearInterval(reloj);if($('dlg').open)$('dlg').close();$('todo').innerHTML=`<div class="fin"><section class="card"><span class="cara" aria-hidden="true"><svg viewBox="0 0 400 300"><use href="#bow"/></svg></span><h1>${esc(t)}</h1><p>${esc(m)}</p></section></div>`};
+const OTRO='Escribe !pclub web en el grupo para recibir otro enlace.';
+const api=async(ruta,datos,callado)=>{const bin=datos instanceof Blob;let r;try{r=await fetch(ruta,{method:datos?'POST':'GET',headers:datos?{'Content-Type':bin?'application/octet-stream':'application/json','X-Panel':'1'}:{},body:datos?(bin?datos:JSON.stringify(datos)):undefined})}catch{throw Error('No hay conexión con el bot. Prueba otra vez en un momento.')}
+ const j=await r.json().catch(()=>({}));if(r.status===401&&!callado){fin('Esta página se cerró',/admin/.test(j.error||'')?j.error:'Pasó mucho tiempo sin usarla o abriste otra. '+OTRO);throw Error('')}if(!r.ok){const e=Error(j.error||'El bot no contestó bien. Prueba otra vez.');e.status=r.status;throw e}return j};
+const falla=e=>{if(e.message)decir(e.message)};
+const card=(t,s,b)=>`<section class="card"><h2>${t}</h2><p>${s}</p>${b}</section>`;
+const modal=h=>{const d=$('dlg');d.innerHTML=`<button class="x" data-a="cerrardlg" aria-label="Cerrar">${ic('x')}</button>${h}`;if(!d.open)d.showModal();d.scrollTop=0};
+const preguntar=(t,s,b,campo='')=>new Promise(ok=>{modal(`<h2>${esc(t)}</h2><p>${esc(s)}</p>${campo}<div class="acts d"><button class="btn b" data-r="">Cancelar</button><button class="btn" data-r="1">${esc(b)}</button></div>`);const d=$('dlg');let v=null;d.onclick=e=>{const x=e.target.closest('[data-r]');if(x){v=!!x.dataset.r;d.close()}};d.onclose=()=>{d.onclick=d.onclose=null;ok(v)}});
+// S: el escenario que se está editando; G: lo que hay ahora en el grupo
+let S,G,g='',sucio=false;
+const nuevo=()=>({contexto:'',papeles:[],personas:[],entran:'nombre',horas:3,abrir:true});
+const EJ=[['Boda','Hoy se casan dos personas del grupo. La ceremonia está por empezar, hay invitados nerviosos y algo no termina de salir bien.'],['Juicio','Estamos en un juicio ridículo: acusan a alguien del grupo de comerse el último mango. Hay que escuchar testigos y dar un veredicto.'],['Programa en vivo','Es un programa de concursos en directo. Hay preguntas absurdas, un público difícil y un premio que nadie ha visto.'],['Casa embrujada','El grupo pasa la noche en una casa vieja donde se mueven las cosas solas. Hay que descubrir qué está pasando.']];
+const hora=t=>new Date(t).toLocaleString('es',{weekday:'long',hour:'numeric',minute:'2-digit'});
+const pj=n=>M.personajes.find(p=>p.n===n);
+const chips=l=>`<div class="ch">${l.map(p=>{const s=S.papeles.some(x=>x.personaje===p.n);return`<button type="button" data-a="pj" data-n="${esc(p.n)}" aria-pressed="${s}" ${!s&&S.papeles.length>=M.limites.papeles?'disabled':''}>${esc(p.n)}</button>`}).join('')}</div>`;
+const pintaP=()=>{$('pjs').innerHTML=`<fieldset class="fs"><legend>The P-Club</legend>${chips(M.personajes.filter(p=>p.club))}</fieldset><fieldset class="fs"><legend>Otras voces del bot</legend>${chips(M.personajes.filter(p=>!p.club))}</fieldset>`;
+ $('pps').innerHTML=S.papeles.map((p,i)=>`<div class="pa"><b>${esc(p.personaje)}${G.audio&&!pj(p.personaje)?.voz?'<small>contesta por escrito</small>':''}</b><button type="button" class="x" data-a="pjq" data-i="${i}" aria-label="Quitar a ${esc(p.personaje)}">${ic()}</button><div class="dos"><input class="t" data-pp="${i}" maxlength="${M.limites.papel}" value="${esc(p.papel)}" placeholder="Su papel: presenta la boda" aria-label="Papel de ${esc(p.personaje)}"></div></div>`).join('')||'<p class="none">Aún no elegiste a nadie.</p>'};
+const pintaG=()=>{$('gps').innerHTML=S.personas.map((p,i)=>`<div class="pa"><b>${esc(p.nombre||'Persona '+(i+1))}</b><button type="button" class="x" data-a="gq" data-i="${i}" aria-label="Quitar a ${esc(p.nombre||'la persona '+(i+1))}">${ic()}</button><div class="dos"><select data-gi="${i}" aria-label="Quién es en el grupo"><option value="">No está en la lista</option>${G.miembros.map(m=>`<option value="${esc(m.id)}" ${m.id===p.id?'selected':''}>${esc(m.n)}</option>`).join('')}</select><input class="t" data-gn="${i}" maxlength="${M.limites.nombre}" value="${esc(p.nombre)}" placeholder="Cómo la llaman: Ashley" aria-label="Nombre"><input class="t" data-gp="${i}" maxlength="${M.limites.papel}" value="${esc(p.papel)}" placeholder="Su papel: se casa hoy" aria-label="Papel"></div></div>`).join('')+(S.personas.length<M.limites.personas?'<div class="add"><button type="button" class="btn b" data-a="gmas">Añadir persona</button></div>':'')};
+const barra=()=>{const v=G.hasta>Date.now();$('acc').innerHTML=v?'<button class="btn b" data-a="fin">Terminar</button><button class="btn" data-a="poner">Guardar cambios</button>':'<button class="btn" data-a="poner">Empezar escenario</button>'};
+const op=(v,t,s)=>`<label class="op"><input type="radio" name="en" value="${v}" ${S.entran===v?'checked':''}><span><b>${t}</b><small>${s}</small></span></label>`;
+const pinta=()=>{const v=G.hasta>Date.now(),cs=[...new Set(M.grupos.map(x=>x.com))],o=x=>`<option value="${esc(x.id)}" ${x.id===g?'selected':''}>${esc(x.name)}</option>`;
+ $('todo').innerHTML=`<main><div class="head"><div><h1>Escenario de The P-Club</h1><p>Elige qué pasa y quién hace cada papel. Ellos siguen la historia en el grupo.</p></div></div>
+ ${v?`<p class="note">Hay un escenario en marcha hasta el ${esc(hora(G.hasta))}. Si guardas cambios, siguen donde iban y el tiempo vuelve a empezar.</p>`:''}
+ <div class="cols">${card('La situación','Qué está pasando y en qué grupo.',`<label class="f">Grupo<select id="gr">${cs.map(c=>{const l=M.grupos.filter(x=>x.com===c).map(o).join('');return c||cs.length>1?`<optgroup label="${esc(c||'Otros grupos')}">${l}</optgroup>`:l}).join('')}</select></label><label class="f">Contexto<textarea id="cx" rows="6" maxlength="${M.limites.contexto}" placeholder="Están en una boda. Se casan Ashley y Punky…">${esc(S.contexto)}</textarea></label><fieldset class="fs"><legend>O parte de un ejemplo</legend><div class="ch">${EJ.map((e,i)=>`<button type="button" data-a="ej" data-i="${i}">${e[0]}</button>`).join('')}</div></fieldset>`)}
+ ${card('Personajes',`Solo hablarán los que elijas, hasta ${M.limites.papeles}. Si dejas el papel vacío, lo improvisan.`,'<div id="pps"></div><div id="pjs"></div>')}
+ ${card('Gente del grupo','Opcional. Así saben quién es quién cuando alguien escribe.','<div id="gps"></div>')}
+ ${card('Cuándo hablan','Cada respuesta gasta saldo del bot.',`<div style="margin-top:8px">${op('llamadas','Solo si les hablan','Con !pclub o respondiendo a un mensaje suyo.')}${op('nombre','También por su nombre','Basta empezar con el nombre: «Saori, ¿aceptas?».')}${op('solas','También se meten solos',`Además, comentan lo que se habla cada ${M.cada} mensajes más o menos.`)}</div><label class="f">Duración<select id="ho">${M.horas.map(h=>`<option value="${h}" ${h===S.horas?'selected':''}>${cu(h,'hora','horas')}</option>`).join('')}</select></label>${v?'':`<label class="row" style="border:0;padding-bottom:0"><div><b>Que lo presenten en el grupo</b><small>Al empezar, un personaje abre la escena.</small></div><input type="checkbox" class="sw" id="ab" ${S.abrir?'checked':''}></label>`}<p class="note">Mientras dure, los mensajes de texto del grupo se envían a la IA para que sigan la historia. Avísales.</p>`)}</div></main><div class="bar" id="acc"></div>`;
+ pintaP();pintaG();barra()};
+const poner=r=>{G=r;const e=r.escenario;S=e?{...nuevo(),...copy(e)}:nuevo();sucio=false;pinta()};
+const abrir=async id=>{const r=await api('api/grupo?g='+encodeURIComponent(id));g=id;poner(r)};
+const hacer=async f=>{if(ocupado)return;ocupado=true;document.body.style.cursor='progress';document.querySelectorAll('#acc button').forEach(b=>b.disabled=true);try{await f()}catch(e){falla(e)}ocupado=false;document.body.style.cursor='';if($('acc'))barra()};
+const A={cerrardlg:()=>$('dlg').close(),
+ pj:d=>{const i=S.papeles.findIndex(p=>p.personaje===d.n);if(i<0)S.papeles.push({personaje:d.n,papel:''});else S.papeles.splice(i,1);sucio=true;pintaP();[...document.querySelectorAll('[data-a=pj]')].find(b=>b.dataset.n===d.n)?.focus({preventScroll:true})},
+ pjq:d=>{S.papeles.splice(+d.i,1);sucio=true;pintaP()},
+ gmas:()=>{S.personas.push({nombre:'',papel:'',id:''});sucio=true;pintaG();document.querySelector(`[data-gi="${S.personas.length-1}"]`).focus()},
+ gq:d=>{S.personas.splice(+d.i,1);sucio=true;pintaG()},
+ ej:async d=>{if(S.contexto.trim()&&!EJ.some(e=>e[1]===S.contexto)&&!await preguntar('¿Cambiar el contexto?','Se borra lo que escribiste en esa casilla.','Cambiar'))return;S.contexto=$('cx').value=EJ[+d.i][1];sucio=true},
+ poner:async()=>{if(S.contexto.trim().length<5)return decir('Cuenta qué está pasando'),$('cx').focus();if(!S.papeles.length)return decir('Elige al menos un personaje');const n=S.personas.findIndex(p=>!p.nombre.trim());if(n>=0)return decir('Ponle nombre a esa persona, o quítala'),document.querySelector(`[data-gn="${n}"]`).focus();
+  const x=M.grupos.find(y=>y.id===g);if(!(G.hasta>Date.now())&&!await preguntar(`¿Empezar en «${x.name}»?`,`Participan ${S.papeles.map(p=>p.personaje).join(', ')}. Dura ${cu(S.horas,'hora','horas')}.`,'Empezar'))return;
+  await hacer(async()=>{const r=await api('api/poner',{grupo:g,...S});poner(r);scrollTo(0,0);decir(r.r)})},
+ fin:async()=>{if(!await preguntar('¿Terminar el escenario?','Los personajes olvidan lo que pasó. Lo que escribiste aquí se conserva para otra vez.','Terminar'))return;await hacer(async()=>{const r=await api('api/terminar',{grupo:g});poner(r);decir(r.r)})}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&Object.hasOwn(A,b.dataset.a))A[b.dataset.a](b.dataset)});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(t.id==='cx')S.contexto=t.value;else if(d.pp)S.papeles[+d.pp].papel=t.value;else if(d.gn){S.personas[+d.gn].nombre=t.value;t.closest('.pa').querySelector('b').textContent=t.value||'Persona '+(+d.gn+1)}else if(d.gp)S.personas[+d.gp].papel=t.value;else return;sucio=true});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='gr'){const id=t.value;if(sucio&&!await preguntar('¿Cambiar de grupo?','Se pierde lo que no hayas guardado en este.','Cambiar'))return void(t.value=g);return abrir(id).catch(x=>{t.value=g;falla(x)})}
+ if(t.id==='ho')S.horas=+t.value;else if(t.id==='ab')S.abrir=t.checked;else if(t.name==='en')S.entran=t.value;else if(t.dataset.gi){const p=S.personas[+t.dataset.gi],antes=G.miembros.find(m=>m.id===p.id)?.n;p.id=t.value;if(!p.nombre.trim()||p.nombre===antes)p.nombre=(G.miembros.find(m=>m.id===p.id)?.n||'').slice(0,M.limites.nombre);pintaG()}else return;sucio=true});
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#clave='))location.reload()});addEventListener('beforeunload',e=>{if(vivo&&sucio)e.preventDefault()});
+if(document.documentElement.hasAttribute('data-vivo'))(async()=>{const c=/^#clave=([0-9a-f]+)$/.exec(location.hash)?.[1];let entro=false;
+ try{if(c){history.replaceState(null,'','/');try{await api('api/entrar',{clave:c},true);entro=true}catch(e){if(e.status!==401)throw e}}
+  try{M=await api('api/inicio',null,true)}catch(e){if(e.status!==401)throw e;return entro?fin('Tu navegador no guardó la sesión','Copia el enlace y ábrelo en Chrome o Safari, sin modo incógnito. '+OTRO):fin('Este enlace ya no sirve','Ya se usó o pasaron más de 10 minutos. '+OTRO)}
+  vivo=true;cara(1);await abrir((M.grupos.find(g=>g.id===M.grupo)||M.grupos[0]).id)}catch(e){if(e.message)fin('No se pudo abrir',e.message)}})();
+else fin('Escenario de The P-Club',OTRO);
+</script>
+</body>
+</html>

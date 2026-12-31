@@ -88,6 +88,7 @@ const Historial = require('./lib/historial');
 const Roleplay = require('./lib/roleplay');
 const IA = require('./plugins/ia');
 const PClub = require('./lib/pclub');
+const PClubSitio = require('./lib/pclub-sitio');
 const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
@@ -618,6 +619,10 @@ async function startBot() {
       } else if (PClub.esRespuesta(citada) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt) && (!U.blockedCmds[groupJid]?.includes('pclub') || U.isBotOwner(senderJid, msg.key.participantAlt)) && await puedeCitar('pclub')) {
         const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
         PClub.responderCita({ sock, msg, groupJid, senderJid, senderPn: msg.key.participantAlt, texto: text, reply }).catch(e => console.error('[PCLUB-CITA]', e.message));
+      } else if (text && PClub.Escenario.vivo(groupJid) && !baneoBot && !BotBans.bloqueado(groupJid, senderJid, msg.key.participantAlt) && !U.blockedCmds[groupJid]?.includes('pclub') && await puedeCitar('pclub')) {
+        // Escenario de !pclub web: el elenco se entera de lo que se habla
+        const reply = (content, opts = {}) => sock.sendMessage(groupJid, content, { quoted: msg, ...opts });
+        PClub.oirChat({ sock, msg, groupJid, senderJid, senderPn: msg.key.participantAlt, texto: text, reply }).catch(e => console.error('[PCLUB-ESCENARIO]', e.message));
       }
       return;
     }
@@ -683,5 +688,6 @@ Promise.resolve(Dominio.iniciar()).then(() => { const Lienzo = require('./lib/li
 Administracion.preparar(plugins, () => socketPrincipal);
 EncuestaImgSitio.preparar(() => socketPrincipal);
 PlaycallSitio.preparar(() => socketPrincipal, Subbot.getSock);
+PClubSitio.preparar(() => socketPrincipal);
 VideoSitio.preparar(() => socketPrincipal, Subbot.getSock);
 ImageHash.sincronizar().catch(e => console.error('[IMAGEN-VISUAL]', e.message));

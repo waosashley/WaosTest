@@ -273,6 +273,7 @@ const CATEGORIES = [
     ['!pclub <mensaje>', 'Habla con el elenco de The P-Club o pregunta por la serie; también ven la foto a la que respondas (!pclub on para activarla, solo owners)'],
     ['!pclub guion <diálogos>', 'Interpretan con voz un guion ya escrito, sin cambiarlo: [NATSUKI — Gritando] y debajo lo que dice, o Saori: hola. También respondiendo al mensaje que lo tenga'],
     ['!pclub escena <idea>', 'El elenco de The P-Club improvisa un mini episodio con tu idea. Si nombras a Miku, Teto u otra voz del bot, también actúa'],
+    ['!pclub web', 'Página para montar un escenario en el grupo: qué pasa (una boda, un juicio...), qué personajes y voces salen y qué papel hace cada uno, también la gente del grupo. Se adaptan a lo que se hable (admins; !pclub web off lo termina)'],
     ['!pclub modo solo|grupo|unificado', 'Para todo el grupo: en The P-Club contesta un solo personaje, los demás también se meten, o hablan todos en un solo audio (lo cambian los admins)'],
     ['!pclub register <nombre>', 'El elenco de The P-Club te llamará por ese nombre en todos los grupos (!pclub unregister lo quita)'],
     ['!pclub limit <número>', 'Máximo de palabras en cada respuesta de The P-Club y en las voces del elenco (!saori, !vanny...) en el grupo, de 5 a 300 (solo owners, y a ellos no les afecta; !pclub limit off lo quita)'],
