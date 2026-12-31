@@ -189,7 +189,8 @@ test('!jam2: el dueto manda todas las voces, cada una con su octava; ni repetida
   const msg = { message: { extendedTextMessage: { contextInfo: { quotedMessage: { audioMessage: {} } } } } };
   const pedir = async t => { textos.length = 0; await jam2.run({ sock: { sendMessage: async (j, c) => textos.push(c.text || 'AUDIO') }, msg, groupJid: GRUPO, senderJid: DUENA, senderPn: DUENA, args: t.split(' '), reply: async c => textos.push(c.text) }); return textos.join('\n'); };
   try {
-    assert.match(await pedir('ladybug + goku hombre'), /Dueto con \*ladybug \+ goku\*[^]*ladybug \+12[^]*AUDIO/);
+    assert.equal(await pedir('ladybug + goku hombre'), 'AUDIO'); // sin avisos: basta la reacción ⏳
+    assert.match(hechos[0].o.nombre, /^Dueto ladybug \+ goku/);
     assert.deepEqual(hechos[0].voces.map(v => [v.id, v.tono]), [['id-ladybug', 12], ['id-goku', 0]]);
     assert.match(await pedir('goku + goku'), /repetida/);
     assert.match(await pedir('goku + nadie'), /No encontré la voz "nadie"/);

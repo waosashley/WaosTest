@@ -156,7 +156,6 @@ module.exports = {
       const mp3 = await aMp3(await module.exports.descargar(citado), citado.type);
 
       if (usaWeb) {
-        await responder(`🕸️ Buscando ${pedidas.length > 1 ? 'las voces' : 'la voz'} de *${pedidas.map(v => v.nombre).join(', ')}* en la web de Jammable…`);
         const voces = [];
         for (const { nombre, tono } of pedidas) {
           const voz = await Cliente.resolverVoz(nombre);
@@ -165,9 +164,7 @@ module.exports = {
           voces.push({ ...voz, tono: conOctava(voz, tono) });
         }
         const nombres = voces.map(v => v.nombre).join(' + ');
-        const tonos = voces.filter(v => v.tono).map(v => `${voces.length > 1 ? `${v.nombre} ` : ''}${v.tono > 0 ? '+' : ''}${v.tono} semitonos${Math.abs(v.tono) === 12 ? ' (una octava)' : ''}`);
         const tipo = ['Cover', 'Dueto', 'Trío'][voces.length - 1] || 'Grupo';
-        await responder(`🎤 ${tipo} con *${nombres}* (via web, no gasta saldo). Suele tardar 1–3 min…${tonos.length ? ` Ajusto el tono: ${tonos.join(', ')}.` : ''}`);
         const audio = await Cliente.convertir(mp3, voces, { nombre: `${tipo} ${nombres} (bot)`.slice(0, 100) });
         const contenido = esNota
           ? { audio: await require('../lib/voz-fish').aOgg([], stdin => stdin.end(audio)), mimetype: 'audio/ogg; codecs=opus', ptt: true }
