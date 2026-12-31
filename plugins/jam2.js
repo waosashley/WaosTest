@@ -5,6 +5,7 @@
 //  !jam2 estado    → usuario, plan y salud de la sesión web
 //  !jam2 logout    → borra la sesión guardada
 //  !jam2 <voz>     → (respondiendo a un audio/vídeo) cover con la voz de la web
+//                    si es un vídeo, vuelve el vídeo con la voz cambiada; con «audio» al final, solo el sonido
 //  !jam2 <voz> + <voz> → dueto, trío… hasta 6 voces
 const path = require('path');
 const fs = require('fs');
@@ -25,6 +26,7 @@ let enCurso = 0;
 const AYUDA = [
   '🕸️ *!jam2 — covers con tu suscripción de Jammable (web)*',
   'Responde a un audio o video con *!jam2 <voz>* (ej. !jam2 saori)',
+  '🎬 Si es un video, te lo devuelvo con la voz cambiada. Si solo quieres el sonido, añade *audio*: *!jam2 saori audio*',
   'Igual que !jam, pero usa tu plan ilimitado de la web en vez del API de pago.',
   'Si la web falla, intenta por el API de pago (avisará que gasta saldo).',
   '',
@@ -55,7 +57,9 @@ async function aMp3(datos, tipo) {
   const base = path.join(U.TMP_DIR, `jam2-${randomBytes(6).toString('hex')}`);
   try {
     fs.writeFileSync(`${base}.in`, datos);
-    await ff.runFFmpeg(['-i', `${base}.in`, '-t', String(MAX_SEGUNDOS), '-map', '0:a:0', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', `${base}.mp3`], '-');
+    await ff.runFFmpeg(['-i', `${base}.in`, '-t', String(MAX_SEGUNDOS), '-map', '0:a:0',
+      ...(tipo === 'video' ? ['-af', 'aresample=async=1:first_pts=0'] : []), // si el sonido empieza tarde o se corta, que conserve su sitio en el video
+      '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', `${base}.mp3`], '-');
     return fs.readFileSync(`${base}.mp3`);
   } catch (e) {
     if (/matches no streams|for option 'map'/i.test(e.message)) throw new Error(`ese ${tipo === 'video' ? 'video' : 'archivo'} no tiene sonido`);
@@ -63,6 +67,29 @@ async function aMp3(datos, tipo) {
   } finally {
     for (const x of ['in', 'mp3']) fs.rmSync(`${base}.${x}`, { force: true });
   }
+}
+
+// El mismo video con otro sonido. La imagen no se toca, salvo en archivos sueltos, que pueden venir en un formato que WhatsApp no reproduce.
+async function ponerAudio(video, audio, recodificar) {
+  const base = path.join(U.TMP_DIR, `jam2-${randomBytes(6).toString('hex')}`);
+  try {
+    fs.writeFileSync(`${base}.in`, video);
+    fs.writeFileSync(`${base}.mp3`, audio);
+    const imagen = recodificar ? ['-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p'] : ['-c:v', 'copy'];
+    // apad + shortest: dura lo que el video, aunque el cover salga un poco más corto o más largo
+    await ff.runFFmpeg(['-i', `${base}.in`, '-i', `${base}.mp3`, '-t', String(MAX_SEGUNDOS), '-map', '0:v:0', '-map', '1:a:0', ...imagen, '-af', 'apad', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', '-f', 'mp4', `${base}.mp4`], '-', { prioridadBaja: true });
+    return fs.readFileSync(`${base}.mp4`);
+  } finally {
+    for (const x of ['in', 'mp3', 'mp4']) fs.rmSync(`${base}.${x}`, { force: true });
+  }
+}
+
+// Audio, video o nota de video a la que se responde: { type, media, esVideo, redondo }, o null
+function citadoDe(msg) {
+  const redondo = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.ptvMessage;
+  const c = redondo ? { type: 'video', media: redondo } : U.getQuotedMedia(msg);
+  if (!c || !(['audio', 'video'].includes(c.type) || (c.type === 'document' && /^(audio|video)\//.test(c.media.mimetype || '')))) return null;
+  return { ...c, redondo: !!redondo, esVideo: c.type === 'video' || (c.type === 'document' && /^video\//.test(c.media.mimetype)) };
 }
 
 const MSG_LOGIN = `🔑 Falta iniciar sesión en la web de Jammable.\n1️⃣ Escribe *!jam2 login*\n2️⃣ Te mando un enlace de escritorio remoto\n3️⃣ Entras a tu cuenta ahí (contraseña a salvo: nunca pasa por mí)\n4️⃣ Haces un cover de prueba para que aprenda el flujo exacto`;
@@ -137,23 +164,36 @@ module.exports = {
     if (!orden) return responder(AYUDA);
     if (!Cliente.haySesion()) return responder(MSG_LOGIN);
 
-    const citado = U.getQuotedMedia(msg);
-    const sirve = citado && (['audio', 'video'].includes(citado.type) || (citado.type === 'document' && /^(audio|video)\//.test(citado.media.mimetype || '')));
-    if (!sirve) return responder('🕸️ Responde a un audio o video con *!jam2 <voz>*.');
+    const citado = citadoDe(msg);
+    if (!citado) return responder('🕸️ Responde a un audio o video con *!jam2 <voz>*.');
     if (!ff.FFMPEG) return responder('❌ ffmpeg no está instalado en el servidor.');
     if (enCurso >= A_LA_VEZ) return responder(`⏳ Ya hay ${A_LA_VEZ} covers en marcha. Espera a que termine alguno.`);
 
-    const { voces: pedidas, canta } = leerPedido(args);
+    const soloAudio = args.length > 1 && /^audio$/i.test(args.at(-1));
+    // Los de ver una vez no se reenvían: de esos sale solo el sonido
+    const conVideo = citado.esVideo && !soloAudio && !citado.media.viewOnce;
+    const { voces: pedidas, canta } = leerPedido(soloAudio ? args.slice(0, -1) : args);
     if (!pedidas.length) return responder(AYUDA);
     if (pedidas.length > MAX_VOCES) return responder(`⚠️ Como mucho ${MAX_VOCES} voces por canción.`);
     if (pedidas.some(v => Math.abs(v.tono) > 24)) return responder('⚠️ El tono va de -24 a +24.');
     const conOctava = (voz, tono) => Math.max(-24, Math.min(24, (canta && JamApi.octava(voz, canta) || 0) + tono)); // si el género de la voz es desconocido, no toca nada
     const esNota = citado.media.ptt;
+    const enviar = async (audio, original) => {
+      const video = conVideo && await ponerAudio(original, audio, citado.type === 'document').catch(e => { console.error('[JAM2] video:', e.message); return null; });
+      if (video) return sock.sendMessage(groupJid, { video, mimetype: 'video/mp4', ...(citado.redondo && { ptv: true }), ...(citado.media.seconds > MAX_SEGUNDOS && { caption: `✂️ Solo los primeros ${MAX_SEGUNDOS / 60} minutos.` }) }, { quoted: msg });
+      const contenido = esNota
+        ? { audio: await require('../lib/voz-fish').aOgg([], stdin => stdin.end(audio)), mimetype: 'audio/ogg; codecs=opus', ptt: true }
+        : { audio, mimetype: 'audio/mpeg' };
+      const enviado = await sock.sendMessage(groupJid, contenido, { quoted: msg });
+      if (conVideo) await responder('⚠️ No pude volver a montar el video, así que te dejo el audio.');
+      return enviado;
+    };
     enCurso++; // pegado al try: cualquier salida posterior libera el turno
     try {
       const usuario = await Cliente.estadoSesion();
       const usaWeb = Cliente.planCubre(usuario);
-      const mp3 = await aMp3(await module.exports.descargar(citado), citado.type);
+      const original = await module.exports.descargar(citado);
+      const mp3 = await aMp3(original, citado.esVideo ? 'video' : citado.type);
 
       if (usaWeb) {
         const voces = [];
@@ -166,10 +206,7 @@ module.exports = {
         const nombres = voces.map(v => v.nombre).join(' + ');
         const tipo = ['Cover', 'Dueto', 'Trío'][voces.length - 1] || 'Grupo';
         const audio = await Cliente.convertir(mp3, voces, { nombre: `${tipo} ${nombres} (bot)`.slice(0, 100) });
-        const contenido = esNota
-          ? { audio: await require('../lib/voz-fish').aOgg([], stdin => stdin.end(audio)), mimetype: 'audio/ogg; codecs=opus', ptt: true }
-          : { audio, mimetype: 'audio/mpeg' };
-        return await sock.sendMessage(groupJid, contenido, { quoted: msg });
+        return await enviar(audio, original);
       }
 
       // Plan sin cobertura web: API de pago como último recurso (igual que !jam)
@@ -180,10 +217,7 @@ module.exports = {
       if (!vozApi) return responder(`🔎 Tampoco encontré la voz "${nombre}" en el API.`);
       const tono = conOctava(vozApi, pedido);
       const hecho = await JamApi.convertir(mp3, vozApi, { tono });
-      const contenido = esNota
-        ? { audio: await require('../lib/voz-fish').aOgg([], stdin => stdin.end(hecho)), mimetype: 'audio/ogg; codecs=opus', ptt: true }
-        : { audio: hecho, mimetype: 'audio/mpeg' };
-      return await sock.sendMessage(groupJid, contenido, { quoted: msg });
+      return await enviar(hecho, original);
     } catch (e) {
       console.error('[JAM2]', e.message);
       return responder(`❌ !jam2 no pudo: ${String(e.message || e).slice(0, 200)}.`);

@@ -200,3 +200,40 @@ test('!jam2: el dueto manda todas las voces, cada una con su octava; ni repetida
     assert.equal(hechos.length, 1);
   } finally { Object.assign(Cliente, antes); jam2.descargar = bajar; }
 });
+
+test('!jam2: de un video vuelve el video, con la imagen intacta y el sonido nuevo en su sitio', async () => {
+  const Cliente = require('../lib/jamweb/cliente'), jam2 = require('../plugins/jam2');
+  const antes = { ...Cliente }, bajar = jam2.descargar, enviados = [], subidos = [];
+  const dir = fs.mkdtempSync(path.join(DATA_DIR, 'jamvideo-')), f = n => path.join(dir, n);
+  const correr = (...a) => execFileSync(ff.FFMPEG, ['-v', 'error', '-y', ...a]);
+  // El sonido del video empieza un segundo tarde
+  correr('-f', 'lavfi', '-i', 'testsrc=d=3:s=64x48:r=10', '-itsoffset', '1', '-f', 'lavfi', '-i', 'sine=d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', f('v.mp4'));
+  correr('-f', 'lavfi', '-i', 'testsrc=d=1:s=65x49:r=10', '-f', 'lavfi', '-i', 'sine=d=1', '-c:v', 'libvpx', '-c:a', 'libopus', f('d.webm'));
+  const huella = v => { fs.writeFileSync(f('h'), v); return correr('-i', f('h'), '-map', '0:v', '-c', 'copy', '-f', 'md5', '-').toString(); };
+  const info = v => { fs.writeFileSync(f('i'), v); return JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-of', 'json', '-show_streams', '-show_format', f('i')])); };
+  Object.assign(Cliente, {
+    haySesion: () => true, estadoSesion: async () => ({ subscriptions: [{ status: 'active' }] }),
+    resolverVoz: async n => ({ id: n, nombre: n, codigo: n }), convertir: async mp3 => { subidos.push(mp3); return TONO; },
+  });
+  const pedir = async (quotedMessage, archivo, texto = 'saori') => {
+    enviados.length = 0;
+    jam2.descargar = async () => fs.readFileSync(f(archivo));
+    const s = async (j, c) => { enviados.push(c); };
+    await jam2.run({ sock: { sendMessage: s }, msg: { message: { extendedTextMessage: { contextInfo: { quotedMessage } } } }, groupJid: GRUPO, senderJid: DUENA, senderPn: DUENA, args: texto.split(' '), reply: c => s(0, c) });
+    assert.equal(enviados.length, 1, JSON.stringify(enviados.map(e => e.text)));
+    return enviados[0];
+  };
+  try {
+    const { video } = await pedir({ videoMessage: { mimetype: 'video/mp4' } }, 'v.mp4');
+    assert.equal(huella(video), huella(fs.readFileSync(f('v.mp4'))));
+    const { streams, format } = info(video);
+    assert.deepEqual(streams.map(x => x.codec_name), ['h264', 'aac']);
+    assert.ok(Math.abs(format.duration - 3) < 0.2, `dura ${format.duration}`);
+    assert.ok(Math.abs(info(subidos[0]).format.duration - 3) < 0.2, 'el silencio del principio se conserva');
+    assert.equal((await pedir({ ptvMessage: { mimetype: 'video/mp4' } }, 'v.mp4')).ptv, true);
+    assert.ok((await pedir({ videoMessage: {} }, 'v.mp4', 'saori audio')).audio);
+    assert.ok((await pedir({ videoMessage: { viewOnce: true } }, 'v.mp4')).audio);
+    assert.equal(info((await pedir({ documentMessage: { mimetype: 'video/webm' } }, 'd.webm')).video).streams[0].codec_name, 'h264');
+    assert.match((await pedir({ videoMessage: { seconds: 900 } }, 'v.mp4')).caption, /4 minutos/);
+  } finally { Object.assign(Cliente, antes); jam2.descargar = bajar; fs.rmSync(dir, { recursive: true, force: true }); }
+});
