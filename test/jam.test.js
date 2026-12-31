@@ -149,7 +149,7 @@ test('perdona errores de dedo en nombres largos, y explica si el buscador falla'
   for (const n of ['luis miguel', 'sayori', 'monika']) assert.equal(await Jam.elegirVoz(n), null, n);
   const antes = global.fetch;
   global.fetch = async (u, o) => (String(u).includes('search=') ? new Response('{"error":{"message":"Internal server error"}}', { status: 500 }) : antes(u, o));
-  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, fernanfloo, mrbeast, ladybug, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
+  await assert.rejects(Jam.elegirVoz('miku'), /buscador.*fallando.*saori, calamardo, bob esponja, goku, gru, fernanfloo, mrbeast, ladybug, teto, luis miguela, monica, vanny, vladimita, natasha, yasuri, misi, pena, papitas, adefesia$/);
 });
 
 test('!jam2: un tono fuera de rango no deja el turno ocupado', async () => {
