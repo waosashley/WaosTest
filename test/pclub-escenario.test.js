@@ -10,6 +10,10 @@ require('../plugins/miku');
 const plugin = require('../plugins/pclub');
 
 const { Escenario } = PClub;
+const IA = require('../lib/pclub-escenario-ia');
+const OGG = require('node:path').join(require('node:os').tmpdir(), `pclub-escenario-${process.pid}.ogg`);
+test.before(() => require('node:child_process').execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=0.3', '-c:a', 'libopus', OGG]));
+test.after(() => require('node:fs').rmSync(OGG, { force: true }));
 const YO = '1@s.whatsapp.net', ASH = '22@lid';
 const datos = {
   contexto: 'Una boda en la playa', entran: 'nombre', horas: 3,
@@ -19,9 +23,15 @@ const datos = {
 const montar = (grupo, cambios = {}) => { PClub.cambiarActivo(grupo, true); const e = Escenario.validar({ ...datos, ...cambios }); assert.ok(!e.error, e.error); Escenario.poner(grupo, e); };
 function charla(grupo, respuesta) {
   const textos = [], entradas = [];
-  const ctx = { sock: {}, msg: null, groupJid: grupo, reply: async m => { textos.push(m.text); return { key: { id: `${grupo}${textos.length}` } }; }, ia: async (_s, e) => { entradas.push(JSON.parse(e)); return typeof respuesta === 'function' ? respuesta() : respuesta; } };
+  const ctx = { sock: {}, msg: null, groupJid: grupo, reply: async m => { textos.push(m.text); return { key: { id: `${grupo}${textos.length}` } }; }, ia: async (s, e) => { assert.equal(s, IA.SISTEMA, 'sin la guía de la serie'); entradas.push(JSON.parse(e)); return typeof respuesta === 'function' ? respuesta() : respuesta; } };
   return { textos, entradas, ctx, dice: (senderJid, texto) => PClub.oirChat({ ...ctx, senderJid, texto }) };
 }
+
+test('todos los que se pueden elegir tienen su carácter', () => {
+  for (const f of require('node:fs').readdirSync(`${__dirname}/../plugins`)) { try { require(`../plugins/${f}`); } catch {} }
+  const faltan = [...Object.keys(PClub.PERSONAJES), ...PClub.DE_FUERA().map(v => v.nombre)].filter(n => !IA.CARACTER[n]);
+  assert.deepEqual(faltan, []);
+});
 
 test('valida lo que llega de la página', () => {
   assert.match(Escenario.validar({ ...datos, contexto: ' ' }).error, /pasando/);
@@ -37,12 +47,12 @@ test('siguen el papel, se enteran del chat y solo habla el reparto', async () =>
   assert.equal(await c.dice('5@s.whatsapp.net', 'qué nervios'), false);
   assert.equal(await c.dice(ASH, 'Saori, ¿empezamos ya?'), true);
   const [e] = c.entradas;
-  assert.deepEqual(e.escenario.papeles[0], { personaje: 'Saori', papel: 'presenta la boda' });
+  assert.deepEqual(e.escenario.papeles[0], { personaje: 'Saori', papel: 'presenta la boda', caracter: IA.CARACTER.Saori });
   assert.equal(JSON.stringify(e.escenario).includes(ASH), false, 'los identificadores no salen del bot');
   assert.deepEqual(e.chat.map(x => x.mensaje), ['qué nervios']);
   assert.equal(e.autor, 'Ashley');
   assert.deepEqual(e.principales, ['Saori']);
-  assert.deepEqual(e.invitadas.map(v => v.nombre), ['Hatsune Miku']);
+  assert.equal(e.invitadas, undefined, 'su ficha hablaría de su mundo');
   assert.equal(c.textos[0], '*Saori:* ¡Que empiece!\n*Hatsune Miku:* ¡Vivan!');
   await PClub.responder({ ...c.ctx, senderJid: ASH, texto: 'acepto' });
   assert.equal(c.entradas[1].chat, undefined, 'no se le cuenta dos veces');
@@ -54,6 +64,22 @@ test('si la IA los escribe seguidos, cada uno queda en su línea', async () => {
   const c = charla('junto@g.us', 'Saori: Busquen bien. Hatsune Miku: ¡Yo canto! Vanny: colada. Nota: ojo');
   await c.dice(ASH, 'Saori, ¿y los anillos?');
   assert.equal(c.textos[0], '*Saori:* Busquen bien.\n*Hatsune Miku:* ¡Yo canto!');
+});
+
+test('con audio hablan todos en una sola nota, sea cual sea el modo y aunque la IA deje líneas sueltas', async () => {
+  montar('nota@g.us');
+  PClub.cambiarModo('nota@g.us', 'solo');
+  PClub.cambiarAudio('nota@g.us', true);
+  const c = charla('nota@g.us', '(Suena la música)\nSaori: [feliz] ¡Vivan!\nque vivan mucho\n\nHatsune Miku: [triste] Ay');
+  const enviados = [], dichos = [];
+  await PClub.responder({
+    ...c.ctx, senderJid: ASH, texto: 'acepto', reply: async m => { enviados.push(m); return { key: { id: 'n1' } }; },
+    sintetizar: async r => { dichos.push([r.personaje, r.texto, r.emocion]); return require('node:fs').readFileSync(OGG); },
+  });
+  assert.equal(c.entradas[0].modo, 'voz_unida');
+  assert.deepEqual(dichos, [['Saori', '¡Vivan! que vivan mucho', 'feliz'], ['Hatsune Miku', 'Ay', 'triste']]);
+  assert.equal(enviados.length, 1);
+  assert.ok(enviados[0].audio);
 });
 
 test('según lo elegido, esperan a que les hablen o se meten solos', async () => {
@@ -91,7 +117,7 @@ test('se acaba solo, se puede cambiar sin olvidar y sobrevive al reinicio diario
   assert.equal(c.entradas[1].conversacion.length, 1);
   assert.equal(Escenario.vivo('dura@g.us', Date.now() + 4 * 3600000), null);
   assert.equal(Escenario.guardado('dura@g.us').contexto, 'Ahora llueve en la boda', 'queda para otra vez');
-  await PClub.responder({ ...c.ctx, senderJid: ASH, texto: 'y ahora' });
+  await PClub.responder({ ...c.ctx, ia: async (s, e) => { assert.equal(s, PClub.SISTEMA); c.entradas.push(JSON.parse(e)); return 'Saori: hola'; }, senderJid: ASH, texto: 'y ahora' });
   assert.equal(c.entradas[2].escenario, undefined);
   assert.deepEqual(c.entradas[2].conversacion, []);
 });
