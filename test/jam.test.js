@@ -164,3 +164,38 @@ test('!jam2: un tono fuera de rango no deja el turno ocupado', async () => {
     for (const t of textos) assert.match(t, /de -24 a \+24/);
   } finally { Cliente.haySesion = antes; }
 });
+
+test('!jam2: separa las voces de un dueto, su tono y quién canta la original', () => {
+  const { leerPedido } = require('../plugins/jam2');
+  const leer = t => leerPedido(t.split(' '));
+  assert.deepEqual(leer('luis miguela +5'), { voces: [{ nombre: 'luis miguela', tono: 5 }], canta: null });
+  assert.deepEqual(leer('saori hombre +2'), { voces: [{ nombre: 'saori', tono: 2 }], canta: 'hombre' });
+  assert.deepEqual(leer('saori +12 + goku -12'), { voces: [{ nombre: 'saori', tono: 12 }, { nombre: 'goku', tono: -12 }], canta: null });
+  assert.deepEqual(leer('saori, bob esponja y goku hombre'), { voces: [{ nombre: 'saori', tono: 0 }, { nombre: 'bob esponja', tono: 0 }, { nombre: 'goku', tono: 0 }], canta: 'hombre' });
+  assert.deepEqual(leer('saori +goku').voces.map(v => v.nombre), ['saori', 'goku']);
+});
+
+test('!jam2: el dueto manda todas las voces, cada una con su octava; ni repetidas ni más de 6', async () => {
+  const Cliente = require('../lib/jamweb/cliente'), jam2 = require('../plugins/jam2');
+  const antes = { ...Cliente }, bajar = jam2.descargar, textos = [], hechos = [];
+  const ids = { saori: 'saori-x', goku: 'goku', ladybug: Jam.FIJAS.get('ladybug') };
+  let plan = 'active';
+  Object.assign(Cliente, {
+    haySesion: () => true, estadoSesion: async () => ({ subscriptions: [{ status: plan }] }),
+    resolverVoz: async n => ids[n] && { id: `id-${n}`, nombre: n, codigo: ids[n] },
+    convertir: async (mp3, voces, o) => { hechos.push({ voces, o }); return TONO; },
+  });
+  jam2.descargar = async () => TONO;
+  const msg = { message: { extendedTextMessage: { contextInfo: { quotedMessage: { audioMessage: {} } } } } };
+  const pedir = async t => { textos.length = 0; await jam2.run({ sock: { sendMessage: async (j, c) => textos.push(c.text || 'AUDIO') }, msg, groupJid: GRUPO, senderJid: DUENA, senderPn: DUENA, args: t.split(' '), reply: async c => textos.push(c.text) }); return textos.join('\n'); };
+  try {
+    assert.match(await pedir('ladybug + goku hombre'), /Dueto con \*ladybug \+ goku\*[^]*ladybug \+12[^]*AUDIO/);
+    assert.deepEqual(hechos[0].voces.map(v => [v.id, v.tono]), [['id-ladybug', 12], ['id-goku', 0]]);
+    assert.match(await pedir('goku + goku'), /repetida/);
+    assert.match(await pedir('goku + nadie'), /No encontré la voz "nadie"/);
+    assert.match(await pedir('a + b + c + d + e + f + g'), /Como mucho 6/);
+    plan = 'canceled';
+    assert.match(await pedir('goku + ladybug'), /duetos solo salen por la web/);
+    assert.equal(hechos.length, 1);
+  } finally { Object.assign(Cliente, antes); jam2.descargar = bajar; }
+});
