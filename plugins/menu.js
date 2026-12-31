@@ -32,6 +32,7 @@ const FOUNDER = [
 const CATEGORIES = [
   { key: 'moderacion', title: 'Moderación', items: [
     ['!kick', 'Saca a alguien del grupo (@usuario)'],
+    ['!kickall', 'Vacía el grupo: expulsa a todos menos admins y protegidos (dueña y owners; doble confirmación)'],
     ['!warn', 'Advertencia; a la tercera se va (@usuario)'],
     ['!mute', 'Cierra el grupo, o silencia a @usuario'],
     ['!unmute', 'Abre el grupo, o desilencia a @usuario'],
