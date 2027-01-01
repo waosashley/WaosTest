@@ -151,17 +151,19 @@ Todas las generaciones y ediciones respetan estos rasgos.` });
         const delAlbum = await AlbumCollector.esperar(idPadre).then(r => r || []).catch(() => []);
         buferes.push(...delAlbum);
       }
+      const enAlbun = referenciasAlbum(groupJid).length;
       if (!buferes.length) {
-        const unico = await citadoEditable(msg, groupJid, senderJid);
-        if (unico) buferes.push(unico);
+        // sin cita: congela las referencias ACTIVAS tal como están (el flujo natural: add... add → save nombre)
+        if (!enAlbun) return reply({ text: '⏳ No tengo referencias activas ni imagen citada. Primero *album add*, después *album save <nombre>* (ya sin citar nada).' });
+      } else {
+        // con cita: esas ENTRAN al álbum y luego congelo
+        for (const b of buferes) guardarEnAlbum(groupJid, b);
       }
-      if (!buferes.length) return reply({ text: '⏳ No vi imagen citada. Responde a la imagen (o a una del álbum) y manda el comando; si es álbum nativo, espera a que llegue completo.' });
-      for (const b of buferes) guardarEnAlbum(groupJid, b);
-      // y guárdalo NOMBRADO: copia las referencias actuales a un set
+      // congela NOMBRADO: copia las referencias actuales a un set
       const dirNombrado = path.join(U.DATA_DIR, carpetaAlbum(groupJid) + '@' + nombre);
       fs.rmSync(dirNombrado, { recursive: true, force: true }); fs.mkdirSync(dirNombrado, { recursive: true });
       for (const f of referenciasAlbum(groupJid)) fs.copyFileSync(f, path.join(dirNombrado, path.basename(f)));
-      return reply({ text: `💾 Album *${nombre}* guardado con ${referenciasAlbum(groupJid).length} referencia(s). Úsalo con *!img2 album use ${nombre}*.` });
+      return reply({ text: `💾 Album *${nombre}* guardado con ${referenciasAlbum(groupJid).length} referencia(s)${enAlbun ? ' (las activas)' : '' }. Úsalo con *!img2 album use ${nombre}*.` });
     }
     // !img2 album use <nombre>: activa ese set como referencias vivas
     if (/^album use\b/i.test(descripcion)) {
