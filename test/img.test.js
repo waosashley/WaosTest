@@ -63,7 +63,7 @@ test('!img traduce con deepseek, genera en runware y manda el jpeg con los tags'
   assert.match(registro[1].runware.positivePrompt, /1girl, pink hair/);
   assert.match(registro[1].runware.positivePrompt, /masterpiece/);
   assert.match(registro[1].runware.negativePrompt, /bad hands/);
-  assert.equal(registro[1].runware.model, 'noobai');
+  assert.equal(registro[1].runware.model, 'civitai:833294@1116447'); // NoobAI-XL vPred
   assert.ok(Buffer.isBuffer(dicho[0].image));
   assert.match(dicho[0].caption, /1girl, pink hair/);
   assert.match(dicho[0].caption, /0\.002/);
