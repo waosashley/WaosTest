@@ -323,8 +323,9 @@ test('!img2 album add guarda referencias y la generación las manda como referen
   try {
     await plugin.run({ sock: { sendPresenceUpdate: async () => {} }, msg: { key: { id: 'gen', remoteJid: grupo }, message: { conversation: '!img2 desnuda y sensual' } }, groupJid: grupo, senderJid: '7:0@s.whatsapp.net', isOwner: false, args: ['desnuda', 'y', 'sensual'], reply: async c => dicho.push(c) });
   } finally { globalThis.fetch = fetchOriginal; }
-  assert.equal(referenciasBody[0].parameters.reference_image_list.length, 2, 'mandó ambas referencias');
-  assert.equal(Buffer.from(referenciasBody[0].parameters.reference_image_list[0].image, 'base64').length > 0, true);
+  const listaRefs = referenciasBody[0].parameters.director_reference_image_list || referenciasBody[0].parameters.reference_image_list;
+  assert.equal(listaRefs.length, 2, 'mandó ambas referencias');
+  assert.equal(Buffer.from(listaRefs[0].image, 'base64').length > 0, true);
   assert.equal(dicho[0].image.toString(), 'con-album');
 });
 

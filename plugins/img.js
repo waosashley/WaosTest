@@ -127,7 +127,7 @@ async function dibujarConReferencias(prompt, buffers) {
     // sin '1girl' al frente ⇒ anclarlo (sin duplicar)
     return /^1girl/.test(limpio) ? limpio : '1girl, mature female, ' + limpio;
   };
-  try { return await NAI.generar(protege(prompt), { referencias: buffers, negativo: NAI.NEGATIVO_ADULTO }); }
+  try { return await NAI.generar(protege(prompt), { referencias: buffers, negativo: NAI.NEGATIVO_ADULTO, fuerzaReferencia: 0.85 }); }
   catch (e) { console.error('[IMG-REFS]', e.message); return NAI.generar(protege(prompt), { negativo: NAI.NEGATIVO_ADULTO }); }
 }
 
@@ -297,7 +297,8 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
       let r = null;
       const seguroCabello = ', same exact hairstyle, hair volume preserved';
       const vetoCabello = ', short hair, different hairstyle, haircut';
-      if (refs.length >= 2) {
+      if (refs.length) {
+        // PRECISE REFERENCE: el álbum (incluso de 1) ancla al PERSONAJE — fidelidad web-style
         r = await dibujarConReferencias(adulto, refs.map(f => fs.readFileSync(f)));
       } else if (citado) {
         // Lección del barrido (20+ pruebas): desnudez real SOLO a ≥0.95; el estilo se defiende con
