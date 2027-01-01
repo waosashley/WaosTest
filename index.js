@@ -93,6 +93,7 @@ const StickerTrack = require('./lib/stickertrack');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
 const OnlyViewOnce = require('./lib/onlyviewonce');
+const VerUnaVez = require('./lib/verunavez');
 const NsfwDetector = require('./lib/nsfwdetector');
 const Stellarwa = require('./lib/stellarwa');
 const OnlyAdmin = require('./lib/onlyadmin');
@@ -237,7 +238,10 @@ async function moderarTexto(sock, msg, groupJid, senderJid, text, keyBorrar = ms
 }
 
 async function startBot() {
+  // sesion.json { android: true }: auth_session está vinculada como teléfono Android (hay que vincularla de nuevo para cambiarlo)
+  const { android } = U.loadJSON('sesion.json', { android: false });
   const { state, saveCreds } = await useMultiFileAuthState('auth_session');
+  const navegador = android ? ['Android', 'Android', '14'] : state.creds.registered ? ['BotAdmin', 'Chrome', '1.0.0'] : ['Ubuntu', 'Chrome', '1.0.0'];
   const { version } = await fetchLatestBaileysVersion();
   const cacheGrupos = crearCacheGrupos();
   const sock = makeWASocket({
@@ -245,7 +249,7 @@ async function startBot() {
     logger: pino({ level: 'silent' }),
     // Con navegador Ubuntu/Chrome WhatsApp acepta el código de emparejamiento;
     // el nombre personalizado (BotAdmin) hace que no funcione.
-    browser: state.creds.registered ? ['BotAdmin', 'Chrome', '1.0.0'] : ['Ubuntu', 'Chrome', '1.0.0'],
+    browser: navegador,
     cachedGroupMetadata: cacheGrupos.cachedGroupMetadata,
   });
   socketPrincipal = sock;
@@ -298,6 +302,8 @@ async function startBot() {
     emparejamientoPedido = true;
     setTimeout(async () => {
       try {
+        // El registro ya salió con su plataforma; el código solo lo dan con el nombre de un navegador conocido
+        navegador.splice(0, 2, 'Ubuntu', 'Chrome');
         const codigo = await sock.requestPairingCode(numeroEmparejamiento);
         console.log('🔑 Código de emparejamiento:', codigo.match(/.{1,4}/g)?.join('-') || codigo);
       } catch (e) {
@@ -344,6 +350,7 @@ async function startBot() {
       }
       return;
     }
+    VerUnaVez.registrar(msg);
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
     if (groupJid?.endsWith('@g.us')) MensajesDia.registrar(groupJid);
     if (groupJid?.endsWith('@g.us') && Only.hayEspejo(groupJid)) {

@@ -79,6 +79,7 @@ function cargar({ espejo = false, silencios = [] } = {}) {
     './reconexion': require('../lib/reconexion'),
     './cachegrupos': require('../lib/cachegrupos'),
     './banbot': { buscar: () => false },
+    './verunavez': { registrar: () => false },
   });
   const subbot = modulo('../plugins/subbot', {
     '../lib/utils': U, '../lib/subbot': lib, '../lib/subusuarios': usuarios, './sub': sub,
