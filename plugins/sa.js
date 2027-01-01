@@ -7,6 +7,8 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
 const { esWebpAnimado, enviarStickerConAudio, guardarOggPorContenido } = require('../lib/audiosticker');
 const { reemplazarExifEnWebp, metadatosPorDefecto } = require('../lib/stickermeta');
+const VerUnaVez = require('../lib/verunavez');
+const VOSticker = require('../lib/viewonce-sticker');
 
 const execFileAsync = promisify(execFile);
 const DURACION_MAXIMA = 10;
@@ -153,15 +155,34 @@ module.exports = {
   name: 'sa',
   public: true,
   aliases: ['stickeraudio', 'saudio'],
-  run: async ({ sock, msg, groupJid, senderJid, args, reply }) => {
+  run: async ({ sock, msg, groupJid, senderJid, isAdmin, args, reply }) => {
+    const chat = groupJid || senderJid || msg.key?.remoteJid;
+
+    // Interruptor: !sa viewonce on|off — aceptar o ignorar los citados de una sola vista en !s y !sa
+    if ((args?.[0] || '').toLowerCase() === 'viewonce') {
+      if (!isAdmin) return reply({ text: '🔒 Solo admins pueden cambiar esta opción.' });
+      const op = (args[1] || '').toLowerCase();
+      if (op !== 'on' && op !== 'off') {
+        return reply({ text: `Uso: *!sa viewonce on|off* (ahora: ${VOSticker.activo(chat) ? 'on' : 'off'})` });
+      }
+      VOSticker.setActivo(chat, op === 'on');
+      return reply({ text: op === 'on'
+        ? '🫥 Viewonce activado: *!s* y *!sa* aceptan imágenes, vídeos y audios de una sola vista citados.'
+        : '🚫 Viewonce apagado: *!s* y *!sa* ignorarán los mensajes de una sola vista.' });
+    }
+
     const clave = `${groupJid}:${senderJid}`;
-    const q = U.getQuotedMedia(msg);
+    let q = U.getQuotedMedia(msg);
+    if (!q && VOSticker.activo(chat)) {
+      const vo = await VerUnaVez.deCitado(VerUnaVez.contexto(msg));
+      if (vo) q = { type: vo.tipo, buffer: vo.buffer, media: null, mimetype: vo.mimetype };
+    }
 
     try {
       if (q?.type === 'audio') {
-        const raw = await descargar(q.media, 'audio');
+        const raw = q.buffer || await descargar(q.media, 'audio');
         if (!raw.length) return reply({ text: '❌ No se pudo descargar el audio citado.' });
-        const { ogg, seconds } = await convertirAOgg(raw, U.audioExtFromMime(q.media.mimetype), DURACION_AUDIO_MAXIMA);
+        const { ogg, seconds } = await convertirAOgg(raw, U.audioExtFromMime(q.mimetype ?? q.media?.mimetype ?? ''), DURACION_AUDIO_MAXIMA);
         const pendiente = sesionVigente(clave);
         if (pendiente?.visual) {
           sesiones.delete(clave);
@@ -175,7 +196,7 @@ module.exports = {
       if (!q || !['image', 'video', 'sticker'].includes(q.type)) return reply({ text: USO });
 
       const { packname, author } = await nombresDesde(args, sock, groupJid, msg);
-      const visual = await descargar(q.media, q.type);
+      const visual = q.buffer || await descargar(q.media, q.type);
       if (!visual.length) return reply({ text: '❌ No se pudo descargar el archivo citado.' });
 
       const pendiente = sesionVigente(clave);

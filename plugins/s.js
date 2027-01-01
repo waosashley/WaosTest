@@ -1,18 +1,26 @@
 const U = require('../lib/utils');
 const SA = require('./sa');
 const { metadatosPorDefecto } = require('../lib/stickermeta');
+const VerUnaVez = require('../lib/verunavez');
+const VOSticker = require('../lib/viewonce-sticker');
 
 const USO = 'Uso: responde a una imagen, vídeo, GIF o sticker con *!s* para crear un sticker';
 
-// Convierte imagen, vídeo/GIF (máximo 10 s) o sticker en sticker con los metadatos por defecto
+// Convierte imagen, vídeo/GIF (máximo 10 s) o sticker en sticker con los metadatos por defecto.
+// Si el citado es de una sola vista y !sa viewonce está activo, lo resuelve igual.
 module.exports = {
   name: 's',
-  run: async ({ sock, msg, groupJid, reply }) => {
-    const q = U.getQuotedMedia(msg);
+  run: async ({ sock, msg, groupJid, senderJid, reply }) => {
+    const chat = groupJid || senderJid || msg.key?.remoteJid;
+    let q = U.getQuotedMedia(msg);
+    if (!q && VOSticker.activo(chat)) {
+      const vo = await VerUnaVez.deCitado(VerUnaVez.contexto(msg));
+      if (vo && vo.tipo !== 'audio') q = { type: vo.tipo, buffer: vo.buffer, media: null };
+    }
     if (!q || !['image', 'video', 'sticker'].includes(q.type)) return reply({ text: USO });
 
     try {
-      const buffer = await SA.descargar(q.media, q.type);
+      const buffer = q.buffer || await SA.descargar(q.media, q.type);
       if (!buffer.length) return reply({ text: '❌ No se pudo descargar el archivo citado.' });
       const webp = q.type === 'sticker' ? buffer : await SA.visualAWebp(buffer, q.type === 'video');
       const { packname, author } = await metadatosPorDefecto(sock, groupJid, msg);
