@@ -42,3 +42,43 @@ test('en el subbot igual: se guarda lo recibido de cualquiera', () => {
   assert.deepEqual(llega('s2', '333@lid', foto(), {}, suya), [true, 1], 'lo que le mandan otras personas');
   assert.deepEqual(llega('s3', '333@lid', foto(), { fromMe: true }, ['333:4@lid']), [false, 0]);
 });
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('persiste en disco: sobrevive el reinicio del bot (índice vacío)', async () => {
+  llega('disco1', '222@lid');
+  const dicho = [];
+  await plugin.run({ msg: { message: { extendedTextMessage: { text: '!view', contextInfo: { stanzaId: 'disco1' } } } }, senderJid: '222@lid', reply: async c => dicho.push(c) });
+  assert.equal(dicho[0].image.toString(), 'disco1');
+
+  V.reiniciarIndice(); // simulamos reinicio: la memoria se pierde, el disco queda
+  const dicho2 = [];
+  await plugin.run({ msg: { message: { extendedTextMessage: { text: '!view', contextInfo: { stanzaId: 'disco1' } } } }, senderJid: '222@lid', reply: async c => dicho2.push(c) });
+  assert.equal(dicho2[0].image.toString(), 'disco1', 'recuperado del disco');
+});
+
+test('si la descarga falló al llegar, la reintenta cuando alguien la pide', async () => {
+  let intentos = 0;
+  V.registrar(
+    { key: { id: 'falla1', remoteJid: '5@g.us', participant: '222@lid' }, message: foto() },
+    { descargar: async () => (++intentos === 1 ? null : { tipo: 'image', mimetype: 'image/jpeg', buffer: Buffer.from('ya-salio') }) },
+  );
+  const dicho = [];
+  await plugin.run({ msg: { message: { extendedTextMessage: { text: '!view', contextInfo: { stanzaId: 'falla1' } } } }, senderJid: '222@lid', reply: async c => dicho.push(c) });
+  assert.equal(intentos, 2);
+  assert.equal(dicho[0].image.toString(), 'ya-salio', 'el reintento en línea funcionó');
+});
+
+test('el barrido borra del disco lo que ya cumplió sus 24 horas', () => {
+  const carpeta = path.join(process.env.BOT_DATA_DIR, 'viewonce');
+  const viejo = path.join(carpeta, 'viejo.bin');
+  fs.writeFileSync(viejo, 'x');
+  const pasado = Date.now() - 25 * 60 * 60 * 1000;
+  fs.utimesSync(viejo, pasado / 1000, pasado / 1000);
+  const reciente = path.join(carpeta, 'reciente.bin');
+  fs.writeFileSync(reciente, 'x');
+  V.barrer(Date.now());
+  assert.equal(fs.existsSync(viejo), false, 'el viejo se borró');
+  assert.equal(fs.existsSync(reciente), true, 'el reciente queda');
+  fs.rmSync(reciente, { force: true });
+});
