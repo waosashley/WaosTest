@@ -1,8 +1,11 @@
 const U = require('../lib/utils');
 const RW = require('../lib/runware-img');
+const VO = require('../lib/viewonce-sticker');
+const VerUnaVez = require('../lib/verunavez');
 
 // !img: dibuja con NoobAI-XL (anime, estilo Illustrious) vía Runware.
 // El texto libre va por DeepSeek para volverse tags Danbooru. Límite diario por persona.
+// Con una imagen citada (o view-once, o sticker) edita esa imagen: !img traje de conejita → o !img 0.8 traje...
 const ARCHIVO_USO = 'img-uso.json';
 const MAX_AL_DIA = 12;
 const diaHoy = () => new Date().toISOString().slice(0, 10);
@@ -20,7 +23,23 @@ function contar(estados, numero, suma) {
   U.saveJSON(ARCHIVO_USO, estados);
 }
 
-const USO = `🎨 *!img <descripción>* — dibujo lo que me pidas (estilo anime).\nEjemplo: _!img chica de pelo rosa con suéter oversized en un café_\nMáximo ${MAX_AL_DIA} dibujos por día.`;
+const USO = `🎨 *!img <descripción>* — dibujo lo que me pidas (estilo anime).
+Ejemplo: _!img chica de pelo rosa con suéter oversized en un café_
+Responde a una imagen (o sticker, o foto de una sola vista) y te la *edito*: _!img traje de conejita_
+Con *!img 0.8* delante ajustas cuánto cambia (0.1 casi igual, 1 redibujo total).
+Máximo ${MAX_AL_DIA} al día.`;
+
+// El buffer del citado: imagen normal, sticker o view-once (por la caché del !view)
+async function citadoEditable(msg, groupJid, senderJid) {
+  const chat = groupJid || senderJid || msg.key?.remoteJid;
+  const vo = await VO.citado(msg, chat, { incluirAudio: false });
+  if (vo?.buffer) return vo.buffer;
+  const q = U.getQuotedMedia(msg);
+  if (!q || !['image', 'sticker'].includes(q.type)) return null;
+  if (q.buffer) return q.buffer;
+  try { return await RW.descargar(q.media, q.type === 'sticker' ? 'sticker' : 'image'); }
+  catch { return null; }
+}
 
 module.exports = {
   name: 'img',
@@ -29,7 +48,12 @@ module.exports = {
   run: async ({ sock, msg, groupJid, senderJid, isOwner, args, reply }) => {
     if (!RW.TIENE_CLAVE()) return reply({ text: '⚙️ Estoy sin llave de dibujo (RUNWARE_API_KEY). Avisa a la dueña.' });
 
-    const descripcion = (args || []).join(' ').trim();
+    let fuerza = null, descripcion = (args || []).join(' ').trim();
+    const mFuerza = /^([0-9](?:\.\d+)?)\s+/.exec(descripcion);
+    if (mFuerza) { fuerza = Math.min(1, Math.max(0.1, Number(mFuerza[1]))); descripcion = descripcion.slice(mFuerza[0].length); }
+
+    const citado = await citadoEditable(msg, groupJid, senderJid);
+    if (citado && !descripcion) return reply({ text: `Quise editar la imagen pero no me dijiste el cambio.\n${USO}` });
     if (!descripcion) return reply({ text: USO });
 
     const estados = U.loadJSON(ARCHIVO_USO, {});
@@ -40,11 +64,19 @@ module.exports = {
 
     await sock.sendPresenceUpdate('composing', groupJid).catch(() => {});
     try {
-      const tags = await RW.aTags(descripcion);
-      const { buffer, precioCreditos } = await RW.generar(`${tags}, ${RW.CLAVE_CALIDAD}`);
+      let tags;
+      if (citado) {
+        // edita: solo los tags del cambio, sin describir de nuevo lo que ya se ve
+        tags = (await RW.aTags(`Cambio pedido sobre la imagen: ${descripcion}. Solo etiquetas del CAMBIO (ropa, pose, expresión, fondo), sin repetir lo demás.`)).slice(0, 400);
+      } else {
+        tags = await RW.aTags(descripcion);
+      }
+      const prompt = `${tags}, ${RW.CLAVE_CALIDAD}`;
+      const r = citado ? await RW.editar(prompt, citado, { fuerza: fuerza ?? 0.6 }) : await RW.generar(prompt);
       contar(estados, numero, 1);
-      const costo = precioCreditos != null ? ` · 💳 ${Number(precioCreditos).toFixed(3)}` : '';
-      return reply({ image: buffer, caption: `🎨 ${tags}${costo}` });
+      const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
+      const pie = citado ? `🖌️ Editada (${(fuerza ?? 0.6).toFixed(2)}): ${tags}${costo}` : `🎨 ${tags}${costo}`;
+      return reply({ image: r.buffer, caption: pie });
     } catch (e) {
       console.error('[IMG]', e.message);
       const sinCredito = /sin créditos/.test(e.message);

@@ -83,3 +83,70 @@ test('créditos agotados: mensaje amable', async () => {
   const { dicho } = await correr('lama', { quien: '31:0@s.whatsapp.net', sinCreditos: true });
   assert.match(dicho[0].text, /créditos/);
 });
+
+// ---- edición de citados (img2img) ----
+const V = require('../lib/verunavez');
+const sharp = require('sharp');
+
+test('!img con imagen view-once citada la EDITA (img2img con fuerza por defecto)', async () => {
+  U.saveJSON('img-uso.json', {});
+  const png = await sharp({ create: { width: 600, height: 800, channels: 3, background: '#5468ff' } }).png().toBuffer();
+  V.registrar(
+    { key: { id: 'ed1', remoteJid: '1@g.us', participant: '9@lid' }, message: { viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('e'), mimetype: 'image/png', viewOnce: true } } } } },
+    { descargar: async () => ({ tipo: 'image', mimetype: 'image/png', buffer: png }) },
+  );
+  const registro = [], dicho = [];
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (url, opciones = {}) => {
+    const u = String(url);
+    if (u === 'https://api.runware.ai/v1') {
+      const t = JSON.parse(opciones.body).find(x => x.taskType === 'imageInference');
+      registro.push(t);
+      return { ok: true, status: 200, json: async () => ({ data: [{ taskType: 'imageInference', imageURL: URL_IMAGEN, cost: 0.003, seed: 1 }] }) };
+    }
+    if (u === 'https://api.deepseek.com/chat/completions') return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'bunny suit, rabbit ears' } }] }) };
+    if (u === URL_IMAGEN) return { ok: true, status: 200, arrayBuffer: async () => JPEG.buffer.slice(JPEG.byteOffset, JPEG.byteOffset + JPEG.byteLength) };
+    throw new Error('url rara ' + u);
+  };
+  try {
+    await plugin.run({
+      sock: { sendPresenceUpdate: async () => {} },
+      msg: { key: { id: 'e', remoteJid: '1@g.us' }, message: { extendedTextMessage: { text: '!img traje de conejita', contextInfo: { stanzaId: 'ed1', participant: '9@lid', quotedMessage: { imageMessage: { mediaKey: Buffer.from('e'), mimetype: 'image/png', viewOnce: true } } } } } },
+      groupJid: '1@g.us', senderJid: '2@lid', isOwner: false, args: ['traje', 'de', 'conejita'], reply: async c => dicho.push(c),
+    });
+  } finally { globalThis.fetch = fetchOriginal; }
+  const t = registro[0];
+  assert.ok(t.inputs?.seedImage.startsWith('data:image/png;base64,'), 'mandó la imagen semilla');
+  assert.equal(t.inputs.strength, 0.6);
+  assert.equal(t.width, 600, 'respeta el aspecto del origen (múltiplo de 8)');
+  assert.equal(t.height % 8, 0);
+  assert.match(dicho[0].caption, /Editada \(0\.60\)/);
+  assert.ok(Buffer.isBuffer(dicho[0].image));
+});
+
+test('!img 0.8 <cambio> fija la fuerza de la edición', async () => {
+  U.saveJSON('img-uso.json', {});
+  const registro = [], dicho = [];
+  const png = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#ffffff' } }).png().toBuffer();
+  V.registrar(
+    { key: { id: 'ed2', remoteJid: '1@g.us', participant: '9@lid' }, message: { viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('f'), mimetype: 'image/png', viewOnce: true } } } } },
+    { descargar: async () => ({ tipo: 'image', mimetype: 'image/png', buffer: png }) },
+  );
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (url, opciones = {}) => {
+    const u = String(url);
+    if (u === 'https://api.runware.ai/v1') { registro.push(JSON.parse(opciones.body).find(x => x.taskType === 'imageInference')); return { ok: true, status: 200, json: async () => ({ data: [{ taskType: 'imageInference', imageURL: URL_IMAGEN, cost: 0.003 }] }) }; }
+    if (u === 'https://api.deepseek.com/chat/completions') return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'swimsuit' } }] }) };
+    if (u === URL_IMAGEN) return { ok: true, status: 200, arrayBuffer: async () => JPEG.buffer.slice(JPEG.byteOffset, JPEG.byteOffset + JPEG.byteLength) };
+    throw new Error('url rara ' + u);
+  };
+  try {
+    await plugin.run({
+      sock: { sendPresenceUpdate: async () => {} },
+      msg: { key: { id: 'f', remoteJid: '1@g.us' }, message: { extendedTextMessage: { text: '!img 0.8 bikini', contextInfo: { stanzaId: 'ed2', participant: '9@lid', quotedMessage: { imageMessage: { mediaKey: Buffer.from('f'), mimetype: 'image/png', viewOnce: true } } } } } },
+      groupJid: '1@g.us', senderJid: '2@lid', isOwner: false, args: ['0.8', 'bikini'], reply: async c => dicho.push(c),
+    });
+  } finally { globalThis.fetch = fetchOriginal; }
+  assert.equal(registro[0].inputs.strength, 0.8);
+  assert.match(dicho[0].caption, /Editada \(0\.80\)/);
+});
