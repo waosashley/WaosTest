@@ -242,3 +242,43 @@ test('la fuerza de edición la decide DeepSeek según la magnitud del cambio (po
   assert.equal(registro[0].action, 'img2img');
     assert.ok(!/\[FUERZA/.test(dicho[0].caption), 'el marcador interno no sale en el pie');
 });
+
+test('la edición ancla la ficha de identidad del personaje y sanea términos de edad', async () => {
+  U.saveJSON('img-uso.json', {});
+  process.env.NOVELAI_TOKEN = 'pst-prueba';
+  const png = await sharp({ create: { width: 640, height: 640, channels: 3, background: '#999999' } }).png().toBuffer();
+  V.registrar(
+    { key: { id: 'id1', remoteJid: '1@g.us', participant: '9@lid' }, message: { viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('q'), mimetype: 'image/png', viewOnce: true } } } } },
+    { descargar: async () => ({ tipo: 'image', mimetype: 'image/png', buffer: png }) },
+  );
+  const prompts = [], dicho = [];
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (url, opciones = {}) => {
+    const u = String(url);
+    if (u === 'https://image.novelai.net/ai/generate-image') {
+      const c = JSON.parse(opciones.body);
+      prompts.push(c.input);
+      const zip = new AdmZip(); zip.addFile('image_0.png', Buffer.from('identidad-preservada'));
+      const zb = zip.toBuffer();
+      return { ok: true, status: 200, arrayBuffer: async () => zb.buffer.slice(zb.byteOffset, zb.byteOffset + zb.byteLength) };
+    }
+    if (u === 'https://api.deepseek.com/chat/completions') {
+      const cuerpo = JSON.parse(opciones.body);
+      // visión: pide imagen ⇒ devolvemos la ficha (con un término de edad a sanear)
+      if (Array.isArray(cuerpo.messages[1].content)) return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'pink hair, twintails, green eyes, child' } }] }) };
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'completely nude, lying, [FUERZA:0.98]' } }] }) };
+    }
+    throw new Error('url rara ' + u);
+  };
+  try {
+    await plugin.run({
+      sock: { sendPresenceUpdate: async () => {} },
+      msg: { key: { id: 'q', remoteJid: '1@g.us' }, message: { extendedTextMessage: { text: '!img2 hazla desnuda', contextInfo: { stanzaId: 'id1', participant: '9@lid', quotedMessage: { imageMessage: { mediaKey: Buffer.from('q'), mimetype: 'image/png', viewOnce: true } } } } } },
+      groupJid: '1@g.us', senderJid: '2@lid', isOwner: false, args: ['hazla', 'desnuda'], reply: async c => dicho.push(c),
+    });
+  } finally { globalThis.fetch = fetchOriginal; }
+  process.env.NOVELAI_TOKEN = '';
+  assert.match(prompts[0], /^pink hair, twintails, green eyes, young adult/), 'ficha de identidad al frente, "child" saneado';
+  assert.match(prompts[0], /completely nude/);
+  assert.match(dicho[0].caption, /Editada \(0\.98\)/);
+});

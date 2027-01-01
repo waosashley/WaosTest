@@ -1,5 +1,7 @@
 const U = require('../lib/utils');
+const sharp = require('sharp');
 const RW = require('../lib/runware-img');
+const { deepseekPrompt } = require('../lib/deepseek');
 const NAI = require('../lib/novelai-img');
 const VO = require('../lib/viewonce-sticker');
 const VerUnaVez = require('../lib/verunavez');
@@ -92,6 +94,14 @@ module.exports = {
     try {
       let tags;
       if (citado) {
+        // Ficha de identidad del personaje: cabello, ojos, rasgos (lo que NO debe cambiar nunca)
+        let ficha = '';
+        try {
+          ficha = (await deepseekPrompt(`Describir personaje dibujado: mira la imagen y devuelve SOLO etiquetas Danbooru (en inglés, minúsculas, separadas por coma) de los rasgos INVARIANTES del personaje: color y peinado de cabello, color de ojos, tono de piel, complexión, rasgos distintivos (mecónio, cuernos, pecas, cicatrices, orejas...). NO menciones ropa, pose, expresión ni fondo. Máximo 12 etiquetas.`,
+            'mira y devuélvelas', await sharp(citado).flatten({ background: '#ffffff' }).jpeg({ quality: 85 }).toBuffer())).slice(0, 300);
+        } catch (e) { console.error('[IMG-FICHA]', e.message); }
+        // Nunca términos de edad en un prompt que puede traer desnudez: se normaliza a rasgos seguros
+        ficha = ficha.replace(/\b(child|children|kid|kids|loli|young girl|young boy|minor|toddler|small child|preteen|pre-teen|underage)\b/gi, 'young adult').replace(/,\s*,/g, ', ');
         // edita: solo los tags del cambio; DeepSeek también decide CUÁNTO cambiar según la magnitud del pedido
         const bruto = await RW.aTags(`Cambio pedido sobre la imagen: ${descripcion}.
 Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, expresión, fondo), sin repetir el resto, manteniendo el MISMO personaje; y al final, en una línea propia, [FUERZA:número] indicando cuánto debe cambiar la imagen según la magnitud del pedido (la escala corre ALTA, el motor casi no suelta la composición por debajo de 0.9):
@@ -102,7 +112,7 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
         );
         const mMagnitud = /\[FUERZA:([0-9.]+)\]/.exec(bruto);
         if (!fuerza) fuerza = mMagnitud ? Math.min(0.99, Math.max(0.2, Number(mMagnitud[1]))) : 0.9;
-        tags = bruto.replace(/\s*\[FUERZA:[0-9.]+\]\s*/g, ' ').trim().slice(0, 400);
+        tags = ((ficha ? ficha + ', ' : '') + bruto).replace(/\s*\[FUERZA:[0-9.]+\]\s*/g, ' ').trim().slice(0, 380);
       } else {
         tags = await RW.aTags(descripcion);
       }

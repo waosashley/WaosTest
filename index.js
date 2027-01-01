@@ -82,6 +82,7 @@ const Greetings = require('./lib/greetings');
 const Hitos = require('./lib/hitos');
 const Topdf = require('./plugins/topdf');
 const LimpiarClaves = require('./lib/limpiar-claves');
+const DevJobs = require('./lib/devjobs');
 const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
@@ -352,6 +353,7 @@ async function startBot() {
       return;
     }
     VerUnaVez.registrar(msg);
+    DevJobs.verMensaje(msg, groupJid);
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
     if (groupJid?.endsWith('@g.us')) MensajesDia.registrar(groupJid);
     if (groupJid?.endsWith('@g.us') && Only.hayEspejo(groupJid)) {
@@ -691,6 +693,7 @@ Panel.preparar(plugins, () => socketPrincipal);
 Fish.preparar(() => socketPrincipal);
 Manga.preparar(() => socketPrincipal);
 LimpiarClaves.empezar();
+DevJobs.preparar(() => socketPrincipal);
 plugins.get('miembrosfb')?.empezar(() => socketPrincipal);
 Promise.resolve(Dominio.iniciar()).then(() => { const Lienzo = require('./lib/lienzo'); Lienzo.preparar(() => socketPrincipal); return Lienzo.iniciar(); }).catch(e => console.error('[DOMINIO]', e.message));
 Administracion.preparar(plugins, () => socketPrincipal);
