@@ -134,6 +134,14 @@ Todas las generaciones y ediciones respetan estos rasgos.` });
     if (/^album\b/i.test(descripcion)) {
       const sub = (descripcion.replace(/^album\s*/i, '').split(/\s+/)[0] || '').toLowerCase();
       if (sub === 'limpiar') { limpiarAlbum(groupJid); return reply({ text: '🗑️ Álbum vaciado.' }); }
+      if (sub === 'quitar' || sub === 'remove') {
+        const refs = referenciasAlbum(groupJid);
+        if (!refs.length) return reply({ text: '📚 El álbum ya está vacío.' });
+        const nro = parseInt(descripcion.replace(/^album\s+quitar\s*/i, ''), 10);
+        if (!nro || !refs[nro - 1]) return reply({ text: '¿Cuál quito? Así están:\n' + refs.map((f, i) => `*${i + 1}* — \`${path.basename(f)}\``).join('\n') + '\nUsa: *!img2 album quitar 2* (por ejemplo)' });
+        fs.rmSync(refs[nro - 1], { force: true });
+        return reply({ text: `🗑️ Quitada la nº ${nro}. Quedan ${referenciasAlbum(groupJid).length} en el álbum.` });
+      }
       if (sub === 'add' || sub === 'agregar') {
         const buffer = await citadoEditable(msg, groupJid, senderJid);
         if (!buffer) return reply({ text: 'Responde con *!img2 album add* a un dibujo del personaje para guardarlo de referencia (hasta 4).' });
@@ -142,7 +150,7 @@ Todas las generaciones y ediciones respetan estos rasgos.` });
       }
       const refs = referenciasAlbum(groupJid);
       return reply({ text: refs.length
-        ? `📚 Álbum: ${refs.length} referencia(s). Úsalas automáticamente en cualquier !img2. Con *album add* (respondiendo a un dibujo) agregas más (máx ${MAX_REFERENCIAS}), con *album limpiar* vacías.`
+        ? `📚 Álbum: ${refs.length} referencia(s):\n${refs.map((f, i) => `*${i + 1}* — \`${path.basename(f)}\``).join('\n')}\n\n*album add* (respondiendo a un dibujo) agrega (máx ${MAX_REFERENCIAS}), *album quitar 2* saca una, *album limpiar* vacía todo.`
         : '📚 Álbum vacío. Responde a un dibujo del personaje con *!img2 album add* para empezar (hasta 4).' });
     }
 
