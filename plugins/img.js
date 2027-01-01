@@ -292,28 +292,24 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
       // Anti-infantilismo SIEMPRE: cuerpo adulto anclado aunque el pedido no lo diga
       const refs = referenciasAlbum(groupJid);
       const adulto = /^(1girl|mature)/.test(tags) ? tags : '1girl, mature female, ' + tags;
-      // INPAINTING cuando hay citado/memoria y el cambio viste/desviste o cambia una zona localizada:
-      // el resto de la imagen queda píxel a píxel (fidelidad de editor web)
+      // EDICIÓN: img2img completo (técnica 3, la elegida en la comparativa: sin cuadros)
+      // con el CABELLO BLOQUEADO en el prompt: es el rasgo que el modelo más cambia por su cuenta
       let r = null;
-      if (citado && !refs.length) {
-        try {
-          const cajas = await cajasDeRopa(citado);
-          if (cajas.length) {
-            const seamless = ', seamless skin, smooth transitions, matching colors, same character, same face';
-            r = await NAI.inpintar(promptAdulto + seamless, citado, cajas, { fuerza: fuerza ?? 0.78, negativo: NAI.NEGATIVO_ADULTO + ', visible seams, hard edges, color banding, patchwork body' });
-          }
-        } catch (e) { console.error('[IMG-INPAINT]', e.message.slice(0, 90)); }
-      }
-      if (!r) {
-        r = await (refs.length >= 2
-          ? dibujarConReferencias(adulto, refs.map(f => fs.readFileSync(f)))
-          : dibujar(`${adulto}, ${RW.CLAVE_CALIDAD}`, citado, fuerza ?? 0.9));
+      const seguroCabello = ', same exact hairstyle, hair volume preserved';
+      const vetoCabello = ', short hair, different hairstyle, haircut';
+      if (refs.length >= 2) {
+        r = await dibujarConReferencias(adulto, refs.map(f => fs.readFileSync(f)));
+      } else if (citado) {
+        r = await NAI.editar(adulto + seguroCabello, citado, { fuerza: fuerza ?? 0.85, negativo: (NAI.NEGATIVO_ADULTO + ', child, loli' + vetoCabello) })
+          .catch(async e => { console.error('[IMG-EDIT-NAI]', e.message.slice(0, 80)); return dibujar(`${adulto}${seguroCabello}, ${RW.CLAVE_CALIDAD}`, citado, fuerza ?? 0.85); });
+      } else {
+        r = await dibujar(`${adulto}, ${RW.CLAVE_CALIDAD}`, null, fuerza);
       }
       if (citado) recordarUltima(`${groupJid}:${numeroDe(senderJid)}`, r.buffer);
       contar(estados, numero, 1);
       const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';
       const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
-      const tramite = r.inpainted ? '🪄 Repintado quirúrgico' : estabaCita ? '🖌️ Editada' : '🖌️ Siguiendo con la anterior';
+      const tramite = estabaCita ? '🖌️ Editada' : '🖌️ Siguiendo con la anterior';
       const pie = citado ? `${tramite} (${(fuerza ?? 0.9).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
       return reply({ image: r.buffer, caption: pie });
     } catch (e) {
