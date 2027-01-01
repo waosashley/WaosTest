@@ -1,3 +1,4 @@
+require('./lib/parche-business').aplicar(); // antes de cargar Baileys
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode-terminal');
 const pino = require('pino');
