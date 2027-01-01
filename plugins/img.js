@@ -92,19 +92,28 @@ module.exports = {
     try {
       let tags;
       if (citado) {
-        // edita: solo los tags del cambio, sin describir de nuevo lo que ya se ve
-        tags = (await RW.aTags(`Cambio pedido sobre la imagen: ${descripcion}. Solo etiquetas del CAMBIO (ropa o desnudez, pose, expresión, fondo), sin repetir el resto; el resultado debe seguir siendo el MISMO personaje de la imagen.`)).slice(0, 400);
+        // edita: solo los tags del cambio; DeepSeek también decide CUÁNTO cambiar según la magnitud del pedido
+        const bruto = await RW.aTags(`Cambio pedido sobre la imagen: ${descripcion}.
+Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, expresión, fondo), sin repetir el resto, manteniendo el MISMO personaje; y al final, en una línea propia, [FUERZA:número] indicando cuánto debe cambiar la imagen según la magnitud del pedido:
+- 0.3: solo un accesorio, color o expresión leve
+- 0.6: cambio de ropa o personaje de fondo
+- 0.9: cambio de pose, posición del cuerpo, ángulo de cámara, desnudez amplia o escena nueva
+- 0.97: reconstrucción casi completa`
+        );
+        const mMagnitud = /\[FUERZA:([0-9.]+)\]/.exec(bruto);
+        if (!fuerza) fuerza = mMagnitud ? Math.min(0.97, Math.max(0.15, Number(mMagnitud[1]))) : 0.8;
+        tags = bruto.replace(/\s*\[FUERZA:[0-9.]+\]\s*/g, ' ').trim().slice(0, 400);
       } else {
         tags = await RW.aTags(descripcion);
       }
       const prompt = `${tags}, ${RW.CLAVE_CALIDAD}`;
-      const r = await dibujar(prompt, citado, fuerza ?? 0.75);
+      const r = await dibujar(prompt, citado, fuerza ?? 0.8);
       if (citado) recordarUltima(`${groupJid}:${numeroDe(senderJid)}`, r.buffer);
       contar(estados, numero, 1);
       const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';
       const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
       const tramite = estabaCita ? '🖌️ Editada' : '🖌️ Siguiendo con la anterior';
-      const pie = citado ? `${tramite} (${(fuerza ?? 0.75).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
+      const pie = citado ? `${tramite} (${(fuerza ?? 0.8).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
       return reply({ image: r.buffer, caption: pie });
     } catch (e) {
       console.error('[IMG]', e.message);

@@ -117,10 +117,10 @@ test('!img con imagen view-once citada la EDITA (img2img con fuerza por defecto)
   } finally { globalThis.fetch = fetchOriginal; }
   const t = registro[0];
   assert.ok(t.inputs?.seedImage.startsWith('data:image/png;base64,'), 'mandó la imagen semilla');
-  assert.equal(t.inputs.strength, 0.75);
+  assert.equal(t.inputs.strength, 0.8);
   assert.equal(t.width, 600, 'respeta el aspecto del origen (múltiplo de 8)');
   assert.equal(t.height % 8, 0);
-  assert.match(dicho[0].caption, /Editada \(0\.75\)/);
+  assert.match(dicho[0].caption, /Editada \(0\.80\)/);
   assert.ok(Buffer.isBuffer(dicho[0].image));
 });
 
@@ -207,4 +207,40 @@ test('el plugin !img2 usa NovelAI primero y cae a Runware si falla', async () =>
   assert.equal(imagenes[0].motor, 'runware', 'NovelAI falló y cayó a Runware');
   assert.match(dicho[0].caption, /Runware/);
   delete process.env.NOVELAI_TOKEN;
+});
+
+test('la fuerza de edición la decide DeepSeek según la magnitud del cambio (pose ⇒ 0.9)', async () => {
+  U.saveJSON('img-uso.json', {});
+  process.env.NOVELAI_TOKEN = 'pst-prueba';
+  const png = await sharp({ create: { width: 640, height: 640, channels: 3, background: '#123456' } }).png().toBuffer();
+  V.registrar(
+    { key: { id: 'fz1', remoteJid: '1@g.us', participant: '9@lid' }, message: { viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('z'), mimetype: 'image/png', viewOnce: true } } } } },
+    { descargar: async () => ({ tipo: 'image', mimetype: 'image/png', buffer: png }) },
+  );
+  const registro = [], dicho = [];
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (url, opciones = {}) => {
+    const u = String(url);
+    if (u === 'https://image.novelai.net/ai/generate-image') {
+      const c = JSON.parse(opciones.body);
+      registro.push(c);
+      const zip = new AdmZip(); zip.addFile('image_0.png', Buffer.from('editado-con-fuerza-dinamica'));
+      const zb = zip.toBuffer();
+      return { ok: true, status: 200, arrayBuffer: async () => zb.buffer.slice(zb.byteOffset, zb.byteOffset + zb.byteLength) };
+    }
+    if (u === 'https://api.deepseek.com/chat/completions') return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'sitting on floor, legs spread, [FUERZA:0.9]' } }] }) };
+    throw new Error('url rara ' + u);
+  };
+  try {
+    await plugin.run({
+      sock: { sendPresenceUpdate: async () => {} },
+      msg: { key: { id: 'z', remoteJid: '1@g.us' }, message: { extendedTextMessage: { text: '!img2 cámbiale la pose', contextInfo: { stanzaId: 'fz1', participant: '9@lid', quotedMessage: { imageMessage: { mediaKey: Buffer.from('z'), mimetype: 'image/png', viewOnce: true } } } } } },
+      groupJid: '1@g.us', senderJid: '2@lid', isOwner: false, args: ['cámbiale', 'la', 'pose'], reply: async c => dicho.push(c),
+    });
+  } finally { globalThis.fetch = fetchOriginal; }
+  process.env.NOVELAI_TOKEN = '';
+  assert.equal(registro[0].parameters.strength, 0.9, 'pose ⇒ fuerza 0.9 elegida por DeepSeek');
+  assert.equal(registro[0].action, 'img2img');
+  assert.match(dicho[0].caption, /Editada \(0\.90\)/);
+  assert.ok(!/\[FUERZA/.test(dicho[0].caption), 'el marcador interno no sale en el pie');
 });
