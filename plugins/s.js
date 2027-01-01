@@ -12,11 +12,13 @@ module.exports = {
   name: 's',
   run: async ({ sock, msg, groupJid, senderJid, reply }) => {
     const chat = groupJid || senderJid || msg.key?.remoteJid;
-    let q = U.getQuotedMedia(msg);
-    if (!q && VOSticker.activo(chat)) {
+    // Los citados de una sola vista primero por la caché: el nodo citado suele venir sin URL válida
+    let q = null;
+    if (VOSticker.activo(chat)) {
       const vo = await VerUnaVez.deCitado(VerUnaVez.contexto(msg));
       if (vo && vo.tipo !== 'audio') q = { type: vo.tipo, buffer: vo.buffer, media: null };
     }
+    if (!q) q = U.getQuotedMedia(msg);
     if (!q || !['image', 'video', 'sticker'].includes(q.type)) return reply({ text: USO });
 
     try {

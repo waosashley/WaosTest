@@ -10,6 +10,29 @@ const Stickermeta = require('../lib/stickermeta');
 const fotoView = () => ({ viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('k'), mimetype: 'image/jpeg', viewOnce: true } } } });
 
 // Metemos una foto de una sola vista en la caché (como si hubiera llegado por el chat)
+test("!s prefiere la caché aunque el nodo citado tenga media 'roto'", async () => {
+  // La foto llegó y vive en caché ('cit1'). Al citarla, el nodo interno trae viewOnce a nivel imagen,
+  // así que getQuotedMedia también lo devuelve, pero sin URL válida: la descarga directa revienta.
+  const citado = { stanzaId: 'cit1', participant: '9@lid', quotedMessage: { imageMessage: { mediaKey: Buffer.from('k'), mimetype: 'image/jpeg', viewOnce: true } } };
+  const msg = { key: { id: 'cmd2', remoteJid: '1@g.us' }, message: { extendedTextMessage: { text: '!s', contextInfo: citado } } };
+  const enviados = [];
+  const sock = { sendMessage: async (_j, c) => enviados.push(c) };
+  const origMeta = Stickermeta.metadatosPorDefecto, origDesc = SA.descargar, origWebp = SA.visualAWebp, origExif = SA.reemplazarExifEnWebp;
+  Stickermeta.metadatosPorDefecto = async () => ({ packname: 'P', author: 'A' });
+  SA.descargar = async () => { throw new Error('No valid media URL or directPath present in message'); };
+  SA.visualAWebp = async () => Buffer.from('RIFFxxxxWEBPwebp');
+  SA.reemplazarExifEnWebp = w => w;
+  try {
+    await sPlugin.run({ sock, msg, groupJid: '1@g.us', senderJid: '2@lid', reply: async () => {} });
+    assert.equal(enviados.length, 1, 'salio de la caché sin tocar la descarga rota');
+  } finally {
+    Stickermeta.metadatosPorDefecto = origMeta;
+    SA.descargar = origDesc;
+    SA.visualAWebp = origWebp;
+    SA.reemplazarExifEnWebp = origExif;
+  }
+});
+
 V.registrar(
   { key: { id: 'cit1', remoteJid: '1@g.us', participant: '9@lid' }, message: fotoView() },
   { descargar: async () => ({ tipo: 'image', mimetype: 'image/jpeg', buffer: Buffer.from('imagen') }) },

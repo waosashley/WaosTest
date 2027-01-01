@@ -172,11 +172,13 @@ module.exports = {
     }
 
     const clave = `${groupJid}:${senderJid}`;
-    let q = U.getQuotedMedia(msg);
-    if (!q && VOSticker.activo(chat)) {
+    // Los citados de una sola vista primero por la caché: el nodo citado suele venir sin URL válida
+    let q = null;
+    if (VOSticker.activo(chat)) {
       const vo = await VerUnaVez.deCitado(VerUnaVez.contexto(msg));
       if (vo) q = { type: vo.tipo, buffer: vo.buffer, media: null, mimetype: vo.mimetype };
     }
+    if (!q) q = U.getQuotedMedia(msg);
 
     try {
       if (q?.type === 'audio') {
