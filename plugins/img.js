@@ -1,4 +1,6 @@
 const U = require('../lib/utils');
+const fs = require('fs');
+const path = require('path');
 const sharp = require('sharp');
 const RW = require('../lib/runware-img');
 const { deepseekPrompt } = require('../lib/deepseek');
@@ -12,6 +14,29 @@ const VerUnaVez = require('../lib/verunavez');
 const ARCHIVO_USO = 'img-uso.json';
 const ARCHIVO_PERSONAJES = 'img-personajes.json'; // chat → ficha del personaje (pisaaa la deducción automática)
 const MAX_AL_DIA = 12;
+
+// Álbum de referencias del personaje por chat: hasta 4 dibujos que la dueña junta para la identidad
+const ALBUM_DIR = 'img-album';
+const MAX_REFERENCIAS = 4;
+const carpetaAlbum = chat => path.join(ALBUM_DIR, seguroChat(chat));
+const seguroChat = c => String(c || 'x').replace(/[^A-Za-z0-9_-]/g, '_');
+function referenciasAlbum(chat) {
+  const dir = path.join(U.DATA_DIR, carpetaAlbum(chat));
+  try { return fs.readdirSync(dir).filter(f => /\.(png|jpe?g)$/i.test(f)).sort().slice(0, MAX_REFERENCIAS).map(f => path.join(dir, f)); }
+  catch { return []; }
+}
+function guardarEnAlbum(chat, buffer) {
+  const dir = path.join(U.DATA_DIR, carpetaAlbum(chat));
+  fs.mkdirSync(dir, { recursive: true });
+  const nombre = `ref-${Date.now()}-${Math.floor(Math.random()*1e4)}.png`;
+  fs.writeFileSync(path.join(dir, nombre), buffer);
+  const contador = referenciasAlbum(chat).length;
+  // si se pasa de MAX, elimina las más viejas
+  const lista = referenciasAlbum(chat);
+  while (lista.length > MAX_REFERENCIAS) { fs.rmSync(lista[0], { force: true }); lista.shift(); }
+  return contador;
+}
+function limpiarAlbum(chat) { return fs.rmSync(path.join(U.DATA_DIR, carpetaAlbum(chat)), { recursive: true, force: true }); }
 
 // Ficha de personaje definida por el staff: !img2 personaje <rasgos>. Cargada en caliente (sin reinicio)
 function fichaPersonaje(chat) {
@@ -66,6 +91,12 @@ async function citadoEditable(msg, groupJid, senderJid) {
   catch { return null; }
 }
 
+// Generación guiada por el álbum (solo NovelAI soporta varias referencias; si falla, sin refs)
+async function dibujarConReferencias(prompt, buffers) {
+  try { return await NAI.generar(prompt, { referencias: buffers }); }
+  catch (e) { console.error('[IMG-REFS]', e.message); return NAI.generar(prompt); }
+}
+
 // Dibuja con NovelAI V4.5 (calidad máxima) y si falla, cae a Runware NoobAI
 async function dibujar(prompt, citado, fuerza, semilla) {
   const errores = [];
@@ -97,6 +128,22 @@ ${fichaPersonaje(groupJid) || '(todavía no definida; la deduzco de la imagen ci
       return reply({ text: `🎀 Personaje del grupo fijado:
 ${tags}
 Todas las generaciones y ediciones respetan estos rasgos.` });
+    }
+
+    // !img2 album add|limpiar — colección de dibujos del personaje (hasta 4 referencias)
+    if (/^album\b/i.test(descripcion)) {
+      const sub = (descripcion.replace(/^album\s*/i, '').split(/\s+/)[0] || '').toLowerCase();
+      if (sub === 'limpiar') { limpiarAlbum(groupJid); return reply({ text: '🗑️ Álbum vaciado.' }); }
+      if (sub === 'add' || sub === 'agregar') {
+        const buffer = await citadoEditable(msg, groupJid, senderJid);
+        if (!buffer) return reply({ text: 'Responde con *!img2 album add* a un dibujo del personaje para guardarlo de referencia (hasta 4).' });
+        const total = guardarEnAlbum(groupJid, buffer);
+        return reply({ text: `📚 Referencia guardada (${total}/${MAX_REFERENCIAS}). Con 3 o 4 distintas (poses/ángulos) la identidad sale mucha mejor.` });
+      }
+      const refs = referenciasAlbum(groupJid);
+      return reply({ text: refs.length
+        ? `📚 Álbum: ${refs.length} referencia(s). Úsalas automáticamente en cualquier !img2. Con *album add* (respondiendo a un dibujo) agregas más (máx ${MAX_REFERENCIAS}), con *album limpiar* vacías.`
+        : '📚 Álbum vacío. Responde a un dibujo del personaje con *!img2 album add* para empezar (hasta 4).' });
     }
 
     const mFuerza = /^([0-9](?:\.\d+)?)\s+/.exec(descripcion);
@@ -142,7 +189,11 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
         tags = await RW.aTags(descripcion);
       }
       const prompt = `${tags}, ${RW.CLAVE_CALIDAD}`;
-      const r = await dibujar(prompt, citado, fuerza ?? 0.8);
+      // Con álbum de referencias se genera libre guiado por ellas (identidad máxima, pose libre)
+      const refs = referenciasAlbum(groupJid);
+      const r = await (refs.length >= 2
+        ? dibujarConReferencias(prompt, refs.map(f => fs.readFileSync(f)))
+        : dibujar(prompt, citado, fuerza ?? 0.8));
       if (citado) recordarUltima(`${groupJid}:${numeroDe(senderJid)}`, r.buffer);
       contar(estados, numero, 1);
       const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';

@@ -284,3 +284,46 @@ test('la edición ancla la ficha de identidad del personaje y sanea términos de
   assert.match(prompts[0], /completely nude/);
   assert.match(dicho[0].caption, /Editada \(0\.98\)/);
 });
+
+// ---- álbum de referencias ----
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('!img2 album add guarda referencias y la generación las manda como reference_image_list', async () => {
+  U.saveJSON('img-uso.json', {});
+  process.env.NOVELAI_TOKEN = 'pst-prueba';
+  const grupo = 'album@g.us';
+  const dibujo = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#abcdef' } }).png().toBuffer();
+  const citadoDibujo = { key: { id: 'a1', remoteJid: grupo }, message: { extendedTextMessage: { text: 'img', contextInfo: { stanzaId: 'a1', participant: '9@lid', quotedMessage: { imageMessage: { mediaKey: Buffer.from('r'), mimetype: 'image/png', viewOnce: true } } } } } };
+  V.registrar(
+    { key: { id: 'a1', remoteJid: grupo, participant: '9@lid' }, message: { viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('r'), mimetype: 'image/png', viewOnce: true } } } } },
+    { descargar: async () => ({ tipo: 'image', mimetype: 'image/png', buffer: dibujo }) },
+  );
+  const add = async () => {
+    const dicho = [];
+    await plugin.run({ sock: { sendPresenceUpdate: async () => {} }, msg: { ...citadoDibujo, key: { ...citadoDibujo.key, id: 'a' + Math.random() } }, groupJid: grupo, senderJid: '7:0@s.whatsapp.net', isOwner: false, args: ['album', 'add'], reply: async c => dicho.push(c) });
+    return dicho[0].text;
+  };
+  assert.match(await add(), /1\/4/);
+  assert.match(await add(), /2\/4/);
+  const referenciasBody = [];
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (url, opciones = {}) => {
+    const u = String(url);
+    if (u === 'https://image.novelai.net/ai/generate-image') {
+      const c = JSON.parse(opciones.body); referenciasBody.push(c);
+      const zip = new AdmZip(); zip.addFile('image_0.png', Buffer.from('con-album'));
+      const zb = zip.toBuffer();
+      return { ok: true, status: 200, arrayBuffer: async () => zb.buffer.slice(zb.byteOffset, zb.byteOffset + zb.byteLength) };
+    }
+    if (u === 'https://api.deepseek.com/chat/completions') return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '1girl, nude' } }] }) };
+    throw new Error('url rara ' + u);
+  };
+  const dicho = [];
+  try {
+    await plugin.run({ sock: { sendPresenceUpdate: async () => {} }, msg: { key: { id: 'gen', remoteJid: grupo }, message: { conversation: '!img2 desnuda y sensual' } }, groupJid: grupo, senderJid: '7:0@s.whatsapp.net', isOwner: false, args: ['desnuda', 'y', 'sensual'], reply: async c => dicho.push(c) });
+  } finally { globalThis.fetch = fetchOriginal; }
+  assert.equal(referenciasBody[0].parameters.reference_image_list.length, 2, 'mandó ambas referencias');
+  assert.equal(Buffer.from(referenciasBody[0].parameters.reference_image_list[0].image, 'base64').length > 0, true);
+  assert.equal(dicho[0].image.toString(), 'con-album');
+});
