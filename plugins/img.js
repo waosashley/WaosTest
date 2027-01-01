@@ -1,5 +1,6 @@
 const U = require('../lib/utils');
 const RW = require('../lib/runware-img');
+const NAI = require('../lib/novelai-img');
 const VO = require('../lib/viewonce-sticker');
 const VerUnaVez = require('../lib/verunavez');
 
@@ -41,12 +42,23 @@ async function citadoEditable(msg, groupJid, senderJid) {
   catch { return null; }
 }
 
+// Dibuja con NovelAI V4.5 (calidad máxima) y si falla, cae a Runware NoobAI
+async function dibujar(prompt, citado, fuerza, semilla) {
+  const errores = [];
+  for (const motor of [NAI.TIENE_CLAVE() && NAI, RW.TIENE_CLAVE() && RW].filter(Boolean)) {
+    try {
+      return citado ? await motor.editar(prompt, citado, { fuerza }) : await motor.generar(prompt, { semilla });
+    } catch (e) { errores.push(`${motor === NAI ? 'NovelAI' : 'Runware'}: ${e.message}`); }
+  }
+  throw new Error(errores.join(' | ') || 'ningún motor disponible');
+}
+
 module.exports = {
   name: 'img2',
   aliases: ['dibuja', 'dibujar', 'dibujo'],
   public: true,
   run: async ({ sock, msg, groupJid, senderJid, isOwner, args, reply }) => {
-    if (!RW.TIENE_CLAVE()) return reply({ text: '⚙️ Estoy sin llave de dibujo (RUNWARE_API_KEY). Avisa a la dueña.' });
+    if (!NAI.TIENE_CLAVE() && !RW.TIENE_CLAVE()) return reply({ text: '⚙️ Estoy sin llaves de dibujo (NOVELAI_TOKEN / RUNWARE_API_KEY). Avisa a la dueña.' });
 
     let fuerza = null, descripcion = (args || []).join(' ').trim();
     const mFuerza = /^([0-9](?:\.\d+)?)\s+/.exec(descripcion);
@@ -73,10 +85,11 @@ module.exports = {
         tags = await RW.aTags(descripcion);
       }
       const prompt = `${tags}, ${RW.CLAVE_CALIDAD}`;
-      const r = citado ? await RW.editar(prompt, citado, { fuerza: fuerza ?? 0.75 }) : await RW.generar(prompt);
+      const r = await dibujar(prompt, citado, fuerza ?? 0.75);
       contar(estados, numero, 1);
+      const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';
       const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
-      const pie = citado ? `🖌️ Editada (${(fuerza ?? 0.75).toFixed(2)}): ${tags}${costo}` : `🎨 ${tags}${costo}`;
+      const pie = citado ? `🖌️ Editada (${(fuerza ?? 0.75).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
       return reply({ image: r.buffer, caption: pie });
     } catch (e) {
       console.error('[IMG]', e.message);

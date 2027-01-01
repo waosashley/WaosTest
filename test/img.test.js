@@ -150,3 +150,61 @@ test('!img 0.8 <cambio> fija la fuerza de la edición', async () => {
   assert.equal(registro[0].inputs.strength, 0.8);
   assert.match(dicho[0].caption, /Editada \(0\.80\)/);
 });
+
+// ---- motor NovelAI ----
+const NAI = require('../lib/novelai-img');
+const AdmZip = require('adm-zip');
+
+test('NovelAI: envía el cuerpo correcto y descomprime el PNG', async () => {
+  process.env.NOVELAI_TOKEN = 'pst-prueba';
+  const cuerpoRecibido = [];
+  const zip = new AdmZip();
+  zip.addFile('image_0.png', Buffer.from('png-de-prueba'));
+  const traerMock = async (url, opciones = {}) => {
+    assert.equal(String(url), 'https://image.novelai.net/ai/generate-image');
+    cuerpoRecibido.push(JSON.parse(opciones.body));
+    const zb = zip.toBuffer();
+    return { ok: true, status: 200, arrayBuffer: async () => zb.buffer.slice(zb.byteOffset, zb.byteOffset + zb.byteLength) };
+  };
+  const r = await NAI.generar('1girl, nude, masterpiece', { semilla: 42, traer: traerMock });
+  assert.equal(r.buffer.toString(), 'png-de-prueba');
+  assert.equal(r.motor, 'novelai');
+  const c = cuerpoRecibido[0];
+  assert.equal(c.model, 'nai-diffusion-4-5-full');
+  assert.equal(c.input, '1girl, nude, masterpiece');
+  assert.equal(c.parameters.seed, 42);
+  assert.equal(c.parameters.steps, 23);
+  // edición: base64 crudo y strength
+  await NAI.editar('bunny suit', Buffer.from('imagen'), { fuerza: 0.8, traer: traerMock });
+  const e = cuerpoRecibido[1];
+  assert.equal(e.action, 'img2img');
+  assert.equal(e.parameters.strength, 0.8);
+  assert.equal(Buffer.from(e.parameters.image, 'base64').toString(), 'imagen');
+});
+
+test('el plugin !img2 usa NovelAI primero y cae a Runware si falla', async () => {
+  U.saveJSON('img-uso.json', {});
+  process.env.NOVELAI_TOKEN = 'pst-prueba';
+  process.env.RUNWARE_API_KEY = 'prueba';
+  const imagenes = [];
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = async (url, opciones = {}) => {
+    const u = String(url);
+    if (u === 'https://image.novelai.net/ai/generate-image') return { ok: false, status: 500, arrayBuffer: async () => Buffer.from('{"statusCode":500,"message":"boom"}') };
+    if (u === 'https://api.runware.ai/v1') { const t = JSON.parse(opciones.body).find(x => x.taskType === 'imageInference'); imagenes.push({ motor: 'runware', prompt: t.positivePrompt }); return { ok: true, status: 200, json: async () => ({ data: [{ taskType: 'imageInference', imageURL: URL_IMAGEN, cost: 0.003 }] }) }; }
+    if (u === 'https://api.deepseek.com/chat/completions') return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: TAGS } }] }) };
+    if (u === URL_IMAGEN) return { ok: true, status: 200, arrayBuffer: async () => JPEG.buffer.slice(JPEG.byteOffset, JPEG.byteOffset + JPEG.byteLength) };
+    throw new Error('url rara ' + u);
+  };
+  const dicho = [];
+  try {
+    await plugin.run({
+      sock: { sendPresenceUpdate: async () => {} },
+      msg: { key: { id: 'n', remoteJid: '1@g.us' }, message: { conversation: '!img2 chica de la luna' } },
+      groupJid: '1@g.us', senderJid: '41:0@s.whatsapp.net', isOwner: false, args: ['chica', 'de', 'la', 'luna'], reply: async c => dicho.push(c),
+    });
+  } finally { globalThis.fetch = fetchOriginal; }
+  assert.equal(imagenes[0].motor, 'runware', 'NovelAI falló y cayó a Runware');
+  assert.match(dicho[0].caption, /Runware/);
+  delete process.env.NOVELAI_TOKEN;
+});
