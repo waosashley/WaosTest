@@ -9,6 +9,17 @@ const VerUnaVez = require('../lib/verunavez');
 // Con una imagen citada (o view-once, o sticker) edita esa imagen: !img traje de conejita → o !img 0.8 traje...
 const ARCHIVO_USO = 'img-uso.json';
 const MAX_AL_DIA = 12;
+const TTL_ULTIMA = 30 * 60 * 1000; // la última imagen vale media hora para seguir editándola sin citarla
+
+// Última imagen generada por chat y persona, para que «!img2 hazla desnuda» sin citar siga siendo sobre ELLA
+const ultimas = new Map(); // `${groupJid}:${numero}` → { buffer, ts }
+function recordarUltima(clave, buffer) { ultimas.set(clave, { buffer, ts: Date.now() }); }
+function ultimaRecordada(clave) {
+  const u = ultimas.get(clave);
+  if (!u) return null;
+  if (Date.now() - u.ts > TTL_ULTIMA) { ultimas.delete(clave); return null; }
+  return u.buffer;
+}
 const diaHoy = () => new Date().toISOString().slice(0, 10);
 const numeroDe = jid => String(jid || '').split(':')[0].split('@')[0];
 
@@ -64,7 +75,9 @@ module.exports = {
     const mFuerza = /^([0-9](?:\.\d+)?)\s+/.exec(descripcion);
     if (mFuerza) { fuerza = Math.min(1, Math.max(0.1, Number(mFuerza[1]))); descripcion = descripcion.slice(mFuerza[0].length); }
 
-    const citado = await citadoEditable(msg, groupJid, senderJid);
+    const citadoDirecto = await citadoEditable(msg, groupJid, senderJid);
+    const citado = citadoDirecto || ultimaRecordada(`${groupJid}:${numeroDe(senderJid)}`);
+    const estabaCita = !!citadoDirecto;
     if (citado && !descripcion) return reply({ text: `Quise editar la imagen pero no me dijiste el cambio.\n${USO}` });
     if (!descripcion) return reply({ text: USO });
 
@@ -86,10 +99,12 @@ module.exports = {
       }
       const prompt = `${tags}, ${RW.CLAVE_CALIDAD}`;
       const r = await dibujar(prompt, citado, fuerza ?? 0.75);
+      if (citado) recordarUltima(`${groupJid}:${numeroDe(senderJid)}`, r.buffer);
       contar(estados, numero, 1);
       const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';
       const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
-      const pie = citado ? `🖌️ Editada (${(fuerza ?? 0.75).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
+      const tramite = estabaCita ? '🖌️ Editada' : '🖌️ Siguiendo con la anterior';
+      const pie = citado ? `${tramite} (${(fuerza ?? 0.75).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
       return reply({ image: r.buffer, caption: pie });
     } catch (e) {
       console.error('[IMG]', e.message);
