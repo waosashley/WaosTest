@@ -282,6 +282,7 @@ const CATEGORIES = [
     ['!pclub elenco', 'Personajes de The P-Club disponibles y cuáles tienen voz'],
     ['!pclub audio on|off', 'El elenco de The P-Club contesta con notas de voz (solo owners; la dueña y los owners siempre lo tienen con audio)'],
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
+    ['!img <descripción>', 'Dibuja lo que le pidas en estilo anime. Ejemplo: !img chica de pelo rosa con suéter en un café. Máximo 12 dibujos al día por persona'],
     ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],
     ['!distorsion', 'Distorsiona imagen, vídeo o sticker como en mala calidad y satura el audio (responde; nivel 1-10, 10 = peor)'],
     ['!noviewoncesteal', 'Evita que otros usen .s/#s/!s en imágenes de ver una vez y borra su sticker (on/off)'],
