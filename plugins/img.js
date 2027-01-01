@@ -94,14 +94,14 @@ module.exports = {
       if (citado) {
         // edita: solo los tags del cambio; DeepSeek también decide CUÁNTO cambiar según la magnitud del pedido
         const bruto = await RW.aTags(`Cambio pedido sobre la imagen: ${descripcion}.
-Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, expresión, fondo), sin repetir el resto, manteniendo el MISMO personaje; y al final, en una línea propia, [FUERZA:número] indicando cuánto debe cambiar la imagen según la magnitud del pedido:
-- 0.3: solo un accesorio, color o expresión leve
-- 0.6: cambio de ropa o personaje de fondo
-- 0.9: cambio de pose, posición del cuerpo, ángulo de cámara, desnudez amplia o escena nueva
-- 0.97: reconstrucción casi completa`
+Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, expresión, fondo), sin repetir el resto, manteniendo el MISMO personaje; y al final, en una línea propia, [FUERZA:número] indicando cuánto debe cambiar la imagen según la magnitud del pedido (la escala corre ALTA, el motor casi no suelta la composición por debajo de 0.9):
+- 0.35: solo un accesorio, color o expresión leve
+- 0.75: cambio de ropa sin tocar pose, o un objeto de fondo
+- 0.98: cambio de pose, desnudez parcial o amplia, otro ángulo, escena diferente — TODO lo que involucre cuerpo o indumentaria amplia
+- 0.99: redibujo casi completo conservando apenas al personaje`
         );
         const mMagnitud = /\[FUERZA:([0-9.]+)\]/.exec(bruto);
-        if (!fuerza) fuerza = mMagnitud ? Math.min(0.97, Math.max(0.15, Number(mMagnitud[1]))) : 0.8;
+        if (!fuerza) fuerza = mMagnitud ? Math.min(0.99, Math.max(0.2, Number(mMagnitud[1]))) : 0.9;
         tags = bruto.replace(/\s*\[FUERZA:[0-9.]+\]\s*/g, ' ').trim().slice(0, 400);
       } else {
         tags = await RW.aTags(descripcion);
@@ -113,7 +113,7 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
       const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';
       const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
       const tramite = estabaCita ? '🖌️ Editada' : '🖌️ Siguiendo con la anterior';
-      const pie = citado ? `${tramite} (${(fuerza ?? 0.8).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
+      const pie = citado ? `${tramite} (${(fuerza ?? 0.9).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
       return reply({ image: r.buffer, caption: pie });
     } catch (e) {
       console.error('[IMG]', e.message);

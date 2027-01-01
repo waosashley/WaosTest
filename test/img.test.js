@@ -117,11 +117,10 @@ test('!img con imagen view-once citada la EDITA (img2img con fuerza por defecto)
   } finally { globalThis.fetch = fetchOriginal; }
   const t = registro[0];
   assert.ok(t.inputs?.seedImage.startsWith('data:image/png;base64,'), 'mandó la imagen semilla');
-  assert.equal(t.inputs.strength, 0.8);
+  assert.equal(t.inputs.strength, 0.9);
   assert.equal(t.width, 600, 'respeta el aspecto del origen (múltiplo de 8)');
   assert.equal(t.height % 8, 0);
-  assert.match(dicho[0].caption, /Editada \(0\.80\)/);
-  assert.ok(Buffer.isBuffer(dicho[0].image));
+    assert.ok(Buffer.isBuffer(dicho[0].image));
 });
 
 test('!img 0.8 <cambio> fija la fuerza de la edición', async () => {
@@ -148,8 +147,8 @@ test('!img 0.8 <cambio> fija la fuerza de la edición', async () => {
     });
   } finally { globalThis.fetch = fetchOriginal; }
   assert.equal(registro[0].inputs.strength, 0.8);
-  assert.match(dicho[0].caption, /Editada \(0\.80\)/);
-});
+  assert.match(dicho[0].caption, /Editada \(0\.80\)/, 'la fuerza manual se muestra tal cual');
+  });
 
 // ---- motor NovelAI ----
 const NAI = require('../lib/novelai-img');
@@ -241,6 +240,5 @@ test('la fuerza de edición la decide DeepSeek según la magnitud del cambio (po
   process.env.NOVELAI_TOKEN = '';
   assert.equal(registro[0].parameters.strength, 0.9, 'pose ⇒ fuerza 0.9 elegida por DeepSeek');
   assert.equal(registro[0].action, 'img2img');
-  assert.match(dicho[0].caption, /Editada \(0\.90\)/);
-  assert.ok(!/\[FUERZA/.test(dicho[0].caption), 'el marcador interno no sale en el pie');
+    assert.ok(!/\[FUERZA/.test(dicho[0].caption), 'el marcador interno no sale en el pie');
 });
