@@ -9,6 +9,24 @@ const VO = require('../lib/viewonce-sticker');
 const AlbumCollector = require('../lib/album-collector');
 const VerUnaVez = require('../lib/verunavez');
 
+// ===== DETECTOR DE REGIONES DE ROPA (para inpainting automático) =====
+// DeepSeek visión devuelve las cajas aproximadas de la INDUMENTARIA; se amplan con margen
+async function cajasDeRopa(imagenBuffer) {
+  const jpeg = await sharp(imagenBuffer).flatten({ background: '#ffffff' }).resize({ width: 1100 }).jpeg({ quality: 90 }).toBuffer();
+  const respuesta = await deepseekPrompt(
+    'Mira la imagen y localiza la INDUMENTARIA/ROPA que viste el personaje (prendas del torso y piernas, también lo pegado al cuerpo como leotardos). Devuelve SOLO un JSON válido: {"cajas":[{"x1":número,"y1":número,"x2":número,"y2":número}]} en coordenadas de PÍXELES de una imagen de 1100 de ancho y su alto proporcional. Sé GENEROSO: cada prenda completa con 12% de margen extra. Ningún texto fuera del JSON.',
+    'detecta la ropa', jpeg,
+  );
+  const limpio = String(respuesta).replace(/```json|```/g, '').trim();
+  const parsed = JSON.parse(limpio.match(/\{[\s\S]*\}/)?.[0] || '{}');
+  const meta = await sharp(imagenBuffer).metadata();
+  const factor = meta.width / 1100;
+  return (parsed.cajas || [])
+    .filter(c => c.x2 > c.x1 && c.y2 > c.y1)
+    .map(c => ({ x1: c.x1 * factor * 0.94, y1: c.y1 * factor * 0.94, x2: c.x2 * factor * 1.06, y2: c.y2 * factor * 1.06 }))
+    .slice(0, 6);
+}
+
 // !img: dibuja con NoobAI-XL (anime, estilo Illustrious) vía Runware.
 // El texto libre va por DeepSeek para volverse tags Danbooru. Límite diario por persona.
 // Con una imagen citada (o view-once, o sticker) edita esa imagen: !img traje de conejita → o !img 0.8 traje...
@@ -274,14 +292,27 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
       // Anti-infantilismo SIEMPRE: cuerpo adulto anclado aunque el pedido no lo diga
       const refs = referenciasAlbum(groupJid);
       const adulto = /^(1girl|mature)/.test(tags) ? tags : '1girl, mature female, ' + tags;
-      const r = await (refs.length >= 2
-        ? dibujarConReferencias(adulto, refs.map(f => fs.readFileSync(f)))
-        : dibujar(`${adulto}, ${RW.CLAVE_CALIDAD}`, citado, fuerza ?? 0.9));
+      // INPAINTING cuando hay citado/memoria y el cambio viste/desviste o cambia una zona localizada:
+      // el resto de la imagen queda píxel a píxel (fidelidad de editor web)
+      let r = null;
+      if (citado && !refs.length) {
+        try {
+          const cajas = await cajasDeRopa(citado);
+          if (cajas.length) {
+            r = await NAI.inpintar(promptAdulto, citado, cajas, { fuerza: fuerza ?? 0.85, negativo: NAI.NEGATIVO_ADULTO });
+          }
+        } catch (e) { console.error('[IMG-INPAINT]', e.message.slice(0, 90)); }
+      }
+      if (!r) {
+        r = await (refs.length >= 2
+          ? dibujarConReferencias(adulto, refs.map(f => fs.readFileSync(f)))
+          : dibujar(`${adulto}, ${RW.CLAVE_CALIDAD}`, citado, fuerza ?? 0.9));
+      }
       if (citado) recordarUltima(`${groupJid}:${numeroDe(senderJid)}`, r.buffer);
       contar(estados, numero, 1);
       const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';
       const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
-      const tramite = estabaCita ? '🖌️ Editada' : '🖌️ Siguiendo con la anterior';
+      const tramite = r.inpainted ? '🪄 Repintado quirúrgico' : estabaCita ? '🖌️ Editada' : '🖌️ Siguiendo con la anterior';
       const pie = citado ? `${tramite} (${(fuerza ?? 0.9).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
       return reply({ image: r.buffer, caption: pie });
     } catch (e) {

@@ -375,3 +375,37 @@ test('!img2 album add citando una foto de un álbum guardas TODAS las del álbum
   });
   assert.match(dicho[0].text, /(1|2)\/4/);
 });
+
+test('inpintar: manda image+mask al modelo inpainting y devuelve SIN alpha', async () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  process.env.NOVELAI_TOKEN = 'pst-prueba';
+  const cuerpoRec = [];
+  const bufeResp = [];
+  const traerMock = async (url, opciones = {}) => {
+    assert.equal(String(url), 'https://image.novelai.net/ai/generate-image');
+    const cuerpo = JSON.parse(opciones.body);
+    cuerpoRec.push(cuerpo);
+    const AdmZip = require('adm-zip');
+    const zip = new AdmZip();
+    const png = await sharp({ create: { width: cuerpo.parameters.width, height: cuerpo.parameters.height, channels: 4, background: { r: 10, g: 200, b: 10, alpha: 0.4 } } }).png().toBuffer();
+    zip.addFile('image_0.png', png);
+    const zb = zip.toBuffer();
+    bufeResp.push(Buffer.from(zb));
+    return { ok: true, status: 200, arrayBuffer: async () => zb.buffer.slice(zb.byteOffset, zb.byteOffset + zb.byteLength) };
+  };
+  const img = await sharp({ create: { width: 1200, height: 1600, channels: 3, background: '#5468ff' } }).png().toBuffer(); // dims NO múltiplo de 64
+  const cajas = [{ x1: 370, y1: 450, x2: 690, y2: 780 }];
+  const r = await NAI.inpintar('completely nude', img, cajas, { fuerza: 0.85, traer: traerMock });
+  const c = cuerpoRec[0];
+  assert.equal(c.action, 'infill');
+  assert.equal(c.model, 'nai-diffusion-4-5-full-inpainting');
+  assert.equal(c.parameters.width, 1216, 'dims al múltiplo de 64 para arriba');
+  assert.equal(c.parameters.add_original_image, true);
+  assert.ok(Buffer.from(c.parameters.mask, 'base64').length > 0);
+  // dims originales restauradas en la entrega, SIN alpha
+  const metaOut = await sharp(r.buffer).metadata();
+  assert.equal(metaOut.width, 1200);
+  assert.equal(metaOut.height, 1600);
+  assert.equal(metaOut.hasAlpha, false, 'aplanada para WhatsApp');
+  assert.equal(r.inpainted, true);
+});
