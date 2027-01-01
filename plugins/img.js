@@ -299,7 +299,8 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
         try {
           const cajas = await cajasDeRopa(citado);
           if (cajas.length) {
-            r = await NAI.inpintar(promptAdulto, citado, cajas, { fuerza: fuerza ?? 0.85, negativo: NAI.NEGATIVO_ADULTO });
+            const seamless = ', seamless skin, smooth transitions, matching colors, same character, same face';
+            r = await NAI.inpintar(promptAdulto + seamless, citado, cajas, { fuerza: fuerza ?? 0.78, negativo: NAI.NEGATIVO_ADULTO + ', visible seams, hard edges, color banding, patchwork body' });
           }
         } catch (e) { console.error('[IMG-INPAINT]', e.message.slice(0, 90)); }
       }
