@@ -1,6 +1,7 @@
 const sharp = require('sharp');
 const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
+const VO = require('../lib/viewonce-sticker');
 const { partesComando } = require('../lib/ruta-comandos');
 
 const USO = 'Uso: responde a una imagen con *!topdf nombre* (sin el .pdf). Ej.: *!topdf tarea de mate*\nPara juntar varias: *!topdf multi nombre*';
@@ -63,13 +64,23 @@ function componer(imagenes) {
 
 const aPdf = async (...entradas) => componer(await Promise.all(entradas.map(e => aJpeg(e, MAX_LADO))));
 
-async function bajar({ media, tipo }) {
+const bajar = async ({ media, tipo, buffer }) => {
+  if (buffer) return buffer;
   const partes = [];
   for await (const c of await downloadContentFromMessage(media, tipo)) partes.push(c);
   return Buffer.concat(partes);
 }
 const pesaDemasiado = ({ media }) => Number(media.fileLength || 0) > MAX_BYTES;
 const citada = msg => imagenDe(msg.message?.extendedTextMessage?.contextInfo?.quotedMessage);
+// Un citado de una sola vista se resuelve por la caché (el nodo citado no se puede descargar)
+const citadaViewOnce = async (msg, chat) => {
+  const vo = await VO.citado(msg, chat, { incluirAudio: false });
+  return vo ? { media: null, tipo: 'image', buffer: vo.buffer } : null;
+};
+const primeraImagen = async (msg, chat) => {
+  if (!VO.esCitadaViewOnce(msg)) return citada(msg); // camino rápido sincrónico: no rompe carreras con las sesiones
+  return (await citadaViewOnce(msg, chat)) || citada(msg);
+};
 const documento = (pdf, nombre) => ({ document: pdf, mimetype: 'application/pdf', fileName: nombreArchivo(nombre) });
 
 // El comando escrito en el pie de una foto o de un archivo, o null
@@ -133,7 +144,11 @@ async function checkAnswer(sock, chat, persona, msg, text) {
   const t = text.trim().toLowerCase();
   const reply = c => sock.sendMessage(chat, c, { quoted: msg });
   if (t === 'listo') { await terminar(id, reply); return true; }
-  const imagen = /^\d{1,3}$/.test(t) && citada(msg);
+  // Sin await en el camino común: registar la página sincrónicamente evita carreras con la sesión
+  let imagen = false;
+  if (/^\d{1,3}$/.test(t)) {
+    imagen = VO.esCitadaViewOnce(msg) ? (await citadaViewOnce(msg, chat)) || citada(msg) : citada(msg);
+  }
   if (!imagen) return false;
   await poner(id, Number(t), imagen, { sock, chat, msg, reply });
   return true;
@@ -151,7 +166,7 @@ module.exports = {
   run: async ({ sock, msg, groupJid, senderJid, args, reply }) => {
     const id = clave(groupJid, senderJid);
     const sub = (args[0] || '').toLowerCase();
-    const imagen = citada(msg) || imagenDe(msg.message);
+    const imagen = await primeraImagen(msg, groupJid) || imagenDe(msg.message);
     const abierta = sesiones.has(id);
     try {
       if (sub === 'multi') {

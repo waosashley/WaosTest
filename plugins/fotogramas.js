@@ -7,6 +7,7 @@ const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const Procesos = require('../lib/procesos');
 const { parseTiempo } = require('./cutaudio');
+const VO = require('../lib/viewonce-sticker');
 
 const USO = 'Uso: responde a un vídeo con:\n' +
   '*!fotogramas* → te dejo elegir normal o rotoscopia\n' +
@@ -202,7 +203,9 @@ module.exports = {
       return reply({ text: '⚠️ El tiempo final debe ser mayor que el inicial.' });
     }
 
-    const q = U.getQuotedMedia(msg);
+    const esVO = VO.esCitadaViewOnce(msg);
+    const q = esVO ? await VO.citado(msg, groupJid, { incluirAudio: false }) : U.getQuotedMedia(msg);
+    if (esVO && !q) return reply({ text: USO }); // interruptor apagado ⇒ ignoramos el view-once
     if (q?.type !== 'video') return reply({ text: USO });
 
     const previo = descartarPendiente(clave);
@@ -212,7 +215,8 @@ module.exports = {
     const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
     try {
       await reply({ text: '📥 Descargando vídeo...' });
-      await U.downloadMediaTo(q.media, 'video', inPath);
+      if (q.buffer) fs.writeFileSync(inPath, q.buffer);
+      else await U.downloadMediaTo(q.media, 'video', inPath);
       const info = await infoVideo(inPath);
       if (inicio >= info.duracion) {
         fs.rmSync(inPath, { force: true });

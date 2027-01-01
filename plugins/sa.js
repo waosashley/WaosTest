@@ -132,7 +132,7 @@ async function generarSticker({ sock, groupJid, msg, visual, tipo, audio, packna
 
 // Usado por !sav: el audio y la imagen salen del mismo vídeo
 async function crearStickerDeVideo({ sock, msg, groupJid, args, reply, q }) {
-  const visual = await descargar(q.media, 'video');
+  const visual = q.buffer || await descargar(q.media, 'video');
   if (!visual.length) return reply({ text: '❌ No se pudo descargar el vídeo citado.' });
   const audio = await extraerAudioDeVideo(visual);
   if (!audio) return reply({ text: '❌ Este vídeo no tiene audio.' });
@@ -172,12 +172,11 @@ module.exports = {
     }
 
     const clave = `${groupJid}:${senderJid}`;
-    // Los citados de una sola vista primero por la caché: el nodo citado suele venir sin URL válida
-    let q = null;
-    if (VOSticker.activo(chat)) {
-      const vo = await VerUnaVez.deCitado(VerUnaVez.contexto(msg));
-      if (vo) q = { type: vo.tipo, buffer: vo.buffer, media: null, mimetype: vo.mimetype };
-    }
+    // Los citados de una sola vista primero por la caché: el nodo citado suele venir sin URL válida.
+    // Con !sa viewonce apagado, se ignoran por completo.
+    const esVO = VOSticker.esCitadaViewOnce(msg);
+    let q = esVO ? await VOSticker.citado(msg, chat) : null;
+    if (esVO && !q) return reply({ text: USO });
     if (!q) q = U.getQuotedMedia(msg);
 
     try {

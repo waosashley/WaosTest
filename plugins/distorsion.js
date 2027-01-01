@@ -6,6 +6,7 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const AudioSticker = require('../lib/audiosticker');
+const VO = require('../lib/viewonce-sticker');
 
 const USO = 'Uso: responde a una imagen, vídeo o sticker con *!distorsion <1-999999>* (a partir de 10 la imagen ya no empeora, pero el audio sigue saturándose)';
 const LIMITE_VIDEO = 16 * 1024 * 1024;
@@ -61,18 +62,19 @@ async function distorsionarSticker({ sock, msg, groupJid, sticker, nivel }) {
   }
 }
 
-async function distorsionarImagen({ sock, msg, groupJid, media, nivel }) {
-  const entrada = await descargar(media, 'image');
+async function distorsionarImagen({ sock, msg, groupJid, media, buffer, nivel }) {
+  const entrada = buffer ?? await descargar(media, 'image');
   const salida = await pixelar(entrada, nivel, img => img.jpeg({ quality: calidadDe(nivel) }).toBuffer());
   await sock.sendMessage(groupJid, { image: salida }, { quoted: msg });
 }
 
-async function distorsionarVideo({ sock, msg, groupJid, senderJid, senderPn, media, nivel, reply }) {
+async function distorsionarVideo({ sock, msg, groupJid, senderJid, senderPn, media, buffer, nivel, reply }) {
   const id = crypto.randomBytes(6).toString('hex');
   const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
   const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
   try {
-    await U.downloadMediaTo(media, 'video', inPath);
+    if (buffer) fs.writeFileSync(inPath, buffer);
+    else await U.downloadMediaTo(media, 'video', inPath);
     const f = factorDe(nivel);
     // Reduce y vuelve a ampliar la imagen con vecino más cercano; el audio se satura y se recodifica
     await ff.runFFmpeg([
@@ -109,11 +111,13 @@ module.exports = {
         return await distorsionarSticker({ sock, msg, groupJid, sticker, nivel });
       }
 
-      const q = U.getQuotedMedia(msg);
-      if (q?.type === 'image') return await distorsionarImagen({ sock, msg, groupJid, media: q.media, nivel });
+      const esVO = VO.esCitadaViewOnce(msg);
+      const q = esVO ? await VO.citado(msg, groupJid, { incluirAudio: false }) : U.getQuotedMedia(msg);
+      if (esVO && !q) return reply({ text: USO }); // interruptor apagado ⇒ ignoramos el view-once
+      if (q?.type === 'image') return await distorsionarImagen({ sock, msg, groupJid, media: q.media, buffer: q.buffer, nivel });
       if (q?.type === 'video') {
         if (!ff.FFMPEG) return reply({ text: '❌ ffmpeg no está instalado en el servidor.' });
-        return await distorsionarVideo({ sock, msg, groupJid, senderJid, senderPn, media: q.media, nivel, reply });
+        return await distorsionarVideo({ sock, msg, groupJid, senderJid, senderPn, media: q.media, buffer: q.buffer, nivel, reply });
       }
       return reply({ text: USO });
     } catch (e) {

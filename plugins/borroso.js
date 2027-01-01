@@ -6,6 +6,7 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const AudioSticker = require('../lib/audiosticker');
+const VO = require('../lib/viewonce-sticker');
 
 const USO = 'Uso: responde a una imagen, vídeo o sticker con *!borroso <1-10>* (10 = lo más borroso)';
 const LIMITE_VIDEO = 16 * 1024 * 1024;
@@ -38,18 +39,19 @@ async function borrarSticker({ sock, msg, groupJid, sticker, nivel, reply }) {
   await AudioSticker.enviarStickerConAudio(sock, groupJid, msg, borroso, ogg, seconds, animado);
 }
 
-async function borrarImagen({ sock, msg, groupJid, media, nivel }) {
-  const entrada = await descargar(media, 'image');
+async function borrarImagen({ sock, msg, groupJid, media, buffer, nivel }) {
+  const entrada = buffer ?? await descargar(media, 'image');
   const salida = await sharp(entrada).blur(sigmaDe(nivel)).jpeg({ quality: 90 }).toBuffer();
   await sock.sendMessage(groupJid, { image: salida }, { quoted: msg });
 }
 
-async function borrarVideo({ sock, msg, groupJid, senderJid, senderPn, media, nivel, reply }) {
+async function borrarVideo({ sock, msg, groupJid, senderJid, senderPn, media, buffer, nivel, reply }) {
   const id = crypto.randomBytes(6).toString('hex');
   const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
   const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
   try {
-    await U.downloadMediaTo(media, 'video', inPath);
+    if (buffer) fs.writeFileSync(inPath, buffer);
+    else await U.downloadMediaTo(media, 'video', inPath);
     const sigma = sigmaDe(nivel);
     // Desenfoque de la imagen (recodificada); el audio se copia sin tocar
     await ff.runFFmpeg([
@@ -81,11 +83,13 @@ module.exports = {
         return await borrarSticker({ sock, msg, groupJid, sticker, nivel, reply });
       }
 
-      const q = U.getQuotedMedia(msg);
-      if (q?.type === 'image') return await borrarImagen({ sock, msg, groupJid, media: q.media, nivel });
+      const esVO = VO.esCitadaViewOnce(msg);
+      const q = esVO ? await VO.citado(msg, groupJid, { incluirAudio: false }) : U.getQuotedMedia(msg);
+      if (esVO && !q) return reply({ text: USO }); // interruptor apagado ⇒ ignoramos el view-once
+      if (q?.type === 'image') return await borrarImagen({ sock, msg, groupJid, media: q.media, buffer: q.buffer, nivel });
       if (q?.type === 'video') {
         if (!ff.FFMPEG) return reply({ text: '❌ ffmpeg no está instalado en el servidor.' });
-        return await borrarVideo({ sock, msg, groupJid, senderJid, senderPn, media: q.media, nivel, reply });
+        return await borrarVideo({ sock, msg, groupJid, senderJid, senderPn, media: q.media, buffer: q.buffer, nivel, reply });
       }
       return reply({ text: USO });
     } catch (e) {

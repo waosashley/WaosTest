@@ -8,6 +8,7 @@ const U = require('../lib/utils');
 const ff = require('../lib/ffmpeg');
 const AudioSticker = require('../lib/audiosticker');
 const SA = require('./sa');
+const VO = require('../lib/viewonce-sticker');
 
 const execFileAsync = promisify(execFile);
 
@@ -63,10 +64,11 @@ async function ejecutarSaturacionVideo(inPath, outPath, nivel) {
 }
 
 // Devuelve el OGG saturado de un medio de audio descargable de WhatsApp
-async function saturarMedia(media, nivel) {
-  const inPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_in${U.audioExtFromMime(media.mimetype)}`);
+async function saturarMedia(media, nivel, buffer = null) {
+  const inPath = path.join(U.TMP_DIR, `${crypto.randomBytes(6).toString('hex')}_in${buffer ? U.audioExtFromMime(buffer.mimetypeArg) : U.audioExtFromMime(media.mimetype)}`);
   try {
-    await U.downloadMediaTo(media, 'audio', inPath);
+    if (buffer?.data) fs.writeFileSync(inPath, buffer.data);
+    else await U.downloadMediaTo(media, 'audio', inPath);
     return await ejecutarSaturacion(inPath, nivel);
   } finally {
     try { fs.unlinkSync(inPath); } catch (e) {}
@@ -119,7 +121,9 @@ module.exports = {
       return saturarSticker({ sock, msg, groupJid, sticker, nivel, reply });
     }
 
-    const q = U.getQuotedMedia(msg);
+    const esVO = VO.esCitadaViewOnce(msg);
+    const q = esVO ? await VO.citado(msg, groupJid) : U.getQuotedMedia(msg);
+    if (esVO && !q) return reply({ text: USO }); // interruptor apagado ⇒ ignoramos el view-once
     if (q?.type !== 'audio' && q?.type !== 'video') return reply({ text: USO });
     if (!ff.FFMPEG) return reply({ text: '❌ ffmpeg no está instalado en el servidor.' });
 
@@ -128,7 +132,8 @@ module.exports = {
       const inPath = path.join(U.TMP_DIR, `${id}_in.mp4`);
       const outPath = path.join(U.TMP_DIR, `${id}_out.mp4`);
       try {
-        await U.downloadMediaTo(q.media, 'video', inPath);
+        if (q.buffer) fs.writeFileSync(inPath, q.buffer);
+        else await U.downloadMediaTo(q.media, 'video', inPath);
         const video = await ejecutarSaturacionVideo(inPath, outPath, nivel);
         const exento = U.esDuenaPrincipal(senderJid, senderPn);
         if (!exento && video.length > LIMITE_VIDEO) return reply({ text: '⚠️ El vídeo saturado supera 16 MB.' });
@@ -144,7 +149,7 @@ module.exports = {
     }
 
     try {
-      const ogg = await saturarMedia(q.media, nivel);
+      const ogg = await saturarMedia(q.media, nivel, q.buffer ? { data: q.buffer, mimetypeArg: q.mimetype } : null);
       await sock.sendMessage(groupJid, {
         audio: ogg,
         mimetype: 'audio/ogg; codecs=opus',

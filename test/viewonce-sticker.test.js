@@ -93,3 +93,45 @@ test('!s convierte un citado de una sola vista, y lo ignora si viewonce está ap
     SA.reemplazarExifEnWebp = origExif;
   }
 });
+
+// ---- Adaptación de la familia sticker/imagen a los citados view-once ----
+const hdPlugin = require('../plugins/hd');
+const borrosoPlugin = require('../plugins/borroso');
+const Sharp = require('sharp');
+
+const pngPequeno = async color => Sharp({ create: { width: 100, height: 80, channels: 3, background: color } }).png().toBuffer();
+
+const msgQueCita = (id, quoted) => ({ key: { id: `c-${id}`, remoteJid: '1@g.us' }, message: { extendedTextMessage: { text: '!', contextInfo: { stanzaId: id, participant: '9@lid', quotedMessage: quoted } } } });
+
+test('!hd mejora una imagen view-once citada saliendo de la caché', async () => {
+  const png = await pngPequeno('#3040f0');
+  V.registrar(
+    { key: { id: 'hd1', remoteJid: '1@g.us', participant: '9@lid' }, message: { viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('h'), mimetype: 'image/png', viewOnce: true } } } } },
+    { descargar: async () => ({ tipo: 'image', mimetype: 'image/png', buffer: png }) },
+  );
+  // Nodo citado podrido: sin URL, tal como llega citado. Si se intentara descargar directo, revienta.
+  const msg = msgQueCita('hd1', { imageMessage: { mediaKey: Buffer.from('h'), mimetype: 'image/png', viewOnce: true } });
+  const dichos = [];
+  await hdPlugin.run({ msg, groupJid: '1@g.us', senderJid: '2@lid', reply: async c => dichos.push(c) });
+  const r = dichos[0];
+  assert.ok(Buffer.isBuffer(r.image), 'mandó imagen');
+  assert.match(r.caption, /mejorada/);
+});
+
+test('!hd respeta el interruptor !sa viewonce off', async () => {
+  VO.setActivo('1@g.us', false);
+  const msg = msgQueCita('hd1', { imageMessage: { mediaKey: Buffer.from('h'), mimetype: 'image/png', viewOnce: true } });
+  const dicho = [];
+  await hdPlugin.run({ msg, groupJid: '1@g.us', senderJid: '2@lid', reply: async c => dicho.push(c.text) });
+  assert.match(dicho[0], /Uso:/);
+  VO.setActivo('1@g.us', true);
+});
+
+test("!borroso difumina un view-once citado (imagen), ví́a caché", async () => {
+  const msg = msgQueCita('hd1', { imageMessage: { mediaKey: Buffer.from('h'), mimetype: 'image/png', viewOnce: true } });
+  VO.setActivo('1@g.us', true); // aislado del test anterior
+  const enviados = [];
+  const sock = { sendMessage: async (_j, c) => enviados.push(c) };
+  await borrosoPlugin.run({ sock, msg, groupJid: '1@g.us', senderJid: '2@lid', senderPn: null, args: ['3'], reply: async () => {} });
+  assert.ok(Buffer.isBuffer(enviados[0]?.image));
+});
