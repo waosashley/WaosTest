@@ -178,6 +178,7 @@ const CATEGORIES = [
     ['!tagall', 'Menciona a todos (con texto opcional)'],
     ['!hidetag', 'Menciona a todos sin mostrar la lista'],
     ['!promote', 'Hace admin a @usuario'],
+    ['!promotec', 'Hace admin a @usuario en todos los grupos de la comunidad (admins de la comunidad y staff)'],
     ['!demote', 'Quita admin a @usuario'],
     ['!infogrupo', 'Información del grupo'],
     ['!bienvenida', 'on / off / texto <mensaje> / ver (usa {user} y {grupo})'],
@@ -301,6 +302,7 @@ const PARAMS_TEXT = `*Comandos con parámetros*
 !delmsg @usuario [tiempo]: borra sus mensajes (ej. !delmsg @usuario 1h)
 !mutec @usuario [tiempo]: silencia en toda la comunidad
 !unmutec @usuario: quita el silencio de comunidad
+!promotec @usuario: admin en todos los grupos de la comunidad
 !banbot @usuario [tiempo]: ignora sus comandos del bot en este grupo; !banbot list; !banbot unban @usuario
 !banbotc @usuario [tiempo]: igual, en toda la comunidad; !banbotc list; !banbotc unban @usuario
 !banword @usuario palabras: prohíbe palabras
