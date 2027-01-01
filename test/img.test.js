@@ -117,10 +117,10 @@ test('!img con imagen view-once citada la EDITA (img2img con fuerza por defecto)
   } finally { globalThis.fetch = fetchOriginal; }
   const t = registro[0];
   assert.ok(t.inputs?.seedImage.startsWith('data:image/png;base64,'), 'mandó la imagen semilla');
-  assert.equal(t.inputs.strength, 0.6);
+  assert.equal(t.inputs.strength, 0.75);
   assert.equal(t.width, 600, 'respeta el aspecto del origen (múltiplo de 8)');
   assert.equal(t.height % 8, 0);
-  assert.match(dicho[0].caption, /Editada \(0\.60\)/);
+  assert.match(dicho[0].caption, /Editada \(0\.75\)/);
   assert.ok(Buffer.isBuffer(dicho[0].image));
 });
 

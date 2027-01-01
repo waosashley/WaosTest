@@ -68,15 +68,15 @@ module.exports = {
       let tags;
       if (citado) {
         // edita: solo los tags del cambio, sin describir de nuevo lo que ya se ve
-        tags = (await RW.aTags(`Cambio pedido sobre la imagen: ${descripcion}. Solo etiquetas del CAMBIO (ropa, pose, expresión, fondo), sin repetir lo demás.`)).slice(0, 400);
+        tags = (await RW.aTags(`Cambio pedido sobre la imagen: ${descripcion}. Solo etiquetas del CAMBIO (ropa o desnudez, pose, expresión, fondo), sin repetir el resto; el resultado debe seguir siendo el MISMO personaje de la imagen.`)).slice(0, 400);
       } else {
         tags = await RW.aTags(descripcion);
       }
       const prompt = `${tags}, ${RW.CLAVE_CALIDAD}`;
-      const r = citado ? await RW.editar(prompt, citado, { fuerza: fuerza ?? 0.6 }) : await RW.generar(prompt);
+      const r = citado ? await RW.editar(prompt, citado, { fuerza: fuerza ?? 0.75 }) : await RW.generar(prompt);
       contar(estados, numero, 1);
       const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
-      const pie = citado ? `🖌️ Editada (${(fuerza ?? 0.6).toFixed(2)}): ${tags}${costo}` : `🎨 ${tags}${costo}`;
+      const pie = citado ? `🖌️ Editada (${(fuerza ?? 0.75).toFixed(2)}): ${tags}${costo}` : `🎨 ${tags}${costo}`;
       return reply({ image: r.buffer, caption: pie });
     } catch (e) {
       console.error('[IMG]', e.message);
