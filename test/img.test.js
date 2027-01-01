@@ -280,7 +280,7 @@ test('la edición ancla la ficha de identidad del personaje y sanea términos de
     });
   } finally { globalThis.fetch = fetchOriginal; }
   process.env.NOVELAI_TOKEN = '';
-  assert.match(prompts[0], /^pink hair, twintails, green eyes, young adult/), 'ficha de identidad al frente, "child" saneado';
+  assert.match(prompts[0], /^1girl, mature female, pink hair/), 'cuerpo adulto al frente + ficha saneada';
   assert.match(prompts[0], /completely nude/);
   assert.match(dicho[0].caption, /Editada \(0\.98\)/);
 });

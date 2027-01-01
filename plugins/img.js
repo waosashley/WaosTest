@@ -102,8 +102,15 @@ async function citadoEditable(msg, groupJid, senderJid) {
 
 // Generación guiada por el álbum (solo NovelAI soporta varias referencias; si falla, sin refs)
 async function dibujarConReferencias(prompt, buffers) {
-  try { return await NAI.generar(prompt, { referencias: buffers }); }
-  catch (e) { console.error('[IMG-REFS]', e.message); return NAI.generar(prompt); }
+  // anti-infantilismo SIEMPRE: la ficha no incluye cuerpo/edad adulta por accidente
+  const protege = s => {
+    const limpio = String(s).replace(/\bchibi proportions\b/gi, 'mature proportions')
+      .replace(/\bsmall body\b/gi, 'adult body');
+    // sin '1girl' al frente ⇒ anclarlo (sin duplicar)
+    return /^1girl/.test(limpio) ? limpio : '1girl, mature female, ' + limpio;
+  };
+  try { return await NAI.generar(protege(prompt), { referencias: buffers, negativo: NAI.NEGATIVO_ADULTO }); }
+  catch (e) { console.error('[IMG-REFS]', e.message); return NAI.generar(protege(prompt), { negativo: NAI.NEGATIVO_ADULTO }); }
 }
 
 // Dibuja con NovelAI V4.5 (calidad máxima) y si falla, cae a Runware NoobAI
@@ -263,11 +270,13 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
         tags = await RW.aTags(descripcion);
       }
       const prompt = `${tags}, ${RW.CLAVE_CALIDAD}`;
-      // Con álbum de referencias se genera libre guiado por ellas (identidad máxima, pose libre)
+      // Con álbum de referencias se genera libre guiado por ellas (identidad máxima, pose libre).
+      // Anti-infantilismo SIEMPRE: cuerpo adulto anclado aunque el pedido no lo diga
       const refs = referenciasAlbum(groupJid);
+      const adulto = /^(1girl|mature)/.test(tags) ? tags : '1girl, mature female, ' + tags;
       const r = await (refs.length >= 2
-        ? dibujarConReferencias(prompt, refs.map(f => fs.readFileSync(f)))
-        : dibujar(prompt, citado, fuerza ?? 0.8));
+        ? dibujarConReferencias(adulto, refs.map(f => fs.readFileSync(f)))
+        : dibujar(`${adulto}, ${RW.CLAVE_CALIDAD}`, citado, fuerza ?? 0.9));
       if (citado) recordarUltima(`${groupJid}:${numeroDe(senderJid)}`, r.buffer);
       contar(estados, numero, 1);
       const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';
