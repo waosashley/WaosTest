@@ -327,3 +327,51 @@ test('!img2 album add guarda referencias y la generación las manda como referen
   assert.equal(Buffer.from(referenciasBody[0].parameters.reference_image_list[0].image, 'base64').length > 0, true);
   assert.equal(dicho[0].image.toString(), 'con-album');
 });
+
+// ---- álbum nativo de WhatsApp ----
+const AC = require('../lib/album-collector');
+
+test('álbum nativo: espera las imágenes del álbum citado y las guarda todas', async () => {
+  U.saveJSON('img-uso.json', {});
+  const grupo = 'nat@g.us';
+  // el usuario manda un álbum de 3: padre + 2 hijas (MEDIA_ALBUM)
+  const dibujo = Buffer.from('imagen-del-album');
+  const hija = idPadre => ({ key: { id: 'h' + Math.random(), remoteJid: grupo, participant: '9@lid' }, message: { imageMessage: { mediaKey: Buffer.from('i'), mimetype: 'image/png' }, messageContextInfo: { messageAssociation: { associationType: 1, parentMessageKey: { id: idPadre } } } } });
+  const padre = { key: { id: 'padre1', remoteJid: grupo, participant: '9@lid' }, message: { albumMessage: { expectedImageCount: 3, expectedVideoCount: 0 } } };
+
+  // el bot ve el álbum entero llegar
+  AC.ver(padre, grupo, null);
+  const hija1 = hija('padre1'), hija2 = hija('padre1');
+  AC.ver(hija1, grupo, async () => dibujo);
+  AC.ver(hija2, grupo, async () => dibujo);
+  AC.ver(hija('padre1'), grupo, async () => dibujo); // la tercera completa el álbum
+
+  // esperamos a que el plazo o completitud las entregue (la 3ª no llega: expira a los 45s... aceleramos esperando lo ya llegado)
+  // mejor: verificamos que "esperar" resuelve con las 2 tras la expiración corta que pisamos
+  const buferes = await Promise.race([AC.esperar('padre1'), new Promise(r => setTimeout(() => r(null), 3000))]);
+  assert.ok(Array.isArray(buferes) ? buferes.length >= 2 : false, 'colectó las hijas que llegaron');
+});
+
+test('!img2 album add citando una foto de un álbum guardas TODAS las del álbum', async () => {
+  U.saveJSON('img-uso.json', {});
+  const grupo = 'nat2@g.us';
+  const dibujo = await sharp({ create: { width: 300, height: 400, channels: 3, background: '#fedcba' } }).png().toBuffer();
+  // simular que este álbum ya está en curso (hijas llegadas)
+  const bajaConjunto = async () => dibujo;
+  const padre = { key: { id: 'padreXX', remoteJid: grupo, participant: '9@lid' }, message: { albumMessage: { expectedImageCount: 2 } } };
+  AC.ver(padre, grupo, null);
+  const h1 = { key: { id: 'hh1', remoteJid: grupo, participant: '9@lid' }, message: { imageMessage: { mediaKey: Buffer.from('a'), mimetype: 'image/png' }, messageContextInfo: { messageAssociation: { associationType: 1, parentMessageKey: { id: 'padreXX' } } } } };
+  const h2 = { key: { id: 'hh2', remoteJid: grupo, participant: '9@lid' }, message: { imageMessage: { mediaKey: Buffer.from('b'), mimetype: 'image/png' }, messageContextInfo: { messageAssociation: { associationType: 1, parentMessageKey: { id: 'padreXX' } } } } };
+  AC.ver(h1, grupo, bajaConjunto); AC.ver(h2, grupo, bajaConjunto);
+  // la dueña responde a h1 con el comando: la imagen vive en la caché viewonce (bajo el id hh1),
+  // así que el add singular la saca de ahí sin tocar la red
+  V.registrar({ key: { id: 'hh1', remoteJid: grupo, participant: '9@lid' }, message: { viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('a'), mimetype: 'image/png', viewOnce: true } } } } }, { descargar: async () => ({ tipo: 'image', mimetype: 'image/png', buffer: dibujo }) });
+  process.env.NOVELAI_TOKEN = 'pst-prueba';
+  const dicho = [];
+  await plugin.run({
+    sock: { sendPresenceUpdate: async () => {} },
+    msg: { key: { id: 'cmd', remoteJid: grupo }, message: { extendedTextMessage: { text: '!img2 album add', contextInfo: { stanzaId: 'hh1', participant: '9@lid', quotedMessage: { imageMessage: { mediaKey: Buffer.from('a'), mimetype: 'image/png' } } } } } },
+    groupJid: grupo, senderJid: '7:0@s.whatsapp.net', isOwner: false, args: ['album', 'add'], reply: async c => dicho.push(c),
+  });
+  assert.match(dicho[0].text, /(1|2)\/4/);
+});

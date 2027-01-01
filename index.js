@@ -83,6 +83,7 @@ const Hitos = require('./lib/hitos');
 const Topdf = require('./plugins/topdf');
 const LimpiarClaves = require('./lib/limpiar-claves');
 const DevJobs = require('./lib/devjobs');
+const AlbumCol = require('./lib/album-collector');
 const Alertas = require('./lib/alertas');
 const AutoReply = require('./lib/autoreply');
 const Recientes = require('./lib/recientes');
@@ -354,6 +355,12 @@ async function startBot() {
     }
     VerUnaVez.registrar(msg);
     DevJobs.verMensaje(msg, groupJid);
+    AlbumCol.ver(msg, groupJid, async media => {
+      const stream = await require('@whiskeysockets/baileys').downloadContentFromMessage(media, 'image');
+      const partes = [];
+      for await (const p of stream) partes.push(p);
+      return Buffer.concat(partes);
+    });
     if (groupJid?.endsWith('@g.us')) Recientes.registrar(groupJid, U.getSenderJid(msg), msg.key);
     if (groupJid?.endsWith('@g.us')) MensajesDia.registrar(groupJid);
     if (groupJid?.endsWith('@g.us') && Only.hayEspejo(groupJid)) {

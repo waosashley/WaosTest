@@ -6,6 +6,7 @@ const RW = require('../lib/runware-img');
 const { deepseekPrompt } = require('../lib/deepseek');
 const NAI = require('../lib/novelai-img');
 const VO = require('../lib/viewonce-sticker');
+const AlbumCollector = require('../lib/album-collector');
 const VerUnaVez = require('../lib/verunavez');
 
 // !img: dibuja con NoobAI-XL (anime, estilo Illustrious) vía Runware.
@@ -37,6 +38,14 @@ function guardarEnAlbum(chat, buffer) {
   return contador;
 }
 function limpiarAlbum(chat) { return fs.rmSync(path.join(U.DATA_DIR, carpetaAlbum(chat)), { recursive: true, force: true }); }
+
+// sets nombrados guardados: img-album/<chat>@<nombre>/
+function listarAlbumes(chat) {
+  try {
+    const prefijo = seguroChat(chat) + '@';
+    return fs.readdirSync(path.join(U.DATA_DIR, 'img-album')).filter(d => d.startsWith(prefijo)).map(d => '*' + d.slice(prefijo.length) + '*').join(', ');
+  } catch { return ''; }
+}
 
 // Ficha de personaje definida por el staff: !img2 personaje <rasgos>. Cargada en caliente (sin reinicio)
 function fichaPersonaje(chat) {
@@ -130,6 +139,49 @@ ${tags}
 Todas las generaciones y ediciones respetan estos rasgos.` });
     }
 
+    // !img2 album save <nombre> (respondiendo a una imagen o a un mensaje de álbum nativo): guarda el set con nombre
+    if (/^album save\b/i.test(descripcion) || /^albums?\s+save/i.test(descripcion)) {
+      const nombre = (descripcion.replace(/^album\s+save\s*/i, '').trim() || '').toLowerCase();
+      if (!nombre || !/^[a-z0-9_-]{1,20}$/.test(nombre)) return reply({ text: 'Uso: responde a una imagen (o a un álbum) y manda *!img2 album save kenia*' });
+      // fuente: citado de álbum nativo (todas), o la imagen citada, o el buffer pendiente
+      const ctx = msg.message?.extendedTextMessage?.contextInfo;
+      const buferes = [];
+      const idPadre = ctx?.stanzaId && AlbumCollector.claveAlbum({ message: ctx.quotedMessage || {} });
+      if (idPadre) {
+        const delAlbum = await AlbumCollector.esperar(idPadre).then(r => r || []).catch(() => []);
+        buferes.push(...delAlbum);
+      }
+      if (!buferes.length) {
+        const unico = await citadoEditable(msg, groupJid, senderJid);
+        if (unico) buferes.push(unico);
+      }
+      if (!buferes.length) return reply({ text: '⏳ No vi imagen citada. Responde a la imagen (o a una del álbum) y manda el comando; si es álbum nativo, espera a que llegue completo.' });
+      for (const b of buferes) guardarEnAlbum(groupJid, b);
+      // y guárdalo NOMBRADO: copia las referencias actuales a un set
+      const dirNombrado = path.join(U.DATA_DIR, carpetaAlbum(groupJid) + '@' + nombre);
+      fs.rmSync(dirNombrado, { recursive: true, force: true }); fs.mkdirSync(dirNombrado, { recursive: true });
+      for (const f of referenciasAlbum(groupJid)) fs.copyFileSync(f, path.join(dirNombrado, path.basename(f)));
+      return reply({ text: `💾 Album *${nombre}* guardado con ${referenciasAlbum(groupJid).length} referencia(s). Úsalo con *!img2 album use ${nombre}*.` });
+    }
+    // !img2 album use <nombre>: activa ese set como referencias vivas
+    if (/^album use\b/i.test(descripcion)) {
+      const nombre = (descripcion.replace(/^album\s+use\s*/i, '').trim() || '').toLowerCase();
+      const origen = path.join(U.DATA_DIR, carpetaAlbum(groupJid) + '@' + nombre);
+      if (!nombre || !fs.existsSync(origen)) return reply({ text: `No conozco el album *${nombre}*. Guardados: ${listarAlbumes(groupJid) || '(ninguno)'}` });
+      limpiarAlbum(groupJid);
+      fs.mkdirSync(path.join(U.DATA_DIR, carpetaAlbum(groupJid)), { recursive: true });
+      for (const f of fs.readdirSync(origen)) fs.copyFileSync(path.join(origen, f), path.join(U.DATA_DIR, carpetaAlbum(groupJid), f));
+      return reply({ text: `📂 Album *${nombre}* activo: ${referenciasAlbum(groupJid).length} referencia(s) en juego.` });
+    }
+    // !img2 album delete <nombre>: borra un set guardado
+    if (/^album delete\b/i.test(descripcion) || /^album del\b/i.test(descripcion)) {
+      const nombre = (descripcion.replace(/^album\s+(?:delete|del)\s*/i, '').trim() || '').toLowerCase();
+      const dirNombrado = path.join(U.DATA_DIR, carpetaAlbum(groupJid) + '@' + nombre);
+      if (!nombre || !fs.existsSync(dirNombrado)) return reply({ text: `No existe el album *${nombre}*. Guardados: ${listarAlbumes(groupJid) || '(ninguno)'}` });
+      fs.rmSync(dirNombrado, { recursive: true, force: true });
+      return reply({ text: `🗑️ Album *${nombre}* eliminado.` });
+    }
+
     // !img2 album add|limpiar — colección de dibujos del personaje (hasta 4 referencias)
     if (/^album\b/i.test(descripcion)) {
       const sub = (descripcion.replace(/^album\s*/i, '').split(/\s+/)[0] || '').toLowerCase();
@@ -143,15 +195,27 @@ Todas las generaciones y ediciones respetan estos rasgos.` });
         return reply({ text: `🗑️ Quitada la nº ${nro}. Quedan ${referenciasAlbum(groupJid).length} en el álbum.` });
       }
       if (sub === 'add' || sub === 'agregar') {
+        // ¿lo citado es parte de un álbum nativo de WhatsApp? ⇒ agárralo ENTERO
+        const ctx = msg.message?.extendedTextMessage?.contextInfo;
+        const idAlbum = ctx?.stanzaId && AlbumCollector.claveAlbum({ message: ctx.quotedMessage || {} });
+        if (idAlbum) {
+          const buferes = await AlbumCollector.esperar(idAlbum).then(r => r || []).catch(() => []);
+          if (buferes.length) {
+            for (const b of buferes) guardarEnAlbum(groupJid, b);
+            return reply({ text: `📚 Álbum completo guardado: ${buferes.length} referencias en el álbum (ahora ${referenciasAlbum(groupJid).length}/${MAX_REFERENCIAS}).` });
+          }
+          return reply({ text: '⏳ Esa foto venía en un álbum todavía al aire: espera unos segundos a que lleguen todas y vuelve a mandar el comando.' });
+        }
         const buffer = await citadoEditable(msg, groupJid, senderJid);
-        if (!buffer) return reply({ text: 'Responde con *!img2 album add* a un dibujo del personaje para guardarlo de referencia (hasta 4).' });
+        if (!buffer) return reply({ text: 'Responde con *!img2 album add* a un dibujo del personaje (o a una foto de un álbum, y lo tomo entero).' });
         const total = guardarEnAlbum(groupJid, buffer);
         return reply({ text: `📚 Referencia guardada (${total}/${MAX_REFERENCIAS}). Con 3 o 4 distintas (poses/ángulos) la identidad sale mucha mejor.` });
       }
       const refs = referenciasAlbum(groupJid);
+      const guardados = listarAlbumes(groupJid);
       return reply({ text: refs.length
-        ? `📚 Álbum: ${refs.length} referencia(s):\n${refs.map((f, i) => `*${i + 1}* — \`${path.basename(f)}\``).join('\n')}\n\n*album add* (respondiendo a un dibujo) agrega (máx ${MAX_REFERENCIAS}), *album quitar 2* saca una, *album limpiar* vacía todo.`
-        : '📚 Álbum vacío. Responde a un dibujo del personaje con *!img2 album add* para empezar (hasta 4).' });
+        ? `📚 Álbum activo: ${refs.length} referencia(s):\n${refs.map((f, i) => `*${i + 1}* — \`${path.basename(f)}\``).join('\n')}${guardados ? `\n\n💾 Guardados: ${guardados}` : ''}\n\n*album add* agrega (máx ${MAX_REFERENCIAS}), *album quitar 2* saca una, *album limpiar* vacía.`
+        : `📚 Álbum vacío.${guardados ? ` Guardados: ${guardados} (cárgalo con *album use <nombre>*)` : ' Responde a un dibujo del personaje con *!img2 album add* para empezar.'}` });
     }
 
     const mFuerza = /^([0-9](?:\.\d+)?)\s+/.exec(descripcion);
