@@ -2,7 +2,7 @@ const { consultar, buscarUrl, PALABRAS_PROHIBIDAS: PROHIBIDAS } = require('../li
 
 module.exports = {
   name: 'imagen',
-  aliases: ['img'],
+  aliases: ['img', 'imagen', 'googleimg'], // !img busca en Google; el dibujo IA vive en !img2
   public: true,
   run: async ({ args, reply }) => {
     const query = args.join(' ').trim();

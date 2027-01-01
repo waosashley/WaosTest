@@ -42,8 +42,8 @@ async function citadoEditable(msg, groupJid, senderJid) {
 }
 
 module.exports = {
-  name: 'img',
-  aliases: ['dibuja', 'dibujar'],
+  name: 'img2',
+  aliases: ['dibuja', 'dibujar', 'dibujo'],
   public: true,
   run: async ({ sock, msg, groupJid, senderJid, isOwner, args, reply }) => {
     if (!RW.TIENE_CLAVE()) return reply({ text: '⚙️ Estoy sin llave de dibujo (RUNWARE_API_KEY). Avisa a la dueña.' });
