@@ -58,7 +58,8 @@ module.exports = {
 
     const estados = U.loadJSON(ARCHIVO_USO, {});
     const numero = numeroDe(senderJid);
-    if (!isOwner && usadosDelDia(estados, numero) >= MAX_AL_DIA) {
+    // El staff (dueña, owners/VIP y testers) dibuja sin límite
+    if (!isOwner && !U.esTester(senderJid, msg.key?.participantAlt) && usadosDelDia(estados, numero) >= MAX_AL_DIA) {
       return reply({ text: `🎉 Llegaste a los ${MAX_AL_DIA} dibujos de hoy. Mañana tienes más.` });
     }
 

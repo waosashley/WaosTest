@@ -283,7 +283,7 @@ const CATEGORIES = [
     ['!pclub audio on|off', 'El elenco de The P-Club contesta con notas de voz (solo owners; la dueña y los owners siempre lo tienen con audio)'],
     ['!hd', 'Mejora una imagen (responde a una imagen o envíala con !hd)'],
     ['!img <búsqueda>', 'Busca imágenes en Google con lo que le escribas'],
-    ['!img2 <descripción>', 'Dibuja lo que le pidas con IA, en estilo anime. Ejemplo: !img2 chica de pelo rosa con suéter en un café. Responde a una imagen (o foto de una sola vista) y te la edita: !img2 traje elegante; con !img2 0.8 ajustas cuánto cambia. Máximo 12 dibujos al día por persona'],
+    ['!img2 <descripción>', 'Dibuja lo que le pidas con IA, en estilo anime. Ejemplo: !img2 chica de pelo rosa con suéter en un café. Responde a una imagen (o foto de una sola vista) y te la edita: !img2 traje elegante; con !img2 0.8 ajustas cuánto cambia. Máximo 12 dibujos al día por persona (el staff no tiene límite)'],
     ['!borroso', 'Difumina imagen, vídeo o sticker (responde; nivel 1-10, 10 = lo más borroso)'],
     ['!distorsion', 'Distorsiona imagen, vídeo o sticker como en mala calidad y satura el audio (responde; nivel 1-10, 10 = peor)'],
     ['!noviewoncesteal', 'Evita que otros usen .s/#s/!s en imágenes de ver una vez y borra su sticker (on/off)'],
