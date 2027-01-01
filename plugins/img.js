@@ -300,8 +300,13 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
       if (refs.length >= 2) {
         r = await dibujarConReferencias(adulto, refs.map(f => fs.readFileSync(f)));
       } else if (citado) {
-        r = await NAI.editar(adulto + seguroCabello, citado, { fuerza: fuerza ?? 0.85, negativo: (NAI.NEGATIVO_ADULTO + ', child, loli' + vetoCabello) })
-          .catch(async e => { console.error('[IMG-EDIT-NAI]', e.message.slice(0, 80)); return dibujar(`${adulto}${seguroCabello}, ${RW.CLAVE_CALIDAD}`, citado, fuerza ?? 0.85); });
+        // Lección del barrido (20+ pruebas): desnudez real SOLO a ≥0.95; el estilo se defiende con
+        // flat/lineart LÍDERES + vetados painterly/3d (lo contrario del feathering clásico)
+        const estiloLider = 'flat coloring, thick lineart, cel shading, cartoon style, ';
+        const vetoEstilo = ', painterly, soft shading, glossy, 3d, realistic skin texture, gradient skin';
+        const pedido = adulto.startsWith('1girl') ? estiloLider + adulto : estiloLider + adulto;
+        r = await NAI.editar(pedido + seguroCabello, citado, { fuerza: fuerza ?? 0.95, negativo: (NAI.NEGATIVO_ADULTO + ', child, loli' + vetoCabello + vetoEstilo) })
+          .catch(async e => { console.error('[IMG-EDIT-NAI]', e.message.slice(0, 80)); return dibujar(`${pedido}${seguroCabello}, ${RW.CLAVE_CALIDAD}`, citado, fuerza ?? 0.9); });
       } else {
         r = await dibujar(`${adulto}, ${RW.CLAVE_CALIDAD}`, null, fuerza);
       }
@@ -310,7 +315,7 @@ Devuelve SOLO: etiquetas Danbooru del CAMBIO (ropa o desnudez, pose, ángulo, ex
       const motor = r.motor === 'novelai' ? '🧩 NovelAI' : '⚡ Runware';
       const costo = r.precioCreditos != null ? ` · 💳 ${Number(r.precioCreditos).toFixed(3)}` : '';
       const tramite = estabaCita ? '🖌️ Editada' : '🖌️ Siguiendo con la anterior';
-      const pie = citado ? `${tramite} (${(fuerza ?? 0.9).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
+      const pie = citado ? `${tramite} (${(fuerza ?? 0.95).toFixed(2)}) · ${motor}${costo}\n${tags}` : `🎨 ${motor}${costo}\n${tags}`;
       return reply({ image: r.buffer, caption: pie });
     } catch (e) {
       console.error('[IMG]', e.message);
