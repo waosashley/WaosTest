@@ -237,3 +237,19 @@ test('!jam2: de un video vuelve el video, con la imagen intacta y el sonido nuev
     assert.match((await pedir({ videoMessage: { seconds: 900 } }, 'v.mp4')).caption, /4 minutos/);
   } finally { Object.assign(Cliente, antes); jam2.descargar = bajar; fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('en el subbot: !jam convierte, también desde su propio número, y la clave y la sesión solo van con el principal', { skip: !ff.FFMPEG }, async () => {
+  const correr = async (plugin, texto, { de = DUENA, fromMe = false } = {}) => {
+    const salida = [];
+    const msg = { key: { fromMe }, message: { extendedTextMessage: { contextInfo: { quotedMessage: { audioMessage: { seconds: 3 } } } } } };
+    await plugin.run({ sock: { sendMessage: async (j, c) => salida.push(c.audio ? 'AUDIO' : c.text) }, msg, groupJid: GRUPO, senderJid: de, senderPn: de, args: texto.split(' '), subbot: true, reply: async c => salida.push(c.text) });
+    return salida;
+  };
+  Jam.guardarClave(CLAVE);
+  assert.equal((await correr(comando, 'goku')).at(-1), 'AUDIO');
+  assert.equal((await correr(comando, 'goku', { de: '77@s.whatsapp.net', fromMe: true })).at(-1), 'AUDIO');
+  assert.match((await correr(comando, 'goku', { de: '77@s.whatsapp.net' }))[0], /solo lo usan/);
+  assert.match((await correr(comando, `clave ${CLAVE}`))[0], /con el bot principal/);
+  const jam2 = require('../plugins/jam2');
+  for (const o of ['login', 'logout', 'estado']) assert.deepEqual(await correr(jam2, o), ['🔒 La sesión de Jammable se gestiona con el bot principal.']);
+});

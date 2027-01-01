@@ -114,15 +114,18 @@ module.exports = {
   aliases: ['jammable2'],
   public: true, // cualquiera puede pedir un cover en los grupos
   subbotPublic: true,
-  privado: true, // y la dueña también puede usarlo en el privado (para login/estado)
+  enPrivado: true, // y la dueña también puede usarlo en el privado (para login/estado)
+  ownersSiempre: true, // también en el subbot, sin estar en su lista
   segundoPlano: true,
   descargar, // por si las pruebas lo cambian
   run: async ctx => {
     const { sock, msg, groupJid, senderJid, senderPn, args, reply, subbot } = ctx;
-    if (subbot) return;
     const responder = texto => reply({ text: U.aPrefijo(texto), linkPreview: null });
     const orden = (args[0] || '').toLowerCase();
     const esDuena = U.esPrincipalReal(senderJid, senderPn);
+
+    // El enlace de inicio de sesión no debe salir en un chat del subbot, que puede leer otra persona
+    if (subbot && ['login', 'logout', 'estado'].includes(orden)) return responder('🔒 La sesión de Jammable se gestiona con el bot principal.');
 
     // Gestión de la sesión: solo la dueña (los demás solo hacen covers)
     if (['login', 'logout', 'estado'].includes(orden) && !esDuena) {

@@ -71,16 +71,19 @@ module.exports = {
   name: 'jam',
   aliases: ['jammable'],
   privado: true, // para poner la clave
+  ownersSiempre: true, // también en el subbot, sin estar en su lista
   segundoPlano: true,
   descargar, // las pruebas lo cambian
   run: async ctx => {
     const { sock, msg, groupJid, senderJid, senderPn, args, reply, subbot, abierto } = ctx;
-    if (subbot) return;
     const responder = texto => reply({ text: U.aPrefijo(texto), linkPreview: null });
-    if (!abierto && !U.esDuenaPrincipal(senderJid, senderPn)) return responder('🔒 *!jam* gasta saldo, así que solo lo usan la dueña y los owners.');
+    // Lo escrito desde el propio número del subbot cuenta como de la dueña
+    const esOwner = U.esDuenaPrincipal(senderJid, senderPn) || !!(subbot && msg.key?.fromMe);
+    if (!abierto && !esOwner) return responder('🔒 *!jam* gasta saldo, así que solo lo usan la dueña y los owners.');
     const orden = (args[0] || '').toLowerCase();
     let mio = false;
     try {
+      if (orden === 'clave' && subbot) return responder('🔒 La clave se pone por privado con el bot principal. Si la mandaste aquí, borra ese mensaje.');
       if (orden === 'clave') return await ponerClave({ ...ctx, responder });
       if (!orden) return responder(Jam.clave() ? AYUDA : SIN_CLAVE);
       if (['list', 'lista'].includes(orden) || (orden === 'voces' && !args[1])) return responder(lista());

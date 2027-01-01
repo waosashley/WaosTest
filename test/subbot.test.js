@@ -175,6 +175,27 @@ test('la dueña y los owners usan !pclub y las voces en el subbot sin estar en s
   assert.deepEqual(await ejecutar('!pclub hola', '300@s.whatsapp.net'), []);
 });
 
+test('!jam y !jam2 en el subbot: los owners con avisos; los de la lista, solo !jam2 y solo el resultado', async () => {
+  const { sock, enviados, lib, usuarios } = cargar();
+  const jam = require('../plugins/jam'), jam2 = require('../plugins/jam2');
+  const falso = ({ name, public: p, privado, enPrivado, subbotPublic, ownersSiempre }) => ({ name, public: p, privado, enPrivado, subbotPublic, ownersSiempre, run: async ({ reply }) => { await reply({ text: name }); await reply({ video: name }); } });
+  await lib.iniciar(new Map([['jam', falso(jam)], ['jam2', falso(jam2)]]));
+  const [procesar] = sock.ev.listeners('messages.upsert');
+  const ejecutar = async (conversation, participantAlt, fromMe = false) => {
+    enviados.length = 0;
+    await procesar({ type: 'notify', messages: [{ key: { remoteJid: 'grupo@g.us', participant: participantAlt, participantAlt, fromMe }, message: { conversation } }] });
+    return enviados.map(e => e.mensaje.text || `video ${e.mensaje.video}`);
+  };
+  for (const c of ['jam', 'jam2']) {
+    assert.deepEqual(await ejecutar(`!${c} saori`, '200@s.whatsapp.net'), [c, `video ${c}`]);
+    assert.deepEqual(await ejecutar(`!${c} saori`, '100@s.whatsapp.net', true), [c, `video ${c}`], 'desde el número del subbot');
+    assert.deepEqual(await ejecutar(`!${c} saori`, '300@s.whatsapp.net'), [], 'quien no está en la lista, nada');
+  }
+  usuarios.agregar(['300']);
+  assert.deepEqual(await ejecutar('!jam saori', '300@s.whatsapp.net'), [], '!jam gasta saldo');
+  assert.deepEqual(await ejecutar('!jam2 saori', '300@s.whatsapp.net'), ['video jam2']);
+});
+
 test('!topdf multi en el subbot: números, «listo» y pie de foto, en grupos y en privado', async () => {
   const { sock, enviados, lib, topdf, usuarios } = cargar();
   usuarios.agregar(['300']);
