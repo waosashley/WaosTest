@@ -10,7 +10,18 @@ const VerUnaVez = require('../lib/verunavez');
 // El texto libre va por DeepSeek para volverse tags Danbooru. Límite diario por persona.
 // Con una imagen citada (o view-once, o sticker) edita esa imagen: !img traje de conejita → o !img 0.8 traje...
 const ARCHIVO_USO = 'img-uso.json';
+const ARCHIVO_PERSONAJES = 'img-personajes.json'; // chat → ficha del personaje (pisaaa la deducción automática)
 const MAX_AL_DIA = 12;
+
+// Ficha de personaje definida por el staff: !img2 personaje <rasgos>. Cargada en caliente (sin reinicio)
+function fichaPersonaje(chat) {
+  return U.loadJSON(ARCHIVO_PERSONAJES, {})[chat] || '';
+}
+function definirPersonaje(chat, ficha) {
+  const todos = U.loadJSON(ARCHIVO_PERSONAJES, {});
+  if (ficha) todos[chat] = ficha; else delete todos[chat];
+  U.saveJSON(ARCHIVO_PERSONAJES, todos);
+}
 const TTL_ULTIMA = 30 * 60 * 1000; // la última imagen vale media hora para seguir editándola sin citarla
 
 // Última imagen generada por chat y persona, para que «!img2 hazla desnuda» sin citar siga siendo sobre ELLA
@@ -74,6 +85,20 @@ module.exports = {
     if (!NAI.TIENE_CLAVE() && !RW.TIENE_CLAVE()) return reply({ text: '⚙️ Estoy sin llaves de dibujo (NOVELAI_TOKEN / RUNWARE_API_KEY). Avisa a la dueña.' });
 
     let fuerza = null, descripcion = (args || []).join(' ').trim();
+
+    // !img2 personaje <rasgos> — enseña al bot cómo es el personaje del chat (vale para siempre, pisaa la deducción automática)
+    if (/^personaje\b/i.test(descripcion)) {
+      const fichaNueva = descripcion.replace(/^personaje\s*/i, '').trim();
+      if (!fichaNueva) return reply({ text: `🎀 Ficha actual del personaje:
+${fichaPersonaje(groupJid) || '(todavía no definida; la deduzco de la imagen citada)'}` });
+      if (!isOwner && !U.esTester(senderJid, msg.key?.participantAlt)) return reply({ text: '🔒 Solo el staff puede definir al personaje.' });
+      const tags = await RW.aTags(`Etiquetas Danbooru INVARIANTES de un personaje descrito así: ${fichaNueva}. Solo cabello (color, LONGITUD EXACTA como very long hair/medium hair/short hair, textura straight hair/wavy hair/curly hair, peinado), ojos, piel y rasgos distintivos (animal ears, cicatrices...). Sin ropa, pose ni fondo. Máximo 12 etiquetas, una línea.`);
+      definirPersonaje(groupJid, tags);
+      return reply({ text: `🎀 Personaje del grupo fijado:
+${tags}
+Todas las generaciones y ediciones respetan estos rasgos.` });
+    }
+
     const mFuerza = /^([0-9](?:\.\d+)?)\s+/.exec(descripcion);
     if (mFuerza) { fuerza = Math.min(1, Math.max(0.1, Number(mFuerza[1]))); descripcion = descripcion.slice(mFuerza[0].length); }
 
@@ -94,10 +119,10 @@ module.exports = {
     try {
       let tags;
       if (citado) {
-        // Ficha de identidad del personaje: cabello, ojos, rasgos (lo que NO debe cambiar nunca)
-        let ficha = '';
+        // Ficha de identidad: primero la del chat (palabra de la casa); si no hay, la deduzco de la imagen
+        let ficha = fichaPersonaje(groupJid);
         try {
-          ficha = (await deepseekPrompt(`Describir personaje dibujado: mira la imagen y devuelve SOLO etiquetas Danbooru (en inglés, minúsculas, separadas por coma) de los rasgos INVARIANTES del personaje: color y peinado de cabello, color de ojos, tono de piel, complexión, rasgos distintivos (mecónio, cuernos, pecas, cicatrices, orejas...). NO menciones ropa, pose, expresión ni fondo. Máximo 12 etiquetas.`,
+          if (!ficha) ficha = (await deepseekPrompt(`Describir personaje dibujado: mira la imagen y devuelve SOLO etiquetas Danbooru (en inglés, minúsculas, separadas por coma) de los rasgos INVARIANTES del personaje: color y peinado de cabello, color de ojos, tono de piel, complexión, rasgos distintivos (mecónio, cuernos, pecas, cicatrices, orejas...). NO menciones ropa, pose, expresión ni fondo. Máximo 12 etiquetas.`,
             'mira y devuélvelas', await sharp(citado).flatten({ background: '#ffffff' }).jpeg({ quality: 85 }).toBuffer())).slice(0, 300);
         } catch (e) { console.error('[IMG-FICHA]', e.message); }
         // Nunca términos de edad en un prompt que puede traer desnudez: se normaliza a rasgos seguros

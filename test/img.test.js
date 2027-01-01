@@ -90,6 +90,7 @@ const sharp = require('sharp');
 
 test('!img con imagen view-once citada la EDITA (img2img con fuerza por defecto)', async () => {
   U.saveJSON('img-uso.json', {});
+  delete process.env.NOVELAI_TOKEN;
   const png = await sharp({ create: { width: 600, height: 800, channels: 3, background: '#5468ff' } }).png().toBuffer();
   V.registrar(
     { key: { id: 'ed1', remoteJid: '1@g.us', participant: '9@lid' }, message: { viewOnceMessageV2: { message: { imageMessage: { mediaKey: Buffer.from('e'), mimetype: 'image/png', viewOnce: true } } } } },
@@ -125,6 +126,7 @@ test('!img con imagen view-once citada la EDITA (img2img con fuerza por defecto)
 
 test('!img 0.8 <cambio> fija la fuerza de la edición', async () => {
   U.saveJSON('img-uso.json', {});
+  delete process.env.NOVELAI_TOKEN;
   const registro = [], dicho = [];
   const png = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#ffffff' } }).png().toBuffer();
   V.registrar(
