@@ -93,6 +93,7 @@ const IA = require('./plugins/ia');
 const PClub = require('./lib/pclub');
 const PClubSitio = require('./lib/pclub-sitio');
 const StickerTrack = require('./lib/stickertrack');
+const Lienzo = require('./lib/lienzo');
 const Nombres = require('./lib/nombres');
 const NoViewOnce = require('./lib/noviewonce');
 const OnlyViewOnce = require('./lib/onlyviewonce');
@@ -166,6 +167,15 @@ async function respaldarAudioBaneado(descargarSticker, mensaje, groupJid) {
   if (!audio) return;
   const hash = U.sha256Hex(await descargarSticker());
   if (StickerBans.entradaEn(groupJid, hash) && !AudioSticker.leerAudioSticker(hash)) await AudioSticker.guardarAudioSticker(hash, audio);
+}
+
+// Baneado en algún grupo, comunidad o en todos: no pasa al chat del lienzo
+async function stickerVetado(sticker, mensaje, buffer, visual = false) {
+  const audio = AudioSticker.obtenerAudioSticker(mensaje);
+  const hashes = [U.hashToHex(sticker.fileSha256), U.sha256Hex(buffer), audio?.fileSha256 && U.hashToHex(audio.fileSha256)].filter(Boolean);
+  if (visual) hashes.push(...await StickerHash.esBaneadoVisual(buffer));
+  const { global, comunidades, grupos } = StickerBans.alcance(hashes);
+  return global || comunidades.length > 0 || grupos.length > 0;
 }
 
 // Borra un sticker baneado (de cualquiera) y, si está configurado, avisa con #warn. La dueña y los admins quedan exentos del aviso.
@@ -396,6 +406,10 @@ async function startBot() {
       }
       // Sticker con sonido enviado por privado: se guarda igual que en grupos para que !tomp3 lo encuentre
       const stickerDm = AudioSticker.obtenerStickerMessage(msg.message);
+      if (stickerDm?.fileSha256) {
+        let bajado; const bajar = () => bajado ??= U.downloadStickerBuffer(stickerDm);
+        Lienzo.anotarSticker([U.getSenderJid(msg), msg.key.remoteJidAlt], sock, msg.message, bajar, async () => !U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt) && stickerVetado(stickerDm, msg.message, await bajar(), true));
+      }
       if (stickerDm?.fileSha256 && U.isBotOwner(U.getSenderJid(msg), msg.key.remoteJidAlt)) {
         const fileShaDm = U.hashToHex(stickerDm.fileSha256);
         const audioDm = AudioSticker.obtenerAudioSticker(msg.message);
@@ -543,6 +557,7 @@ async function startBot() {
         await sock.sendMessage(groupJid, { delete: msg.key }).catch(e => console.error('[SREMOVE-SELF]', e.message));
         return;
       }
+      if (contentHash) Lienzo.anotarSticker([senderJid, msg.key.participantAlt], sock, msg.message, descargarSticker, async () => !emisorEsOwner && stickerVetado(stickerMsg, msg.message, await descargarSticker()));
       if (entry) {
         commandText = U.getPrefix() + entry.cmd.replace(/^./u, '');
         if (ctx?.participant) mentionOverride = ctx.participant;
@@ -702,7 +717,7 @@ Manga.preparar(() => socketPrincipal);
 LimpiarClaves.empezar();
 DevJobs.preparar(() => socketPrincipal);
 plugins.get('miembrosfb')?.empezar(() => socketPrincipal);
-Promise.resolve(Dominio.iniciar()).then(() => { const Lienzo = require('./lib/lienzo'); Lienzo.preparar(() => socketPrincipal); return Lienzo.iniciar(); }).catch(e => console.error('[DOMINIO]', e.message));
+Promise.resolve(Dominio.iniciar()).then(() => { Lienzo.preparar(() => socketPrincipal); return Lienzo.iniciar(); }).catch(e => console.error('[DOMINIO]', e.message));
 Administracion.preparar(plugins, () => socketPrincipal);
 EncuestaImgSitio.preparar(() => socketPrincipal);
 PlaycallSitio.preparar(() => socketPrincipal, Subbot.getSock);
