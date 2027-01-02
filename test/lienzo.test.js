@@ -402,3 +402,7 @@ test('entrar con Discord: cuenta real, filtros, baneo, y la clave secreta no sal
 test('la entrada enseña el enlace del grupo, y solo si es de WhatsApp', async t => {
   const s = await abrir(t), ve = async () => (await (await fetch(`http://${s.base}/`)).text()).match(/<html[^>]*>/)[0]; assert.ok(!(await ve()).includes('data-gr')); s.L.ponerGrupo('https://chat.whatsapp.com/"><script>'); s.L.ponerGrupo('https://otra.com/AbCdEfGhIjKlMn'); assert.ok(!(await ve()).includes('data-gr')); s.L.ponerGrupo('https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv'); assert.ok((await ve()).includes('data-gr="https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv"'));
 });
+
+test('las ventanas solo se cierran con sus botones: <html> también lleva data-v', () => {
+  assert.ok(!fs.readFileSync(path.join(__dirname, '../panel/lienzo.js'), 'utf8').includes("closest('[data-v]')"));
+});

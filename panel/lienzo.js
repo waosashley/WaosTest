@@ -18,7 +18,7 @@ const tam = () => C.tam[claveT()] ?? (H === 'dedo' || H === 'desenfoque' ? 40 : 
 /* ---------- Avisos y ventanas ---------- */
 let tA; function avisar(t) { if (!t) return; $('avi').textContent = t; $('avi').hidden = false; clearTimeout(tA); tA = setTimeout(() => { $('avi').hidden = true; }, Math.min(7000, 1800 + t.length * 45)); }
 function final(t, x) { $('fin').innerHTML = `<h1>${t}</h1><p>${x}</p>`; $('fin').hidden = false; }
-function dialogo(html, f) { const d = $('dlg'); d.innerHTML = html; d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v, datos = Object.fromEntries([...d.querySelectorAll('[name]')].map(i => [i.name, i.value])); d.close(); f?.(v, datos); }; d.showModal(); }
+function dialogo(html, f) { const d = $('dlg'); d.innerHTML = html; d.onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; /* solo botones: <html> también lleva data-v */ const v = b.dataset.v, datos = Object.fromEntries([...d.querySelectorAll('[name]')].map(i => [i.name, i.value])); d.close(); f?.(v, datos); }; if (!d.open) d.showModal(); }
 
 /* ---------- Cuadros: lo que ya está pintado ---------- */
 // Lo que no puedo borrar en cada cuadro, porque lo pintó otra persona. Solo se pide al usar el borrador.
