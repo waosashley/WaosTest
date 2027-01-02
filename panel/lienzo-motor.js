@@ -79,7 +79,8 @@
   }
 
   // Capa sobre la que se recorta cada capa con recorte: la primera sin recorte que tenga debajo, suya o común
-  function bases(capas) { const r = new Map(); capas.forEach((c, i) => { if (!c.clip) return; for (let j = i - 1; j >= 0; j--) if (!capas[j].clip && (!capas[j].u || capas[j].u === c.u)) { r.set(c.id, capas[j]); break; } }); return r; }
+  // Carpetas: una capa con «en» va dentro de la carpeta con ese id. r.de dice en cuál está cada una; el recorte mira solo a las de su misma carpeta, y a una carpeta entera como si fuera una capa.
+  function bases(capas) { const r = new Map(), cs = new Map(capas.filter(c => c.car).map(c => [c.id, c])); r.de = new Map(); for (const c of capas) if (c.en && cs.has(c.en)) r.de.set(c.id, cs.get(c.en)); const en = c => r.de.get(c.id); capas.forEach((c, i) => { if (!c.clip) return; for (let j = i - 1; j >= 0; j--) if (!capas[j].clip && en(capas[j]) === en(c) && (!capas[j].u || capas[j].u === c.u)) { r.set(c.id, capas[j]); break; } }); return r; }
 
   // hoja(w, h): crea un canvas. Cambia entre el navegador y el servidor.
   function crear(hoja) {
@@ -170,11 +171,19 @@
     }
     // Junta las capas de un cuadro, de abajo arriba. img(id): su dibujo o null · vista(id): cuánto se ve · dibuja(imagen, fuerza, mezcla)
     let recorte = null;
+    const grupos = [];
     function apilar(capas, base, img, vista, dibuja) {
-      for (const c of capas) {
-        const v = c.op * vista(c.id); if (!v) continue; let im = img(c.id); if (!im) continue; const b = c.clip && base.get(c.id);
-        if (b) { if (!vista(b.id)) continue; recorte ||= hoja(CUADRO, CUADRO).getContext('2d'); recorte.globalCompositeOperation = 'copy'; recorte.drawImage(im, 0, 0); const bi = img(b.id); if (!bi) continue; recorte.globalCompositeOperation = 'destination-in'; recorte.drawImage(bi, 0, 0); im = recorte.canvas; }
+      const de = base.de, hechas = new Set(), juntar = (f, n) => { // lo de una carpeta, aparte, en una sola imagen
+        const x = grupos[n] ||= hoja(CUADRO, CUADRO).getContext('2d'); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, CUADRO, CUADRO); let algo = false;
+        for (const c of capas) if (de.get(c.id) === f) una(c, (im, v, m) => { x.globalAlpha = v; x.globalCompositeOperation = m; x.drawImage(im, 0, 0); algo = true; }); return algo ? x.canvas : null;
+      }, una = (c, dibuja) => {
+        const v = c.op * vista(c.id); if (!v) return; let im = c.car ? juntar(c, 0) : img(c.id); if (!im) return; const b = c.clip && base.get(c.id);
+        if (b) { if (!vista(b.id)) return; const bi = b.car ? juntar(b, 1) : img(b.id); if (!bi) return; recorte ||= hoja(CUADRO, CUADRO).getContext('2d'); recorte.globalCompositeOperation = 'copy'; recorte.drawImage(im, 0, 0); recorte.globalCompositeOperation = 'destination-in'; recorte.drawImage(bi, 0, 0); im = recorte.canvas; }
         dibuja(im, v, MODOS[c.m][1]);
+      };
+      for (const c of capas) {
+        if (c.car) continue; const f = de?.get(c.id); if (!f) { una(c, dibuja); continue; } if (!vista(f.id) || !f.op || hechas.has(f)) continue;
+        if (f.op * vista(f.id) === 1 && f.m === 'normal' && !f.clip) una(c, dibuja); else { hechas.add(f); una(f, dibuja); } // sin nada especial, las de dentro se mezclan como si no hubiera carpeta
       }
     }
     return { apilar, Trazo, trazoDe, fundir, aplicar, tocados, punta };
